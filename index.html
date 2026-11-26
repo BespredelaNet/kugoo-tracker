@@ -7,7 +7,6 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b0d10">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 :root{--bg:#0b0d10;--sf:#14171c;--s2:#1b2027;--tx:#f2f4f8;--mu:#9aa3b2;--fa:#6b7482;--ln:#2a3038;--or:#ff6b1a;--am:#ffb020;--cy:#23d5e8;--gr:#3ddc84;--rd:#ff4d5e;--vi:#8b7bff;--okbg:#12261c;--okln:#2c6b48;--nobg:#2a1418;--noln:#7a2b36}
 [data-theme="light"]{--bg:#f4f2ee;--sf:#fff;--s2:#f1efe9;--tx:#171a1f;--mu:#5c6572;--fa:#8a92a0;--ln:#d9d5cc;--or:#e05a00;--am:#b26a00;--cy:#0891b2;--gr:#178a4c;--rd:#d63346;--vi:#6d5bd0;--okbg:#e6f6ec;--okln:#8fd3ac;--nobg:#fdecee;--noln:#f0aab4}
@@ -24,14 +23,13 @@ h1{font-size:clamp(23px,4.6vw,38px);font-weight:900;letter-spacing:-.5px;backgro
 .btn:hover{border-color:var(--or)}
 .btn.p{background:linear-gradient(120deg,var(--or),var(--am));color:#1a1005;border:none;box-shadow:0 4px 14px rgba(255,107,26,.3)}
 .btn.d:hover{border-color:var(--rd);color:var(--rd)}
-.btn.vi{border-color:var(--vi);color:var(--vi)} /* Фиолетовый для соло */
 .chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
 .chip{font-size:12px;font-weight:700;padding:5px 11px;border-radius:99px;border:1px solid var(--ln);color:var(--mu);background:var(--sf)}
 .chip.o{color:var(--or)}.chip.c{color:var(--cy)}.chip.g{color:var(--gr)}.chip.vi{color:var(--vi);border-color:color-mix(in srgb,var(--vi) 40%,transparent)}
 
-/* Режимы */
-.modes{display:flex;gap:8px;margin-bottom:14px;background:var(--s2);padding:4px;border-radius:12px;width:max-content}
-.mode-btn{flex:1;text-align:center;padding:8px 12px;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;transition:.2s;border:none;background:transparent;color:var(--mu)}
+/* ПАНЕЛЬ РЕЖИМОВ */
+.modes{display:flex;gap:8px;margin-bottom:14px;background:var(--s2);padding:4px;border-radius:12px;width:max-content;max-width:100%;overflow-x:auto}
+.mode-btn{flex:1;text-align:center;padding:8px 12px;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;transition:.2s;border:none;background:transparent;color:var(--mu);white-space:nowrap}
 .mode-btn.active{background:var(--sf);color:var(--tx);box-shadow:0 2px 8px rgba(0,0,0,.2)}
 .mode-btn.active.solobtn{color:var(--vi)}
 
@@ -47,7 +45,7 @@ h1{font-size:clamp(23px,4.6vw,38px);font-weight:900;letter-spacing:-.5px;backgro
 .day.now{outline:2px solid var(--or);outline-offset:-2px}
 .day.ok{background:var(--okbg);border-color:var(--okln)}
 .day.no{background:var(--nobg);border-color:var(--noln)}
-.day.solo-ok{background:#1a1525;border-color:#4a3b6b} /* Темно-фиолетовый фон для соло */
+.day.solo-ok{background:#1a1525;border-color:#4a3b6b} 
 .day .n{font-size:16px;font-weight:900}
 .day .v{font-size:12.5px;font-weight:800;text-align:right;color:var(--gr);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .day.no .v{color:var(--rd)}
@@ -250,12 +248,12 @@ function drawCal(){
   var dt=new Date(y,m,i),k=iso(dt),we=(dt.getDay()==0||dt.getDay()==6);
   var has=S.data.hasOwnProperty(k);
   var v=has?Number(S.data[k].total)||0:0;
-  var mn=has?mine(v):0; // Используем текущий режим для предпросвета цвета, но лучше хранить режим в записи
+  var mn=has?mine(v):0; 
   
   var c="day";if(we)c+=" we";if(k===t)c+=" now";
   
   if(has){
-    var recMode = S.data[k].mode || "pair"; // Старые записи без mode считаем как pair
+    var recMode = S.data[k].mode || "pair"; 
     if(recMode === "solo"){
        c += mn > 0 ? " solo-ok" : "";
     } else {
@@ -281,11 +279,7 @@ function openDay(k){
  $("mTitle").textContent=d.toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
  $("mSub").textContent=["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"][d.getDay()] + (has?" · запись есть":" · записи нет");
  
- // Обновляем лейбл и подсказку в модалке в зависимости от того, какой режим ВЫБРАН СЕЙЧАС или был у записи
- // Логика: если редактируем существующую запись, используем её режим. Если новая - глобальный режим.
- var editMode = has ? currentModeForEntry : S.mode;
- 
- if(editMode === "solo"){
+ if(currentModeForEntry === "solo"){
    $("lblTotal").textContent = "Заработал сам, ₽";
    $("mSub").textContent += " (СОЛО: все деньги твои)";
  } else {
@@ -295,7 +289,7 @@ function openDay(k){
  
  $("mTotal").value=has?rec.total:"";
  $("mNote").value=S.notes[k]||"";
- mPreview(editMode);
+ mPreview(currentModeForEntry);
  $("mask").className="mask on";
  setTimeout(function(){$("mTotal").focus()},60);
 }
@@ -306,7 +300,7 @@ function mPreview(modeOverride){
  var t=Number($("mTotal").value)||0;
  var mode = modeOverride || S.mode;
  var mn = (mode==="solo") ? t : Math.max(0, t-S.cut);
- var c=calc(); // Общий расчет
+ var c=calc(); 
  
  $("mCalc").innerHTML="Общий чек: <b>"+rub(t)+"</b><br>"+
   (mode==="solo" ? "" : "Друг забирает: "+rub(Math.min(t,S.cut))+"<br>") +
@@ -319,7 +313,6 @@ function mPreview(modeOverride){
 }
 
 $("mTotal").oninput=function(){
-  // Определяем режим для превью: если это старая запись, берем ее режим, иначе глобальный
   var rec = S.data[cur];
   var mode = rec ? (rec.mode || "pair") : S.mode;
   mPreview(mode);
@@ -338,7 +331,6 @@ $("mSave").onclick=function(){
  if(raw===""){toast("Введи сумму");return}
  var t=Number(raw);if(isNaN(t)||t<0){toast("Некорректная сумма");return}
  
- // Сохраняем режим вместе с суммой
  S.data[cur]={total:t, mode:S.mode}; 
  
  var n=$("mNote").value.trim();if(n)S.notes[cur]=n;else delete S.notes[cur];
@@ -360,7 +352,6 @@ function refresh(){
  $("cAgeStatus").textContent=c.is14?"✅ 14+ лет":"⏳ Ждем 14 лет";
  $("cAgeStatus").className = c.is14 ? "chip g" : "chip o";
  
- // Описание режима
  if(S.mode==="solo"){
    $("modeDesc").textContent="Режим SOLO. Ты забираешь 100% дохода. Доступно с 14 лет.";
    $("modeDesc").style.color="var(--vi)";
@@ -406,7 +397,6 @@ $("modePair").onclick=function(){
   save();refresh();
 };
 $("modeSolo").onclick=function(){
-  // Проверка возраста (опционально, можно разрешить менять вручную)
   var c=calc();
   if(!c.is14 && confirm("Тебе еще нет 14 лет. Работать официально одному нельзя.\nПереключиться в режим 'Один' только для расчетов?")){
      S.mode="solo";
@@ -451,7 +441,7 @@ var savedTheme=localStorage.getItem("kugoo_theme")||(window.matchMedia("(prefers
 setTheme(savedTheme);
 themeBtn.onclick=function(){setTheme(document.body.getAttribute("data-theme")==="dark"?"light":"dark")};
 
-// УВЕДОМЛЕНИЯ (Обновленные под режимы)
+// УВЕДОМЛЕНИЯ
 var notifBtn=$("notifBtn");
 async function checkNotif(){
  if(!("Notification"in window))return notifBtn.style.display="none";
@@ -473,13 +463,11 @@ function scheduleDaily(){
   var now = new Date();
   var c = calc();
   
-  // 1. Утро в 10:00
   if(now.getHours() === 10 && now.getMinutes() === 0){ 
     var msg = c.is14 ? "Ты уже 14+. Можешь работать СОЛО!" : "Пора на смену с другом. Норма: " + rub(c.nt);
     new Notification("KUGOO G4 MAX 💰", { body: msg, tag: "daily-g4" });
   }
   
-  // 2. Вечер в 22:00
   if(now.getHours() === 22 && now.getMinutes() === 0){
     var todayKey = iso(td());
     if(!S.data[todayKey]){
