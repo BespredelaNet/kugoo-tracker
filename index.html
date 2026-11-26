@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
-:root{--bg:#0b0d10;--sf:#14171c;--s2:#1b2027;--tx:#f2f4f8;--mu:#9aa3b2;--fa:#6b7482;--ln:#2a3038;--or:#ff6b1a;--am:#ffb020;--cy:#23d5e8;--gr:#3ddc84;--rd:#ff4d5e;--okbg:#12261c;--okln:#2c6b48;--nobg:#2a1418;--noln:#7a2b36}
-[data-theme="light"]{--bg:#f4f2ee;--sf:#fff;--s2:#f1efe9;--tx:#171a1f;--mu:#5c6572;--fa:#8a92a0;--ln:#d9d5cc;--or:#e05a00;--am:#b26a00;--cy:#0891b2;--gr:#178a4c;--rd:#d63346;--okbg:#e6f6ec;--okln:#8fd3ac;--nobg:#fdecee;--noln:#f0aab4}
+:root{--bg:#0b0d10;--sf:#14171c;--s2:#1b2027;--tx:#f2f4f8;--mu:#9aa3b2;--fa:#6b7482;--ln:#2a3038;--or:#ff6b1a;--am:#ffb020;--cy:#23d5e8;--gr:#3ddc84;--rd:#ff4d5e;--vi:#8b7bff;--okbg:#12261c;--okln:#2c6b48;--nobg:#2a1418;--noln:#7a2b36}
+[data-theme="light"]{--bg:#f4f2ee;--sf:#fff;--s2:#f1efe9;--tx:#171a1f;--mu:#5c6572;--fa:#8a92a0;--ln:#d9d5cc;--or:#e05a00;--am:#b26a00;--cy:#0891b2;--gr:#178a4c;--rd:#d63346;--vi:#6d5bd0;--okbg:#e6f6ec;--okln:#8fd3ac;--nobg:#fdecee;--noln:#f0aab4}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--tx);line-height:1.45;min-height:100vh;transition:background .3s,color .3s}
 .wrap{max-width:1240px;margin:0 auto;padding:16px}
@@ -24,9 +24,17 @@ h1{font-size:clamp(23px,4.6vw,38px);font-weight:900;letter-spacing:-.5px;backgro
 .btn:hover{border-color:var(--or)}
 .btn.p{background:linear-gradient(120deg,var(--or),var(--am));color:#1a1005;border:none;box-shadow:0 4px 14px rgba(255,107,26,.3)}
 .btn.d:hover{border-color:var(--rd);color:var(--rd)}
+.btn.vi{border-color:var(--vi);color:var(--vi)} /* Фиолетовый для соло */
 .chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
 .chip{font-size:12px;font-weight:700;padding:5px 11px;border-radius:99px;border:1px solid var(--ln);color:var(--mu);background:var(--sf)}
-.chip.o{color:var(--or)}.chip.c{color:var(--cy)}.chip.g{color:var(--gr)}
+.chip.o{color:var(--or)}.chip.c{color:var(--cy)}.chip.g{color:var(--gr)}.chip.vi{color:var(--vi);border-color:color-mix(in srgb,var(--vi) 40%,transparent)}
+
+/* Режимы */
+.modes{display:flex;gap:8px;margin-bottom:14px;background:var(--s2);padding:4px;border-radius:12px;width:max-content}
+.mode-btn{flex:1;text-align:center;padding:8px 12px;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;transition:.2s;border:none;background:transparent;color:var(--mu)}
+.mode-btn.active{background:var(--sf);color:var(--tx);box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.mode-btn.active.solobtn{color:var(--vi)}
+
 .calhead{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 .calhead b{flex:1;text-align:center;font-size:17px;font-weight:900;text-transform:capitalize}
 .dow,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
@@ -39,12 +47,15 @@ h1{font-size:clamp(23px,4.6vw,38px);font-weight:900;letter-spacing:-.5px;backgro
 .day.now{outline:2px solid var(--or);outline-offset:-2px}
 .day.ok{background:var(--okbg);border-color:var(--okln)}
 .day.no{background:var(--nobg);border-color:var(--noln)}
+.day.solo-ok{background:#1a1525;border-color:#4a3b6b} /* Темно-фиолетовый фон для соло */
 .day .n{font-size:16px;font-weight:900}
 .day .v{font-size:12.5px;font-weight:800;text-align:right;color:var(--gr);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .day.no .v{color:var(--rd)}
+.day.solo-ok .v{color:var(--vi)}
 .day .t{font-size:9.5px;color:var(--fa);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tick{position:absolute;top:7px;right:9px;font-size:12px;font-weight:900;color:var(--gr)}
 .day.no .tick{color:var(--rd)}
+.day.solo-ok .tick{color:var(--vi)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--fa);margin-top:12px;border-top:1px solid var(--ln);padding-top:10px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:middle}
 .layout{display:grid;grid-template-columns:1.5fr 1fr;gap:14px;align-items:start}
@@ -63,7 +74,7 @@ input.big{width:100%;font:700 15px system-ui;padding:10px 12px;border:1px solid 
 input.big:focus{outline:none;border-color:var(--cy)}
 .calc{margin-top:12px;padding:12px;border-radius:11px;background:var(--s2);border-left:3px solid var(--or);font-size:13px;line-height:1.85}
 .calc b{font-size:17px}
-.ok-t{color:var(--gr)}.bad-t{color:var(--rd)}.cy-t{color:var(--cy)}
+.ok-t{color:var(--gr)}.bad-t{color:var(--rd)}.cy-t{color:var(--cy)}.vi-t{color:var(--vi)}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--ln);text-align:right}
 th{font-size:10px;text-transform:uppercase;color:var(--fa);letter-spacing:.6px}
@@ -86,7 +97,7 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
 .q:hover{border-color:var(--or);color:var(--or)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,90px);background:linear-gradient(120deg,var(--or),var(--am));color:#1a1005;font-weight:800;font-size:14px;padding:11px 20px;border-radius:12px;opacity:0;transition:.25s;z-index:200;pointer-events:none}
 .toast.on{transform:translate(-50%,0);opacity:1}
-@media print{@page{size:A4;margin:12mm}body{background:#fff!important;color:#000!important}.mask,.bar,.chips,.legend,.hint,footer,.toast{display:none!important}.card,.stat,.modal{border:1px solid #ccc;background:#fff!important;color:#000!important}.day{border:1px solid #999;background:#fff!important;color:#000!important}}
+@media print{@page{size:A4;margin:12mm}body{background:#fff!important;color:#000!important}.mask,.bar,.chips,.legend,.hint,footer,.toast,.modes{display:none!important}.card,.stat,.modal{border:1px solid #ccc;background:#fff!important;color:#000!important}.day{border:1px solid #999;background:#fff!important;color:#000!important}}
 </style>
 </head>
 <body data-theme="dark">
@@ -97,14 +108,21 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
     <button class="btn" id="installBtn" style="display:none">📲 Установить</button>
     <button class="btn p" id="themeBtn">☀️ Светлая</button>
   </div>
+  
+  <!-- ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМОВ -->
+  <div class="modes">
+    <button class="mode-btn active" id="modePair">👥 С другом (порог 2к)</button>
+    <button class="mode-btn solobtn" id="modeSolo">🦸 Один (забираю всё)</button>
+  </div>
+
   <h1>KUGOO G4 MAX · путь к 100 000 ₽</h1>
-  <div class="sub">Нажми на день → впиши сумму вдвоём. Друг забирает первые 2000 ₽, остальное твоё.</div>
+  <div class="sub" id="modeDesc">Режим работы с партнером. Друг забирает первые 2000 ₽.</div>
   <div class="chips">
     <span class="chip o">цель 100 000 ₽</span>
-    <span class="chip">дедлайн 20.10.2027</span>
+    <span class="chip">дедлайн 28.10.2027</span>
     <span class="chip c" id="cShifts">—</span>
     <span class="chip g" id="cNorm">—</span>
-    <span class="chip" id="cTime">—</span>
+    <span class="chip vi" id="cAgeStatus">—</span>
   </div>
   <div class="layout">
     <div class="card">
@@ -116,10 +134,11 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
       <div class="legend">
         <span><i class="dot" style="background:#3ddc84"></i>заработал ✓</span>
         <span><i class="dot" style="background:#ff4d5e"></i>в ноль ✕</span>
+        <span><i class="dot" style="background:#8b7bff"></i>соло-доход</span>
         <span><i class="dot" style="background:#23d5e8"></i>выходной</span>
         <span><i class="dot" style="background:#ff6b1a"></i>сегодня</span>
       </div>
-      <div class="hint">В клетке показана <b>твоя доля</b>, ниже — сколько вышло вдвоём.</div>
+      <div class="hint">Цвет клетки зависит от выбранного режима. В режиме "Один" все деньги твои.</div>
     </div>
     <div>
       <div class="card">
@@ -129,8 +148,8 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
       <div class="stats" id="stats"></div>
       <div class="card" style="margin-top:14px">
         <label class="f">Цель, ₽</label><input class="big" type="number" id="goal" value="100000">
-        <label class="f">Друг забирает первые, ₽</label><input class="big" type="number" id="cut" value="2000">
-        <label class="f">Дедлайн</label><input class="big" type="date" id="dl" value="2027-10-20">
+        <label class="f">Друг забирает первые, ₽ (только в паре)</label><input class="big" type="number" id="cut" value="2000">
+        <label class="f">Дедлайн (День рождения)</label><input class="big" type="date" id="dl" value="2027-10-28">
         <label class="f">Уже накоплено, ₽</label><input class="big" type="number" id="start" value="0">
         <label class="f">Смен в неделю</label><input class="big" type="number" id="pw" value="2" min="1" max="7">
         <div class="calc" id="forecast"></div>
@@ -146,7 +165,7 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
   </div>
   <div class="card" style="margin-top:14px">
     <div class="scroll">
-      <table><thead><tr><th>Дата</th><th>Вдвоём</th><th>Другу</th><th>Тебе</th><th>Остаток после</th><th></th></tr></thead><tbody id="log"></tbody></table>
+      <table><thead><tr><th>Дата</th><th>Режим</th><th>Вдвоём/Общий</th><th>Тебе</th><th>Остаток после</th><th></th></tr></thead><tbody id="log"></tbody></table>
     </div>
   </div>
   <footer>🛴 KUGOO G4 MAX · данные хранятся в этом браузере</footer>
@@ -156,7 +175,7 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
     <button class="close" id="mClose">✕</button>
     <h3 id="mTitle">День</h3>
     <div class="hint" id="mSub"></div>
-    <label class="f">Заработали вдвоём, ₽</label>
+    <label class="f" id="lblTotal">Заработали вдвоём, ₽</label>
     <input class="big" type="number" id="mTotal" min="0" step="50" placeholder="например 3200" inputmode="numeric">
     <div class="quick">
       <button class="q" data-v="1500">1500</button><button class="q" data-v="2000">2000</button>
@@ -179,71 +198,149 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
-var S={goal:100000,cut:2000,dl:"2027-10-20",start:0,pw:2,data:{},notes:{}},view=new Date(),cur=null,ok=true;
+// Данные по умолчанию
+var S={goal:100000,cut:2000,dl:"2027-10-28",start:0,pw:2,data:{},notes:{},mode:"pair"}; // mode: pair | solo
+var view=new Date(),cur=null,ok=true;
+
 try{localStorage.setItem("t","1");localStorage.removeItem("t")}catch(e){ok=false}
-if(ok){try{var r=localStorage.getItem("kugoo_final");if(r){var o=JSON.parse(r);for(var k in o)S[k]=o[k]}}catch(e){}}
+if(ok){try{var r=localStorage.getItem("kugoo_v3");if(r){var o=JSON.parse(r);for(var k in o)S[k]=o[k]}}catch(e){}}
 if(!S.notes)S.notes={};
-function save(){if(ok){try{localStorage.setItem("kugoo_final",JSON.stringify(S))}catch(e){}}}
+if(!S.data)S.data={};
+
+function save(){if(ok){try{localStorage.setItem("kugoo_v3",JSON.stringify(S))}catch(e){}}}
 function rub(n){return Math.round(Number(n)||0).toLocaleString("ru-RU")+" ₽"}
 function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function pd(s){var p=String(s).split("-");return new Date(+p[0],+p[1]-1,+p[2])}
 function td(){var d=new Date();d.setHours(0,0,0,0);return d}
-function mine(t){return Math.max(0,(Number(t)||0)-S.cut)}
+function mine(t){
+  if(S.mode==="solo") return Number(t)||0; // Забираем всё
+  return Math.max(0,(Number(t)||0)-S.cut); // Порог друга
+}
 function toast(t){var e=$("toast");e.textContent=t;e.className="toast on";clearTimeout(e._t);e._t=setTimeout(function(){e.className="toast"},1900)}
+
 function calc(){
  var ks=Object.keys(S.data).sort(),sum=Number(S.start)||0,tot=0,n=0,z=0,best=0;
- ks.forEach(function(k){var t=Number(S.data[k])||0;tot+=t;sum+=mine(t);n++;if(!mine(t))z++;if(mine(t)>best)best=mine(t)});
+ ks.forEach(function(k){
+   var entry=S.data[k];
+   var t=Number(entry.total)||0;
+   var m=(entry.mode==="solo")?t:Math.max(0,t-S.cut);
+   tot+=t; sum+=m; n++; if(!m)z++; if(m>best)best=m;
+ });
  var left=Math.max(0,S.goal-sum),days=Math.max(0,Math.round((pd(S.dl)-td())/864e5));
  var sl=Math.max(0,Math.floor(days/7*S.pw)),nm=sl?left/sl:0;
  var am=n?(sum-S.start)/n:0,at=n?tot/n:0,fs=am>0?Math.ceil(left/am):0;
  var fin=am>0?new Date(td().getTime()+fs/S.pw*7*864e5):null;
- return{sum:sum,left:left,n:n,z:z,best:best,days:days,sl:sl,nm:nm,nt:nm+S.cut,am:am,at:at,fs:fs,fin:fin,
-  pct:Math.min(100,sum/S.goal*100),mo:Math.floor(days/30.44),md:Math.round(days-Math.floor(days/30.44)*30.44)}
+ 
+ // Возраст
+ var dob = new Date(2013,9,28); // 28 окт 2013
+ var ageNow = Math.floor((td() - dob) / (365.25 * 864e5));
+ var is14Plus = ageNow >= 14;
+
+ return{sum:sum,left:left,n:n,z:z,best:best,days:days,sl:sl,nm:nm,nt:S.mode==="solo"?nm:nm+S.cut,am:am,at:at,fs:fs,fin:fin,
+  pct:Math.min(100,sum/S.goal*100),mo:Math.floor(days/30.44),md:Math.round(days-Math.floor(days/30.44)*30.44),
+  age:ageNow,is14:is14Plus}
 }
+
 function drawCal(){
  var y=view.getFullYear(),m=view.getMonth();
  $("mName").textContent=view.toLocaleDateString("ru-RU",{month:"long",year:"numeric"});
  var st=(new Date(y,m,1).getDay()+6)%7,cn=new Date(y,m+1,0).getDate(),t=iso(td()),h="",i;
  for(i=0;i<st;i++)h+='<div class="day e"></div>';
  for(i=1;i<=cn;i++){
-  var dt=new Date(y,m,i),k=iso(dt),we=(dt.getDay()==0||dt.getDay()==6),has=S.data.hasOwnProperty(k),v=Number(S.data[k])||0,mn=mine(v);
-  var c="day";if(we)c+=" we";if(k===t)c+=" now";if(has)c+=mn>0?" ok":" no";
-  var body=has?('<div><div class="v">'+(mn>0?"+"+Math.round(mn).toLocaleString("ru-RU"):"0")+'</div><div class="t">'+Math.round(v).toLocaleString("ru-RU")+' вдвоём</div></div>'):'<div class="t">'+(we?"смена":"")+'</div>';
-  h+='<div class="'+c+'" data-k="'+k+'">'+(has?'<span class="tick">'+(mn>0?"✓":"✕")+'</span>':'')+'<div class="n">'+i+'</div>'+body+'</div>';
+  var dt=new Date(y,m,i),k=iso(dt),we=(dt.getDay()==0||dt.getDay()==6);
+  var has=S.data.hasOwnProperty(k);
+  var v=has?Number(S.data[k].total)||0:0;
+  var mn=has?mine(v):0; // Используем текущий режим для предпросвета цвета, но лучше хранить режим в записи
+  
+  var c="day";if(we)c+=" we";if(k===t)c+=" now";
+  
+  if(has){
+    var recMode = S.data[k].mode || "pair"; // Старые записи без mode считаем как pair
+    if(recMode === "solo"){
+       c += mn > 0 ? " solo-ok" : "";
+    } else {
+       c += mn > 0 ? " ok" : " no";
+    }
+  }
+  
+  var body = has ? ('<div><div class="v">'+(mn>0?"+"+Math.round(mn).toLocaleString("ru-RU"):"0")+'</div><div class="t">'+Math.round(v).toLocaleString("ru-RU")+' общ.</div></div>') : '<div class="t">'+(we?"смена":"")+'</div>';
+  var tickHtml = has ? '<span class="tick">'+(mn>0?"✓":"✕")+'</span>' : '';
+  
+  h+='<div class="'+c+'" data-k="'+k+'">'+tickHtml+'<div class="n">'+i+'</div>'+body+'</div>';
  }
  $("days").innerHTML=h;
  var els=$("days").querySelectorAll(".day[data-k]");
  for(i=0;i<els.length;i++){(function(el){el.onclick=function(){openDay(el.getAttribute("data-k"))}})(els[i])}
 }
+
 function openDay(k){
  cur=k;var d=pd(k),has=S.data.hasOwnProperty(k);
+ var rec = has ? S.data[k] : null;
+ var currentModeForEntry = rec ? (rec.mode || "pair") : S.mode;
+ 
  $("mTitle").textContent=d.toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
- $("mSub").textContent=["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"][d.getDay()]+(has?" · запись есть":" · записи нет");
- $("mTotal").value=has?S.data[k]:"";
+ $("mSub").textContent=["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"][d.getDay()] + (has?" · запись есть":" · записи нет");
+ 
+ // Обновляем лейбл и подсказку в модалке в зависимости от того, какой режим ВЫБРАН СЕЙЧАС или был у записи
+ // Логика: если редактируем существующую запись, используем её режим. Если новая - глобальный режим.
+ var editMode = has ? currentModeForEntry : S.mode;
+ 
+ if(editMode === "solo"){
+   $("lblTotal").textContent = "Заработал сам, ₽";
+   $("mSub").textContent += " (СОЛО: все деньги твои)";
+ } else {
+   $("lblTotal").textContent = "Заработали вдвоём, ₽";
+   $("mSub").textContent += " (ПАРА: друг берет 2000+)";
+ }
+ 
+ $("mTotal").value=has?rec.total:"";
  $("mNote").value=S.notes[k]||"";
- mPreview();
+ mPreview(editMode);
  $("mask").className="mask on";
  setTimeout(function(){$("mTotal").focus()},60);
 }
+
 function closeDay(){$("mask").className="mask";cur=null}
-function mPreview(){
- var t=Number($("mTotal").value)||0,c=calc(),mn=mine(t);
- $("mCalc").innerHTML="Вдвоём: <b>"+rub(t)+"</b><br>Друг забирает: "+rub(Math.min(t,S.cut))+
-  "<br>Тебе: <b class='"+(mn>0?"ok-t":"bad-t")+"'>"+rub(mn)+"</b><br>Останется до цели: <span class='cy-t'>"+rub(Math.max(0,c.left-mn))+"</span>";
- var g=[["Норма тебе за смену",rub(c.nm)],["Норма вдвоём",rub(c.nt)],
-  ["Отклонение от нормы",rub(mn-c.nm)],["Статус",t?(mn>0?"зачёт ✓":"в ноль ✕"):"—"]];
+
+function mPreview(modeOverride){
+ var t=Number($("mTotal").value)||0;
+ var mode = modeOverride || S.mode;
+ var mn = (mode==="solo") ? t : Math.max(0, t-S.cut);
+ var c=calc(); // Общий расчет
+ 
+ $("mCalc").innerHTML="Общий чек: <b>"+rub(t)+"</b><br>"+
+  (mode==="solo" ? "" : "Друг забирает: "+rub(Math.min(t,S.cut))+"<br>") +
+  "Тебе уходит: <b class='"+(mn>0?"ok-t":"bad-t")+"'>"+rub(mn)+"</b><br>Останется до цели: <span class='cy-t'>"+rub(Math.max(0,c.left-mn))+"</span>";
+ 
+ var g=[["Норма тебе за смену",rub(c.nm)],["Норма общего чека",rub(c.nt)],
+  ["Отклонение от нормы",rub(mn-c.nm)],["Статус смены",t?(mn>0?"зачёт ✓":"в ноль ✕"):"—"]];
  var h="";g.forEach(function(x){h+='<div class="ms"><div class="k">'+x[0]+'</div><div class="v">'+x[1]+'</div></div>'});
  $("mStats").innerHTML=h;
 }
-$("mTotal").oninput=mPreview;
+
+$("mTotal").oninput=function(){
+  // Определяем режим для превью: если это старая запись, берем ее режим, иначе глобальный
+  var rec = S.data[cur];
+  var mode = rec ? (rec.mode || "pair") : S.mode;
+  mPreview(mode);
+};
+
 var qs=document.querySelectorAll(".q");
-for(var qi=0;qi<qs.length;qi++){(function(b){b.onclick=function(){$("mTotal").value=b.getAttribute("data-v");mPreview()}})(qs[qi])}
+for(var qi=0;qi<qs.length;qi++){(function(b){b.onclick=function(){$("mTotal").value=b.getAttribute("data-v");
+   var rec = S.data[cur];
+   var mode = rec ? (rec.mode || "pair") : S.mode;
+   mPreview(mode);
+}})(qs[qi])}
+
 $("mSave").onclick=function(){
  if(!cur)return;
  var raw=$("mTotal").value;
  if(raw===""){toast("Введи сумму");return}
  var t=Number(raw);if(isNaN(t)||t<0){toast("Некорректная сумма");return}
- S.data[cur]=t;
+ 
+ // Сохраняем режим вместе с суммой
+ S.data[cur]={total:t, mode:S.mode}; 
+ 
  var n=$("mNote").value.trim();if(n)S.notes[cur]=n;else delete S.notes[cur];
  save();refresh();toast("Сохранено · тебе "+rub(mine(t)));closeDay();
 };
@@ -252,41 +349,85 @@ $("mCancel").onclick=closeDay;$("mClose").onclick=closeDay;
 $("mask").onclick=function(e){if(e.target===$("mask"))closeDay()};
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeDay();
  if(e.key==="Enter"&&$("mask").className.indexOf("on")>-1)$("mSave").click()});
+
 function refresh(){
  var c=calc();
  $("pBar").style.width=c.pct+"%";
  $("pText").textContent=rub(c.sum)+" / "+rub(S.goal);
  $("pPct").textContent=c.pct.toFixed(1)+"%";
  $("cShifts").textContent=c.sl+" смен осталось";
- $("cNorm").textContent="норма "+rub(c.nt)+" вдвоём";
- $("cTime").textContent=c.mo+" мес "+c.md+" дн";
+ $("cNorm").textContent="норма "+rub(c.nt)+" общ.";
+ $("cAgeStatus").textContent=c.is14?"✅ 14+ лет":"⏳ Ждем 14 лет";
+ $("cAgeStatus").className = c.is14 ? "chip g" : "chip o";
+ 
+ // Описание режима
+ if(S.mode==="solo"){
+   $("modeDesc").textContent="Режим SOLO. Ты забираешь 100% дохода. Доступно с 14 лет.";
+   $("modeDesc").style.color="var(--vi)";
+ } else {
+   $("modeDesc").textContent="Режим ПАРА. Друг забирает первые "+rub(S.cut)+". Тебе идёт остаток.";
+   $("modeDesc").style.color="var(--mu)";
+ }
+
  var st=[["Накоплено",rub(c.sum),"из "+rub(S.goal)],["Осталось",rub(c.left),c.pct.toFixed(1)+"% пути"],
- ["Смен сделано",c.n,"пустых: "+c.z],["Средняя доля",rub(c.am),"вдвоём: "+rub(c.at)],
- ["Смен осталось",c.sl,c.days+" дней"],["Нужно тебе",rub(c.nm),"вдвоём: "+rub(c.nt)],["Лучшая смена",rub(c.best),"твой максимум"]];
+ ["Смен сделано",c.n,"пустых: "+c.z],["Средняя доля",rub(c.am),"общий чек: "+rub(c.at)],
+ ["Смен осталось",c.sl,c.days+" дней"],["Нужно тебе",rub(c.nm),"общий чек: "+rub(c.nt)],["Лучшая смена",rub(c.best),"твой максимум"]];
  var h="";st.forEach(function(x){h+='<div class="stat"><div class="k">'+x[0]+'</div><div class="v">'+x[1]+'</div><div class="s">'+x[2]+'</div></div>'});
  $("stats").innerHTML=h;
+ 
  $("forecast").innerHTML=!c.n?"Нажми на день и внеси первую смену.":(c.left<=0?"🎉 Цель закрыта!":
   "Ещё <b>"+c.fs+"</b> смен ≈ <b>"+(c.fs/S.pw/4.345).toFixed(1)+" мес</b>.<br>Финиш: <b>"+(c.fin?c.fin.toLocaleDateString("ru-RU"):"—")+
   "</b> — <span class='"+(c.fin&&c.fin<=pd(S.dl)?"ok-t":"bad-t")+"'>"+(c.fin&&c.fin<=pd(S.dl)?"успеваешь ✔":"не успеваешь ✖")+"</span>");
+ 
  var ks=Object.keys(S.data).sort(),run=Number(S.start)||0,rows=[];
- ks.forEach(function(k){var t=Number(S.data[k])||0;run+=mine(t);rows.push([k,t,mine(t),Math.max(0,S.goal-run)])});
+ ks.forEach(function(k){
+   var rec=S.data[k];
+   var t=Number(rec.total)||0;
+   var m=(rec.mode==="solo")?t:Math.max(0,t-S.cut);
+   run+=m;
+   rows.push([k, rec.mode||"pair", t, m, Math.max(0,S.goal-run)]);
+ });
  rows.reverse();
  $("log").innerHTML=rows.length?rows.map(function(r){
-  return "<tr><td>"+r[0].split("-").reverse().join(".")+"</td><td>"+rub(r[1])+"</td><td>"+rub(Math.min(r[1],S.cut))+
-  "</td><td class='"+(r[2]>0?"ok-t":"bad-t")+"'><b>"+rub(r[2])+"</b></td><td>"+rub(r[3])+
+  var modeLabel = r[1]==="solo" ? "<span class='vi-t'>SOLO</span>" : "<span class='cy-t'>PARA</span>";
+  return "<tr><td>"+r[0].split("-").reverse().join(".")+"</td><td>"+modeLabel+"</td><td>"+rub(r[2])+"</td><td class='"+(r[3]>0?"ok-t":"bad-t")+"'><b>"+rub(r[3])+"</b></td><td>"+rub(r[4])+
   "</td><td><button class='btn d' style='padding:3px 8px' data-del='"+r[0]+"'>✕</button></td></tr>"}).join("")
   :'<tr><td colspan="6" style="text-align:center;color:#888;padding:20px">Пусто</td></tr>';
  var ds=$("log").querySelectorAll("[data-del]");
  for(var i=0;i<ds.length;i++){(function(b){b.onclick=function(){var k=b.getAttribute("data-del");delete S.data[k];delete S.notes[k];save();refresh();toast("Удалено")}})(ds[i])}
  drawCal();
 }
+
+// Управление режимами
+$("modePair").onclick=function(){
+  S.mode="pair";
+  $("modePair").classList.add("active");
+  $("modeSolo").classList.remove("active");
+  save();refresh();
+};
+$("modeSolo").onclick=function(){
+  // Проверка возраста (опционально, можно разрешить менять вручную)
+  var c=calc();
+  if(!c.is14 && confirm("Тебе еще нет 14 лет. Работать официально одному нельзя.\nПереключиться в режим 'Один' только для расчетов?")){
+     S.mode="solo";
+     $("modeSolo").classList.add("active");
+     $("modePair").classList.remove("active");
+     save();refresh();
+  } else if (c.is14) {
+     S.mode="solo";
+     $("modeSolo").classList.add("active");
+     $("modePair").classList.remove("active");
+     save();refresh();
+  }
+};
+
 $("prev").onclick=function(){view.setMonth(view.getMonth()-1);drawCal()};
 $("next").onclick=function(){view.setMonth(view.getMonth()+1);drawCal()};
 $("tdy").onclick=function(){view=new Date();drawCal()};
 ["goal","cut","dl","start","pw"].forEach(function(id){
  $(id).onchange=function(){
   S.goal=Number($("goal").value)||100000;S.cut=Number($("cut").value)||0;
-  S.dl=$("dl").value||"2027-10-20";S.start=Number($("start").value)||0;
+  S.dl=$("dl").value||"2027-10-28";S.start=Number($("start").value)||0;
   S.pw=Math.min(7,Math.max(1,Number($("pw").value)||2));save();refresh();
  };
 });
@@ -294,22 +435,23 @@ $("exp").onclick=function(){var a=document.createElement("a");a.href=URL.createO
 $("imp").onclick=function(){$("file").click()};
 $("file").onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);for(var k in o)S[k]=o[k];if(!S.notes)S.notes={};save();sync();refresh();toast("Импорт готов")}catch(x){toast("Битый файл")}};r.readAsText(f)};
 $("rst").onclick=function(){if(confirm("Стереть все записи?")){S.data={};S.notes={};save();refresh();toast("Сброшено")}};
-function sync(){$("goal").value=S.goal;$("cut").value=S.cut;$("dl").value=S.dl;$("start").value=S.start;$("pw").value=S.pw}
+function sync(){$("goal").value=S.goal;$("cut").value=S.cut;$("dl").value=S.dl;$("start").value=S.start;$("pw").value=S.pw;}
 $("store").textContent=ok?"Автосохранение включено.":"⚠ Хранилище недоступно — делай экспорт.";
+
 // ТЕМА
 var themeBtn=$("themeBtn");
 function setTheme(t){
  document.body.setAttribute("data-theme",t);
  localStorage.setItem("kugoo_theme",t);
  themeBtn.textContent=t==="dark"?"☀️ Светлая":"🌙 Тёмная";
- // обновляем meta theme-color для статус-бара телефона
  var meta=document.querySelector('meta[name="theme-color"]');
  if(meta)meta.content=t==="dark"?"#0b0d10":"#f4f2ee";
 }
 var savedTheme=localStorage.getItem("kugoo_theme")||(window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");
 setTheme(savedTheme);
 themeBtn.onclick=function(){setTheme(document.body.getAttribute("data-theme")==="dark"?"light":"dark")};
-// УВЕДОМЛЕНИЯ
+
+// УВЕДОМЛЕНИЯ (Обновленные под режимы)
 var notifBtn=$("notifBtn");
 async function checkNotif(){
  if(!("Notification"in window))return notifBtn.style.display="none";
@@ -328,17 +470,28 @@ notifBtn.onclick=async function(){
 };
 function scheduleDaily(){
  setInterval(function(){
-  var now=new Date();
-  if(now.getHours()===10&&now.getMinutes()===0){ // каждый день в 10 утра
-   var c=calc();
-   new Notification("KUGOO G4 MAX 💰",{
-    body:"Осталось собрать: "+rub(c.left)+"\nНорма за смену: "+rub(c.nt)+"\nДо деадлайна: "+c.sl+" смен",
-    tag:"daily-g4"
-   });
+  var now = new Date();
+  var c = calc();
+  
+  // 1. Утро в 10:00
+  if(now.getHours() === 10 && now.getMinutes() === 0){ 
+    var msg = c.is14 ? "Ты уже 14+. Можешь работать СОЛО!" : "Пора на смену с другом. Норма: " + rub(c.nt);
+    new Notification("KUGOO G4 MAX 💰", { body: msg, tag: "daily-g4" });
+  }
+  
+  // 2. Вечер в 22:00
+  if(now.getHours() === 22 && now.getMinutes() === 0){
+    var todayKey = iso(td());
+    if(!S.data[todayKey]){
+      new Notification("Ты забыл внести доход ❌", { body: "Нажми на сегодняшний день.", tag: "evening-g4" });
+    } else {
+      new Notification("День засчитан ✅", { body: "Итого: " + rub(c.sum) + ". Осталось: " + rub(c.left), tag: "evening-g4" });
+    }
   }
  },60000);
 }
 checkNotif();
+
 // PWA INSTALL
 let deferredPrompt=null;
 var installBtn=$("installBtn");
@@ -350,8 +503,8 @@ installBtn.onclick=async()=>{
  deferredPrompt=null;installBtn.style.display="none";
 };
 window.addEventListener("appinstalled",()=>{installBtn.style.display="none";toast("Приложение установлено!")});
-// SERVICE WORKER
 if("serviceWorker"in navigator){navigator.serviceWorker.register("sw.js").then(()=>console.log("SW OK")).catch(e=>console.warn("SW err",e))}
+
 sync();refresh();
 })();
 </script>
