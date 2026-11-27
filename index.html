@@ -3,11 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KUGOO G4 MAX · Накопления</title>
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0b0d10">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<title>KUGOO G4 MAX · 150k</title>
 <style>
+/* --- БАЗА И ЦВЕТА (ТЕМА РАБОТАЕТ ЧЕРЕЗ DATA-THEME) --- */
 :root{--bg:#0b0d10;--sf:#14171c;--s2:#1b2027;--tx:#f2f4f8;--mu:#9aa3b2;--fa:#6b7482;--ln:#2a3038;--or:#ff6b1a;--am:#ffb020;--cy:#23d5e8;--gr:#3ddc84;--rd:#ff4d5e;--vi:#8b7bff;--okbg:#12261c;--okln:#2c6b48;--nobg:#2a1418;--noln:#7a2b36}
 [data-theme="light"]{--bg:#f4f2ee;--sf:#fff;--s2:#f1efe9;--tx:#171a1f;--mu:#5c6572;--fa:#8a92a0;--ln:#d9d5cc;--or:#e05a00;--am:#b26a00;--cy:#0891b2;--gr:#178a4c;--rd:#d63346;--vi:#6d5bd0;--okbg:#e6f6ec;--okln:#8fd3ac;--nobg:#fdecee;--noln:#f0aab4}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -103,7 +101,6 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
   <div class="bar">
     <div class="brand"><i>🛴</i> KUGOO G4 MAX</div>
     <button class="btn" id="notifBtn">🔔 Уведомления</button>
-    <button class="btn" id="installBtn" style="display:none">📲 Установить</button>
     <button class="btn p" id="themeBtn">☀️ Светлая</button>
   </div>
   
@@ -113,10 +110,10 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
     <button class="mode-btn solobtn" id="modeSolo">🦸 Один (забираю всё)</button>
   </div>
 
-  <h1>KUGOO G4 MAX · путь к 100 000 ₽</h1>
+  <h1>KUGOO G4 MAX · путь к 150 000 ₽</h1>
   <div class="sub" id="modeDesc">Режим работы с партнером. Друг забирает первые 2000 ₽.</div>
   <div class="chips">
-    <span class="chip o">цель 100 000 ₽</span>
+    <span class="chip o">цель 150 000 ₽</span>
     <span class="chip">дедлайн 28.10.2027</span>
     <span class="chip c" id="cShifts">—</span>
     <span class="chip g" id="cNorm">—</span>
@@ -140,12 +137,12 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
     </div>
     <div>
       <div class="card">
-        <div class="ptop"><span id="pText">0 ₽ / 100 000 ₽</span><span id="pPct">0%</span></div>
+        <div class="ptop"><span id="pText">0 ₽ / 150 000 ₽</span><span id="pPct">0%</span></div>
         <div class="track"><i id="pBar"></i></div>
       </div>
       <div class="stats" id="stats"></div>
       <div class="card" style="margin-top:14px">
-        <label class="f">Цель, ₽</label><input class="big" type="number" id="goal" value="100000">
+        <label class="f">Цель, ₽</label><input class="big" type="number" id="goal" value="150000">
         <label class="f">Друг забирает первые, ₽ (только в паре)</label><input class="big" type="number" id="cut" value="2000">
         <label class="f">Дедлайн (День рождения)</label><input class="big" type="date" id="dl" value="2027-10-28">
         <label class="f">Уже накоплено, ₽</label><input class="big" type="number" id="start" value="0">
@@ -196,16 +193,16 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
-// Данные по умолчанию
-var S={goal:100000,cut:2000,dl:"2027-10-28",start:0,pw:2,data:{},notes:{},mode:"pair"}; // mode: pair | solo
+// Данные по умолчанию (Цель 150к!)
+var S={goal:150000,cut:2000,dl:"2027-10-28",start:0,pw:2,data:{},notes:{},mode:"pair"};
 var view=new Date(),cur=null,ok=true;
 
 try{localStorage.setItem("t","1");localStorage.removeItem("t")}catch(e){ok=false}
-if(ok){try{var r=localStorage.getItem("kugoo_v3");if(r){var o=JSON.parse(r);for(var k in o)S[k]=o[k]}}catch(e){}}
+if(ok){try{var r=localStorage.getItem("kugoo_v3_150k");if(r){var o=JSON.parse(r);for(var k in o)S[k]=o[k]}}catch(e){}}
 if(!S.notes)S.notes={};
 if(!S.data)S.data={};
 
-function save(){if(ok){try{localStorage.setItem("kugoo_v3",JSON.stringify(S))}catch(e){}}}
+function save(){if(ok){try{localStorage.setItem("kugoo_v3_150k",JSON.stringify(S))}catch(e){}}}
 function rub(n){return Math.round(Number(n)||0).toLocaleString("ru-RU")+" ₽"}
 function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function pd(s){var p=String(s).split("-");return new Date(+p[0],+p[1]-1,+p[2])}
@@ -416,7 +413,7 @@ $("next").onclick=function(){view.setMonth(view.getMonth()+1);drawCal()};
 $("tdy").onclick=function(){view=new Date();drawCal()};
 ["goal","cut","dl","start","pw"].forEach(function(id){
  $(id).onchange=function(){
-  S.goal=Number($("goal").value)||100000;S.cut=Number($("cut").value)||0;
+  S.goal=Number($("goal").value)||150000;S.cut=Number($("cut").value)||0;
   S.dl=$("dl").value||"2027-10-28";S.start=Number($("start").value)||0;
   S.pw=Math.min(7,Math.max(1,Number($("pw").value)||2));save();refresh();
  };
@@ -434,8 +431,6 @@ function setTheme(t){
  document.body.setAttribute("data-theme",t);
  localStorage.setItem("kugoo_theme",t);
  themeBtn.textContent=t==="dark"?"☀️ Светлая":"🌙 Тёмная";
- var meta=document.querySelector('meta[name="theme-color"]');
- if(meta)meta.content=t==="dark"?"#0b0d10":"#f4f2ee";
 }
 var savedTheme=localStorage.getItem("kugoo_theme")||(window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");
 setTheme(savedTheme);
@@ -479,19 +474,6 @@ function scheduleDaily(){
  },60000);
 }
 checkNotif();
-
-// PWA INSTALL
-let deferredPrompt=null;
-var installBtn=$("installBtn");
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;installBtn.style.display="inline-flex"});
-installBtn.onclick=async()=>{
- if(!deferredPrompt){toast("Меню браузера → Установить приложение");return}
- deferredPrompt.prompt();
- await deferredPrompt.userChoice;
- deferredPrompt=null;installBtn.style.display="none";
-};
-window.addEventListener("appinstalled",()=>{installBtn.style.display="none";toast("Приложение установлено!")});
-if("serviceWorker"in navigator){navigator.serviceWorker.register("sw.js").then(()=>console.log("SW OK")).catch(e=>console.warn("SW err",e))}
 
 sync();refresh();
 })();
