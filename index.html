@@ -108,15 +108,15 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
   
   <!-- ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМОВ -->
   <div class="modes">
-    <button class="mode-btn active" id="modePair">👥 С другом (до 30.10.27)</button>
-    <button class="mode-btn solobtn" id="modeSolo">🦸 Один (с 30.10.27)</button>
+    <button class="mode-btn active" id="modePair">👥 С другом (порог 2.5к)</button>
+    <button class="mode-btn solobtn" id="modeSolo">🦸 Один (с 10.11.27)</button>
   </div>
 
   <h1>KUGOO G4 MAX · путь к 150 000 ₽</h1>
-  <div class="sub" id="modeDesc">Режим работы с партнером. Друг забирает первые 2000 ₽.</div>
+  <div class="sub" id="modeDesc">Режим работы с партнером. Друг забирает первые 2500 ₽.</div>
   <div class="chips">
     <span class="chip o">цель 150 000 ₽</span>
-    <span class="chip">дедлайн 28.10.2027</span>
+    <span class="chip">дедлайн 10.11.2027</span>
     <span class="chip c" id="cShifts">—</span>
     <span class="chip g" id="cNorm">—</span>
     <span class="chip vi" id="cAgeStatus">—</span>
@@ -145,8 +145,8 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
       <div class="stats" id="stats"></div>
       <div class="card" style="margin-top:14px">
         <label class="f">Цель, ₽</label><input class="big" type="number" id="goal" value="150000">
-        <label class="f">Друг забирает первые, ₽ (только в паре)</label><input class="big" type="number" id="cut" value="2000">
-        <label class="f">Дедлайн (День рождения)</label><input class="big" type="date" id="dl" value="2027-10-28">
+        <label class="f">Друг забирает первые, ₽ (только в паре)</label><input class="big" type="number" id="cut" value="2500">
+        <label class="f">Дедлайн (День рождения)</label><input class="big" type="date" id="dl" value="2027-11-10">
         <label class="f">Уже накоплено, ₽</label><input class="big" type="number" id="start" value="0">
         <label class="f">Смен в неделю</label><input class="big" type="number" id="pw" value="2" min="1" max="7">
         <div class="calc" id="forecast"></div>
@@ -175,10 +175,10 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
     <label class="f" id="lblTotal">Заработали вдвоём, ₽</label>
     <input class="big" type="number" id="mTotal" min="0" step="50" placeholder="например 3200" inputmode="numeric">
     <div class="quick">
-      <button class="q" data-v="1500">1500</button><button class="q" data-v="2000">2000</button>
-      <button class="q" data-v="2500">2500</button><button class="q" data-v="3000">3000</button>
-      <button class="q" data-v="3200">3200</button><button class="q" data-v="4000">4000</button>
-      <button class="q" data-v="5000">5000</button>
+      <button class="q" data-v="1500">1500</button><button class="q" data-v="2500">2500</button>
+      <button class="q" data-v="3000">3000</button><button class="q" data-v="3500">3500</button>
+      <button class="q" data-v="4000">4000</button><button class="q" data-v="5000">5000</button>
+      <button class="q" data-v="6000">6000</button>
     </div>
     <label class="f">Комментарий</label>
     <input class="big" type="text" id="mNote" placeholder="заказы, район, часы…">
@@ -195,16 +195,16 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
-// Дата перехода в соло-режим: 30 октября 2027
-var SOLO_START_DATE = new Date(2027, 9, 30); // Месяцы с 0: 9 = Октябрь
+// Дата перехода в соло-режим: 10 ноября 2027
+var SOLO_START_DATE = new Date(2027, 10, 10); // Месяцы с 0: 10 = Ноябрь
 var TARGET_GOAL = 150000;
 
 // Данные по умолчанию
-var S={goal:TARGET_GOAL,cut:2000,dl:"2027-10-28",start:0,pw:2,data:{},notes:{},mode:"pair"};
+var S={goal:TARGET_GOAL,cut:2500,dl:"2027-11-10",start:0,pw:2,data:{},notes:{},mode:"pair"};
 var view=new Date(),cur=null,ok=true;
 
 try{localStorage.setItem("t","1");localStorage.removeItem("t")}catch(e){ok=false}
-if(ok){try{var r=localStorage.getItem("kugoo_v4_final");if(r){var o=JSON.parse(r);for(var k in o)S[k]=o[k]}}catch(e){}}
+if(ok){try{var r=localStorage.getItem("kugoo_v5_final");if(r){var o=JSON.parse(r);for(var k in o)S[k]=o[k]}}catch(e){}}
 if(!S.notes)S.notes={};
 if(!S.data)S.data={};
 
@@ -216,23 +216,33 @@ function checkAutoMode() {
     save();
     updateModeUI();
   } else if (now < SOLO_START_DATE && S.mode === "solo") {
-    // Если вдруг время назад отмотали или ошибка системы - возвращаем в пару
-    // Но лучше оставить пользователю выбор, если он сам переключил вручную раньше срока
-    // Здесь просто синхронизируем статус кнопки
-    updateModeUI();
+     // Если пользователь вручную включил соло до даты, оставляем его выбор, 
+     // но логика расчета будет зависеть от конкретной даты смены, а не глобального режима.
+     // Глобальный режим влияет только на новые записии без явного указания mode.
   }
 }
 
-function save(){if(ok){try{localStorage.setItem("kugoo_v4_final",JSON.stringify(S))}catch(e){}}}
+function save(){if(ok){try{localStorage.setItem("kugoo_v5_final",JSON.stringify(S))}catch(e){}}}
 function rub(n){return Math.round(Number(n)||0).toLocaleString("ru-RU")+" ₽"}
 function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function pd(s){var p=String(s).split("-");return new Date(+p[0],+p[1]-1,+p[2])}
 function td(){var d=new Date();d.setHours(0,0,0,0);return d}
-function mine(t, modeOverride){
-  var m = modeOverride || S.mode;
-  if(m==="solo") return Number(t)||0; 
-  return Math.max(0,(Number(t)||0)-S.cut); 
+
+// Функция определения доли для КОНКРЕТНОЙ записи или даты
+function getShare(total, dateObj, savedMode) {
+  // 1. Если у записи есть сохраненный режим, используем его
+  if (savedMode) {
+    return savedMode === "solo" ? Number(total) : Math.max(0, Number(total) - S.cut);
+  }
+  
+  // 2. Если режима нет (старые данные или новая запись), определяем по дате относительно SOLO_START_DATE
+  if (dateObj >= SOLO_START_DATE) {
+    return Number(total); // Соло: всё себе
+  } else {
+    return Math.max(0, Number(total) - S.cut); // Пара: минус порог
+  }
 }
+
 function toast(t){var e=$("toast");e.textContent=t;e.className="toast on";clearTimeout(e._t);e._t=setTimeout(function(){e.className="toast"},1900)}
 
 function calc(){
@@ -240,9 +250,10 @@ function calc(){
  ks.forEach(function(k){
    var entry=S.data[k];
    var t=Number(entry.total)||0;
-   // Используем режим из записи, если есть, иначе текущий глобальный
-   var recMode = entry.mode || S.mode; 
-   var m = mine(t, recMode);
+   var d=pd(k);
+   // Передаем дату и сохраненный режим записи
+   var m=getShare(t, d, entry.mode);
+   
    tot+=t; sum+=m; n++; if(!m)z++; if(m>best)best=m;
  });
  var left=Math.max(0,S.goal-sum),days=Math.max(0,Math.round((pd(S.dl)-td())/864e5));
@@ -255,9 +266,14 @@ function calc(){
  var ageNow = Math.floor((td() - dob) / (365.25 * 864e5));
  var is14Plus = ageNow >= 14;
 
- return{sum:sum,left:left,n:n,z:z,best:best,days:days,sl:sl,nm:nm,nt:S.mode==="solo"?nm:nm+S.cut,am:am,at:at,fs:fs,fin:fin,
+ // Норма рассчитывается исходя из текущего глобального режима для прогноза будущих смен
+ // Но лучше показать универсальную норму "тебе", которая может меняться.
+ // Для простоты возьмем текущий режим.
+ var currentCut = S.mode === "solo" ? 0 : S.cut;
+ 
+ return{sum:sum,left:left,n:n,z:z,best:best,days:days,sl:sl,nm:nm,nt:nm+currentCut,am:am,at:at,fs:fs,fin:fin,
   pct:Math.min(100,sum/S.goal*100),mo:Math.floor(days/30.44),md:Math.round(days-Math.floor(days/30.44)*30.44),
-  age:ageNow,is14:is14Plus}
+  age:ageNow,is14:is14Plus,currentCut:currentCut}
 }
 
 function drawCal(){
@@ -271,13 +287,20 @@ function drawCal(){
   var v=has?Number(S.data[k].total)||0:0;
   
   // Определяем режим для этого дня: если запись есть, берем её, иначе смотрим на дату vs SOLO_START
-  var dayMode = has ? (S.data[k].mode || S.mode) : (dt >= SOLO_START_DATE ? "solo" : "pair");
-  var mn=has?mine(v, dayMode):0; 
+  var dayMode = has ? (S.data[k].mode || "auto") : "auto";
+  var mn=has?getShare(v, dt, S.data[k].mode):0; 
   
   var c="day";if(we)c+=" we";if(k===t)c+=" now";
   
   if(has){
-    if(dayMode === "solo"){
+    // Цвет зависит от того, сколько реально получил пользователь
+    // Если это соло период (дата >= start) или запись помечена как solo -> фиолетовый
+    // Если пара и доля > 0 -> зеленый, если 0 -> красный
+    
+    var isSoloPeriod = dt >= SOLO_START_DATE;
+    var isSavedSolo = S.data[k].mode === "solo";
+    
+    if (isSoloPeriod || isSavedSolo) {
        c += mn > 0 ? " solo-ok" : "";
     } else {
        c += mn > 0 ? " ok" : " no";
@@ -297,23 +320,31 @@ function drawCal(){
 function openDay(k){
  cur=k;var d=pd(k),has=S.data.hasOwnProperty(k);
  var rec = has ? S.data[k] : null;
- // Режим для редактирования: если запись есть, используем её сохраненный режим. Если новая - определяем по дате относительно SOLO_START
- var currentModeForEntry = rec ? (rec.mode || S.mode) : (d >= SOLO_START_DATE ? "solo" : "pair");
+ 
+ // Логика определения режима для редактирования:
+ // 1. Если запись существует и имеет mode -> используем его.
+ // 2. Если записи нет -> определяем по дате относительно SOLO_START_DATE.
+ var effectiveMode;
+ if (rec && rec.mode) {
+    effectiveMode = rec.mode;
+ } else {
+    effectiveMode = (d >= SOLO_START_DATE) ? "solo" : "pair";
+ }
  
  $("mTitle").textContent=d.toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
  $("mSub").textContent=["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"][d.getDay()] + (has?" · запись есть":" · записи нет");
  
- if(currentModeForEntry === "solo"){
+ if(effectiveMode === "solo"){
    $("lblTotal").textContent = "Заработал сам, ₽";
    $("mSub").textContent += " (СОЛО: все деньги твои)";
  } else {
    $("lblTotal").textContent = "Заработали вдвоём, ₽";
-   $("mSub").textContent += " (ПАРА: друг берет 2000+)";
+   $("mSub").textContent += " (ПАРА: друг берет "+rub(S.cut)+")";
  }
  
  $("mTotal").value=has?rec.total:"";
  $("mNote").value=S.notes[k]||"";
- mPreview(currentModeForEntry);
+ mPreview(effectiveMode);
  $("mask").className="mask on";
  setTimeout(function(){$("mTotal").focus()},60);
 }
@@ -323,7 +354,10 @@ function closeDay(){$("mask").className="mask";cur=null}
 function mPreview(modeOverride){
  var t=Number($("mTotal").value)||0;
  var mode = modeOverride || S.mode;
- var mn = mine(t, mode);
+ 
+ // Используем функцию getShare, передавая текущую дату cur
+ var d = cur ? pd(cur) : td();
+ var mn = getShare(t, d, mode);
  var c=calc(); 
  
  $("mCalc").innerHTML="Общий чек: <b>"+rub(t)+"</b><br>"+
@@ -339,16 +373,17 @@ function mPreview(modeOverride){
 $("mTotal").oninput=function(){
   var rec = S.data[cur];
   var d = pd(cur);
-  var mode = rec ? (rec.mode || S.mode) : (d >= SOLO_START_DATE ? "solo" : "pair");
-  mPreview(mode);
+  // Пересчитываем эффективный режим так же, как в openDay
+  var effMode = (rec && rec.mode) ? rec.mode : ((d >= SOLO_START_DATE) ? "solo" : "pair");
+  mPreview(effMode);
 };
 
 var qs=document.querySelectorAll(".q");
 for(var qi=0;qi<qs.length;qi++){(function(b){b.onclick=function(){$("mTotal").value=b.getAttribute("data-v");
    var rec = S.data[cur];
    var d = pd(cur);
-   var mode = rec ? (rec.mode || S.mode) : (d >= SOLO_START_DATE ? "solo" : "pair");
-   mPreview(mode);
+   var effMode = (rec && rec.mode) ? rec.mode : ((d >= SOLO_START_DATE) ? "solo" : "pair");
+   mPreview(effMode);
 }})(qs[qi])}
 
 $("mSave").onclick=function(){
@@ -358,18 +393,18 @@ $("mSave").onclick=function(){
  var t=Number(raw);if(isNaN(t)||t<0){toast("Некорректная сумма");return}
  
  var d = pd(cur);
- // Сохраняем режим, который был активен при открытии окна (или вычисленный по дате)
- var savedMode = (d >= SOLO_START_DATE) ? "solo" : "pair";
- // Если пользователь явно переключил кнопку режима перед сохранением, уважаем его выбор? 
- // Нет, логика привязана к дате. Но если он хочет смоделировать будущее сейчас - пусть использует переключатель сверху.
- // Для простоты: сохраняем тот режим, который показался в модалке.
- // Чтобы узнать какой именно был в модалке, можно добавить скрытое поле, но проще пересчитать:
+ // Сохраняем режим, который был активен в модалке
  var currentModalMode = $("lblTotal").textContent.includes("сам") ? "solo" : "pair";
  
  S.data[cur]={total:t, mode:currentModalMode}; 
  
  var n=$("mNote").value.trim();if(n)S.notes[cur]=n;else delete S.notes[cur];
- save();refresh();toast("Сохранено · тебе "+rub(mine(t, currentModalMode)));closeDay();
+ save();refresh();
+ 
+ // Сообщение о доле
+ var share = getShare(t, d, currentModalMode);
+ toast("Сохранено · тебе "+rub(share));
+ closeDay();
 };
 $("mDel").onclick=function(){if(cur&&S.data.hasOwnProperty(cur)){delete S.data[cur];delete S.notes[cur];save();refresh();toast("Удалено")}else toast("Записи нет");closeDay()};
 $("mCancel").onclick=closeDay;$("mClose").onclick=closeDay;
@@ -388,7 +423,7 @@ function refresh(){
  $("cAgeStatus").className = c.is14 ? "chip g" : "chip o";
  
  if(S.mode==="solo"){
-   $("modeDesc").textContent="Режим SOLO. Ты забираешь 100% дохода. Активен с 30.10.2027.";
+   $("modeDesc").textContent="Режим SOLO. Ты забираешь 100% дохода. Активен с 10.11.2027.";
    $("modeDesc").style.color="var(--vi)";
  } else {
    $("modeDesc").textContent="Режим ПАРА. Друг забирает первые "+rub(S.cut)+". Тебе идёт остаток.";
@@ -409,13 +444,14 @@ function refresh(){
  ks.forEach(function(k){
    var rec=S.data[k];
    var t=Number(rec.total)||0;
-   var m=mine(t, rec.mode||S.mode);
+   var d=pd(k);
+   var m=getShare(t, d, rec.mode);
    run+=m;
-   rows.push([k, rec.mode||S.mode, t, m, Math.max(0,S.goal-run)]);
+   rows.push([k, rec.mode||"auto", t, m, Math.max(0,S.goal-run)]);
  });
  rows.reverse();
  $("log").innerHTML=rows.length?rows.map(function(r){
-  var modeLabel = r[1]==="solo" ? "<span class='vi-t'>SOLO</span>" : "<span class='cy-t'>PARA</span>";
+  var modeLabel = r[1]==="solo" ? "<span class='vi-t'>SOLO</span>" : (r[1]==="pair" ? "<span class='cy-t'>PARA</span>" : "<span class='cy-t'>AUTO</span>");
   return "<tr><td>"+r[0].split("-").reverse().join(".")+"</td><td>"+modeLabel+"</td><td>"+rub(r[2])+"</td><td class='"+(r[3]>0?"ok-t":"bad-t")+"'><b>"+rub(r[3])+"</b></td><td>"+rub(r[4])+
   "</td><td><button class='btn d' style='padding:3px 8px' data-del='"+r[0]+"'>✕</button></td></tr>"}).join("")
   :'<tr><td colspan="6" style="text-align:center;color:#888;padding:20px">Пусто</td></tr>';
@@ -441,7 +477,6 @@ $("modePair").onclick=function(){
   save();refresh();
 };
 $("modeSolo").onclick=function(){
-  // Можно переключить вручную хоть когда, для проверки расчетов
   S.mode="solo";
   updateModeUI();
   save();refresh();
@@ -452,8 +487,8 @@ $("next").onclick=function(){view.setMonth(view.getMonth()+1);drawCal()};
 $("tdy").onclick=function(){view=new Date();drawCal()};
 ["goal","cut","dl","start","pw"].forEach(function(id){
  $(id).onchange=function(){
-  S.goal=Number($("goal").value)||150000;S.cut=Number($("cut").value)||0;
-  S.dl=$("dl").value||"2027-10-28";S.start=Number($("start").value)||0;
+  S.goal=Number($("goal").value)||150000;S.cut=Number($("cut").value)||2500;
+  S.dl=$("dl").value||"2027-11-10";S.start=Number($("start").value)||0;
   S.pw=Math.min(7,Math.max(1,Number($("pw").value)||2));save();refresh();
  };
 });
