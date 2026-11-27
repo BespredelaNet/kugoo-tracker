@@ -4,8 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>KUGOO G4 MAX · 150k</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b0d10">
 <style>
-/* --- БАЗА И ЦВЕТА (ТЕМА РАБОТАЕТ ЧЕРЕЗ DATA-THEME) --- */
+/* --- БАЗА И ЦВЕТА --- */
 :root{--bg:#0b0d10;--sf:#14171c;--s2:#1b2027;--tx:#f2f4f8;--mu:#9aa3b2;--fa:#6b7482;--ln:#2a3038;--or:#ff6b1a;--am:#ffb020;--cy:#23d5e8;--gr:#3ddc84;--rd:#ff4d5e;--vi:#8b7bff;--okbg:#12261c;--okln:#2c6b48;--nobg:#2a1418;--noln:#7a2b36}
 [data-theme="light"]{--bg:#f4f2ee;--sf:#fff;--s2:#f1efe9;--tx:#171a1f;--mu:#5c6572;--fa:#8a92a0;--ln:#d9d5cc;--or:#e05a00;--am:#b26a00;--cy:#0891b2;--gr:#178a4c;--rd:#d63346;--vi:#6d5bd0;--okbg:#e6f6ec;--okln:#8fd3ac;--nobg:#fdecee;--noln:#f0aab4}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -106,8 +108,8 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
   
   <!-- ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМОВ -->
   <div class="modes">
-    <button class="mode-btn active" id="modePair">👥 С другом (порог 2к)</button>
-    <button class="mode-btn solobtn" id="modeSolo">🦸 Один (забираю всё)</button>
+    <button class="mode-btn active" id="modePair">👥 С другом (до 30.10.27)</button>
+    <button class="mode-btn solobtn" id="modeSolo">🦸 Один (с 30.10.27)</button>
   </div>
 
   <h1>KUGOO G4 MAX · путь к 150 000 ₽</h1>
@@ -193,23 +195,43 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
-// Данные по умолчанию (Цель 150к!)
-var S={goal:150000,cut:2000,dl:"2027-10-28",start:0,pw:2,data:{},notes:{},mode:"pair"};
+// Дата перехода в соло-режим: 30 октября 2027
+var SOLO_START_DATE = new Date(2027, 9, 30); // Месяцы с 0: 9 = Октябрь
+var TARGET_GOAL = 150000;
+
+// Данные по умолчанию
+var S={goal:TARGET_GOAL,cut:2000,dl:"2027-10-28",start:0,pw:2,data:{},notes:{},mode:"pair"};
 var view=new Date(),cur=null,ok=true;
 
 try{localStorage.setItem("t","1");localStorage.removeItem("t")}catch(e){ok=false}
-if(ok){try{var r=localStorage.getItem("kugoo_v3_150k");if(r){var o=JSON.parse(r);for(var k in o)S[k]=o[k]}}catch(e){}}
+if(ok){try{var r=localStorage.getItem("kugoo_v4_final");if(r){var o=JSON.parse(r);for(var k in o)S[k]=o[k]}}catch(e){}}
 if(!S.notes)S.notes={};
 if(!S.data)S.data={};
 
-function save(){if(ok){try{localStorage.setItem("kugoo_v3_150k",JSON.stringify(S))}catch(e){}}}
+// АВТОМАТИЧЕСКОЕ ПЕРЕКЛЮЧЕНИЕ РЕЖИМА ПО ДАТЕ
+function checkAutoMode() {
+  var now = td();
+  if (now >= SOLO_START_DATE && S.mode !== "solo") {
+    S.mode = "solo";
+    save();
+    updateModeUI();
+  } else if (now < SOLO_START_DATE && S.mode === "solo") {
+    // Если вдруг время назад отмотали или ошибка системы - возвращаем в пару
+    // Но лучше оставить пользователю выбор, если он сам переключил вручную раньше срока
+    // Здесь просто синхронизируем статус кнопки
+    updateModeUI();
+  }
+}
+
+function save(){if(ok){try{localStorage.setItem("kugoo_v4_final",JSON.stringify(S))}catch(e){}}}
 function rub(n){return Math.round(Number(n)||0).toLocaleString("ru-RU")+" ₽"}
 function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function pd(s){var p=String(s).split("-");return new Date(+p[0],+p[1]-1,+p[2])}
 function td(){var d=new Date();d.setHours(0,0,0,0);return d}
-function mine(t){
-  if(S.mode==="solo") return Number(t)||0; // Забираем всё
-  return Math.max(0,(Number(t)||0)-S.cut); // Порог друга
+function mine(t, modeOverride){
+  var m = modeOverride || S.mode;
+  if(m==="solo") return Number(t)||0; 
+  return Math.max(0,(Number(t)||0)-S.cut); 
 }
 function toast(t){var e=$("toast");e.textContent=t;e.className="toast on";clearTimeout(e._t);e._t=setTimeout(function(){e.className="toast"},1900)}
 
@@ -218,7 +240,9 @@ function calc(){
  ks.forEach(function(k){
    var entry=S.data[k];
    var t=Number(entry.total)||0;
-   var m=(entry.mode==="solo")?t:Math.max(0,t-S.cut);
+   // Используем режим из записи, если есть, иначе текущий глобальный
+   var recMode = entry.mode || S.mode; 
+   var m = mine(t, recMode);
    tot+=t; sum+=m; n++; if(!m)z++; if(m>best)best=m;
  });
  var left=Math.max(0,S.goal-sum),days=Math.max(0,Math.round((pd(S.dl)-td())/864e5));
@@ -226,8 +250,8 @@ function calc(){
  var am=n?(sum-S.start)/n:0,at=n?tot/n:0,fs=am>0?Math.ceil(left/am):0;
  var fin=am>0?new Date(td().getTime()+fs/S.pw*7*864e5):null;
  
- // Возраст
- var dob = new Date(2013,9,28); // 28 окт 2013
+ // Возраст (для отображения статуса)
+ var dob = new Date(2013,9,28); 
  var ageNow = Math.floor((td() - dob) / (365.25 * 864e5));
  var is14Plus = ageNow >= 14;
 
@@ -245,13 +269,15 @@ function drawCal(){
   var dt=new Date(y,m,i),k=iso(dt),we=(dt.getDay()==0||dt.getDay()==6);
   var has=S.data.hasOwnProperty(k);
   var v=has?Number(S.data[k].total)||0:0;
-  var mn=has?mine(v):0; 
+  
+  // Определяем режим для этого дня: если запись есть, берем её, иначе смотрим на дату vs SOLO_START
+  var dayMode = has ? (S.data[k].mode || S.mode) : (dt >= SOLO_START_DATE ? "solo" : "pair");
+  var mn=has?mine(v, dayMode):0; 
   
   var c="day";if(we)c+=" we";if(k===t)c+=" now";
   
   if(has){
-    var recMode = S.data[k].mode || "pair"; 
-    if(recMode === "solo"){
+    if(dayMode === "solo"){
        c += mn > 0 ? " solo-ok" : "";
     } else {
        c += mn > 0 ? " ok" : " no";
@@ -271,7 +297,8 @@ function drawCal(){
 function openDay(k){
  cur=k;var d=pd(k),has=S.data.hasOwnProperty(k);
  var rec = has ? S.data[k] : null;
- var currentModeForEntry = rec ? (rec.mode || "pair") : S.mode;
+ // Режим для редактирования: если запись есть, используем её сохраненный режим. Если новая - определяем по дате относительно SOLO_START
+ var currentModeForEntry = rec ? (rec.mode || S.mode) : (d >= SOLO_START_DATE ? "solo" : "pair");
  
  $("mTitle").textContent=d.toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
  $("mSub").textContent=["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"][d.getDay()] + (has?" · запись есть":" · записи нет");
@@ -296,7 +323,7 @@ function closeDay(){$("mask").className="mask";cur=null}
 function mPreview(modeOverride){
  var t=Number($("mTotal").value)||0;
  var mode = modeOverride || S.mode;
- var mn = (mode==="solo") ? t : Math.max(0, t-S.cut);
+ var mn = mine(t, mode);
  var c=calc(); 
  
  $("mCalc").innerHTML="Общий чек: <b>"+rub(t)+"</b><br>"+
@@ -311,14 +338,16 @@ function mPreview(modeOverride){
 
 $("mTotal").oninput=function(){
   var rec = S.data[cur];
-  var mode = rec ? (rec.mode || "pair") : S.mode;
+  var d = pd(cur);
+  var mode = rec ? (rec.mode || S.mode) : (d >= SOLO_START_DATE ? "solo" : "pair");
   mPreview(mode);
 };
 
 var qs=document.querySelectorAll(".q");
 for(var qi=0;qi<qs.length;qi++){(function(b){b.onclick=function(){$("mTotal").value=b.getAttribute("data-v");
    var rec = S.data[cur];
-   var mode = rec ? (rec.mode || "pair") : S.mode;
+   var d = pd(cur);
+   var mode = rec ? (rec.mode || S.mode) : (d >= SOLO_START_DATE ? "solo" : "pair");
    mPreview(mode);
 }})(qs[qi])}
 
@@ -328,10 +357,19 @@ $("mSave").onclick=function(){
  if(raw===""){toast("Введи сумму");return}
  var t=Number(raw);if(isNaN(t)||t<0){toast("Некорректная сумма");return}
  
- S.data[cur]={total:t, mode:S.mode}; 
+ var d = pd(cur);
+ // Сохраняем режим, который был активен при открытии окна (или вычисленный по дате)
+ var savedMode = (d >= SOLO_START_DATE) ? "solo" : "pair";
+ // Если пользователь явно переключил кнопку режима перед сохранением, уважаем его выбор? 
+ // Нет, логика привязана к дате. Но если он хочет смоделировать будущее сейчас - пусть использует переключатель сверху.
+ // Для простоты: сохраняем тот режим, который показался в модалке.
+ // Чтобы узнать какой именно был в модалке, можно добавить скрытое поле, но проще пересчитать:
+ var currentModalMode = $("lblTotal").textContent.includes("сам") ? "solo" : "pair";
+ 
+ S.data[cur]={total:t, mode:currentModalMode}; 
  
  var n=$("mNote").value.trim();if(n)S.notes[cur]=n;else delete S.notes[cur];
- save();refresh();toast("Сохранено · тебе "+rub(mine(t)));closeDay();
+ save();refresh();toast("Сохранено · тебе "+rub(mine(t, currentModalMode)));closeDay();
 };
 $("mDel").onclick=function(){if(cur&&S.data.hasOwnProperty(cur)){delete S.data[cur];delete S.notes[cur];save();refresh();toast("Удалено")}else toast("Записи нет");closeDay()};
 $("mCancel").onclick=closeDay;$("mClose").onclick=closeDay;
@@ -350,7 +388,7 @@ function refresh(){
  $("cAgeStatus").className = c.is14 ? "chip g" : "chip o";
  
  if(S.mode==="solo"){
-   $("modeDesc").textContent="Режим SOLO. Ты забираешь 100% дохода. Доступно с 14 лет.";
+   $("modeDesc").textContent="Режим SOLO. Ты забираешь 100% дохода. Активен с 30.10.2027.";
    $("modeDesc").style.color="var(--vi)";
  } else {
    $("modeDesc").textContent="Режим ПАРА. Друг забирает первые "+rub(S.cut)+". Тебе идёт остаток.";
@@ -371,9 +409,9 @@ function refresh(){
  ks.forEach(function(k){
    var rec=S.data[k];
    var t=Number(rec.total)||0;
-   var m=(rec.mode==="solo")?t:Math.max(0,t-S.cut);
+   var m=mine(t, rec.mode||S.mode);
    run+=m;
-   rows.push([k, rec.mode||"pair", t, m, Math.max(0,S.goal-run)]);
+   rows.push([k, rec.mode||S.mode, t, m, Math.max(0,S.goal-run)]);
  });
  rows.reverse();
  $("log").innerHTML=rows.length?rows.map(function(r){
@@ -386,26 +424,27 @@ function refresh(){
  drawCal();
 }
 
-// Управление режимами
+// Управление режимами (ручное переключение для симуляции)
+function updateModeUI() {
+  if(S.mode === "solo") {
+    $("modeSolo").classList.add("active");
+    $("modePair").classList.remove("active");
+  } else {
+    $("modePair").classList.add("active");
+    $("modeSolo").classList.remove("active");
+  }
+}
+
 $("modePair").onclick=function(){
   S.mode="pair";
-  $("modePair").classList.add("active");
-  $("modeSolo").classList.remove("active");
+  updateModeUI();
   save();refresh();
 };
 $("modeSolo").onclick=function(){
-  var c=calc();
-  if(!c.is14 && confirm("Тебе еще нет 14 лет. Работать официально одному нельзя.\nПереключиться в режим 'Один' только для расчетов?")){
-     S.mode="solo";
-     $("modeSolo").classList.add("active");
-     $("modePair").classList.remove("active");
-     save();refresh();
-  } else if (c.is14) {
-     S.mode="solo";
-     $("modeSolo").classList.add("active");
-     $("modePair").classList.remove("active");
-     save();refresh();
-  }
+  // Можно переключить вручную хоть когда, для проверки расчетов
+  S.mode="solo";
+  updateModeUI();
+  save();refresh();
 };
 
 $("prev").onclick=function(){view.setMonth(view.getMonth()-1);drawCal()};
@@ -420,7 +459,7 @@ $("tdy").onclick=function(){view=new Date();drawCal()};
 });
 $("exp").onclick=function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:"application/json"}));a.download="kugoo.json";a.click();toast("Файл выгружен")};
 $("imp").onclick=function(){$("file").click()};
-$("file").onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);for(var k in o)S[k]=o[k];if(!S.notes)S.notes={};save();sync();refresh();toast("Импорт готов")}catch(x){toast("Битый файл")}};r.readAsText(f)};
+$("file").onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);for(var k in o)S[k]=o[k];if(!S.notes)S.notes={};save();sync();checkAutoMode();refresh();toast("Импорт готов")}catch(x){toast("Битый файл")}};r.readAsText(f)};
 $("rst").onclick=function(){if(confirm("Стереть все записи?")){S.data={};S.notes={};save();refresh();toast("Сброшено")}};
 function sync(){$("goal").value=S.goal;$("cut").value=S.cut;$("dl").value=S.dl;$("start").value=S.start;$("pw").value=S.pw;}
 $("store").textContent=ok?"Автосохранение включено.":"⚠ Хранилище недоступно — делай экспорт.";
@@ -475,7 +514,11 @@ function scheduleDaily(){
 }
 checkNotif();
 
-sync();refresh();
+// ИНИЦИАЛИЗАЦИЯ
+checkAutoMode(); // Проверяем дату при старте
+updateModeUI();  // Обновляем кнопки
+sync();           // Подставляем значения в поля
+refresh();        // Рисуем всё
 })();
 </script>
 </body>
