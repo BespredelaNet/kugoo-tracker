@@ -108,7 +108,7 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
   
   <!-- ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМОВ -->
   <div class="modes">
-    <button class="mode-btn active" id="modePair">👥 С другом (порог 2.5к)</button>
+    <button class="mode-btn active" id="modePair">👥 С другом (до 10.11.27)</button>
     <button class="mode-btn solobtn" id="modeSolo">🦸 Один (с 10.11.27)</button>
   </div>
 
@@ -116,10 +116,10 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
   <div class="sub" id="modeDesc">Режим работы с партнером. Друг забирает первые 2500 ₽.</div>
   <div class="chips">
     <span class="chip o">цель 150 000 ₽</span>
-    <span class="chip">дедлайн 10.11.2027</span>
+    <span class="chip g">дедлайн 28.02.2028</span>
     <span class="chip c" id="cShifts">—</span>
-    <span class="chip g" id="cNorm">—</span>
-    <span class="chip vi" id="cAgeStatus">—</span>
+    <span class="chip vi" id="cNorm">—</span>
+    <span class="chip" id="cAgeStatus">—</span>
   </div>
   <div class="layout">
     <div class="card">
@@ -135,7 +135,7 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
         <span><i class="dot" style="background:#23d5e8"></i>выходной</span>
         <span><i class="dot" style="background:#ff6b1a"></i>сегодня</span>
       </div>
-      <div class="hint">Цвет клетки зависит от выбранного режима. В режиме "Один" все деньги твои.</div>
+      <div class="hint">До 10.11.27 — пара (друг берет 2500). После — соло (все твое).</div>
     </div>
     <div>
       <div class="card">
@@ -146,7 +146,7 @@ footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
       <div class="card" style="margin-top:14px">
         <label class="f">Цель, ₽</label><input class="big" type="number" id="goal" value="150000">
         <label class="f">Друг забирает первые, ₽ (только в паре)</label><input class="big" type="number" id="cut" value="2500">
-        <label class="f">Дедлайн (День рождения)</label><input class="big" type="date" id="dl" value="2027-11-10">
+        <label class="f">Дедлайн покупки (Февраль 2028)</label><input class="big" type="date" id="dl" value="2028-02-28">
         <label class="f">Уже накоплено, ₽</label><input class="big" type="number" id="start" value="0">
         <label class="f">Смен в неделю</label><input class="big" type="number" id="pw" value="2" min="1" max="7">
         <div class="calc" id="forecast"></div>
@@ -200,11 +200,11 @@ var SOLO_START_DATE = new Date(2027, 10, 10); // Месяцы с 0: 10 = Ноя�
 var TARGET_GOAL = 150000;
 
 // Данные по умолчанию
-var S={goal:TARGET_GOAL,cut:2500,dl:"2027-11-10",start:0,pw:2,data:{},notes:{},mode:"pair"};
+var S={goal:TARGET_GOAL,cut:2500,dl:"2028-02-28",start:0,pw:2,data:{},notes:{},mode:"pair"};
 var view=new Date(),cur=null,ok=true;
 
 try{localStorage.setItem("t","1");localStorage.removeItem("t")}catch(e){ok=false}
-if(ok){try{var r=localStorage.getItem("kugoo_v5_final");if(r){var o=JSON.parse(r);for(var k in o)S[k]=o[k]}}catch(e){}}
+if(ok){try{var r=localStorage.getItem("kugoo_v6_final");if(r){var o=JSON.parse(r);for(var k in o)S[k]=o[k]}}catch(e){}}
 if(!S.notes)S.notes={};
 if(!S.data)S.data={};
 
@@ -216,13 +216,11 @@ function checkAutoMode() {
     save();
     updateModeUI();
   } else if (now < SOLO_START_DATE && S.mode === "solo") {
-     // Если пользователь вручную включил соло до даты, оставляем его выбор, 
-     // но логика расчета будет зависеть от конкретной даты смены, а не глобального режима.
-     // Глобальный режим влияет только на новые записии без явного указания mode.
+     // Если дата еще не наступила, но режим соло включен вручную - оставляем как есть для симуляции
   }
 }
 
-function save(){if(ok){try{localStorage.setItem("kugoo_v5_final",JSON.stringify(S))}catch(e){}}}
+function save(){if(ok){try{localStorage.setItem("kugoo_v6_final",JSON.stringify(S))}catch(e){}}}
 function rub(n){return Math.round(Number(n)||0).toLocaleString("ru-RU")+" ₽"}
 function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function pd(s){var p=String(s).split("-");return new Date(+p[0],+p[1]-1,+p[2])}
@@ -267,8 +265,6 @@ function calc(){
  var is14Plus = ageNow >= 14;
 
  // Норма рассчитывается исходя из текущего глобального режима для прогноза будущих смен
- // Но лучше показать универсальную норму "тебе", которая может меняться.
- // Для простоты возьмем текущий режим.
  var currentCut = S.mode === "solo" ? 0 : S.cut;
  
  return{sum:sum,left:left,n:n,z:z,best:best,days:days,sl:sl,nm:nm,nt:nm+currentCut,am:am,at:at,fs:fs,fin:fin,
@@ -488,7 +484,7 @@ $("tdy").onclick=function(){view=new Date();drawCal()};
 ["goal","cut","dl","start","pw"].forEach(function(id){
  $(id).onchange=function(){
   S.goal=Number($("goal").value)||150000;S.cut=Number($("cut").value)||2500;
-  S.dl=$("dl").value||"2027-11-10";S.start=Number($("start").value)||0;
+  S.dl=$("dl").value||"2028-02-28";S.start=Number($("start").value)||0;
   S.pw=Math.min(7,Math.max(1,Number($("pw").value)||2));save();refresh();
  };
 });
