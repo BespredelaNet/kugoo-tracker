@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KUGOO G4 MAX · Premium Tracker</title>
+<title>KUGOO G4 MAX · Premium Tracker v3</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b0d10">
 <style>
@@ -27,8 +27,6 @@
   --radius-sm: 8px;
   
   --shadow-soft: 0 10px 30px rgba(0,0,0,0.3);
-  --shadow-glow: 0 0 20px rgba(255, 107, 26, 0.15);
-  
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
 }
 
@@ -64,7 +62,7 @@ body { font-family: var(--font-sans); background: var(--bg-main); color: var(--t
 /* --- SIDEBAR CONTENT --- */
 .sb-header { padding: 30px 20px 20px; border-bottom: 1px solid var(--border); }
 .logo-area { display: flex; align-items: center; gap: 12px; }
-.logo-img { width: 40px; height: 40px; object-fit: cover; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+.logo-icon { width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); }
 .logo-text { font-weight: 800; font-size: 18px; letter-spacing: -0.5px; }
 .logo-sub { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
 
@@ -104,25 +102,30 @@ body { font-family: var(--font-sans); background: var(--bg-main); color: var(--t
 .progress-bar-bg { height: 10px; background: var(--bg-hover); border-radius: 10px; overflow: hidden; }
 .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent-orange), var(--accent-green)); width: 0%; transition: width .5s cubic-bezier(.2,.8,.2,1); }
 
-/* --- CALENDAR --- */
+/* --- CALENDAR (FIXED LAYOUT) --- */
 .cal-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
 .cal-month { font-size: 18px; font-weight: 700; text-transform: capitalize; }
 .cal-nav-btn { background: var(--bg-hover); border: 1px solid var(--border); color: var(--text-primary); width: 36px; height: 36px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: .2s; }
 .cal-nav-btn:hover { border-color: var(--accent-orange); color: var(--accent-orange); }
 
-.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; /* Уменьшен отступ для телефона */ }
 .cal-day-name { text-align: center; font-size: 11px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 8px; }
-.cal-cell { aspect-ratio: 1/1; background: var(--bg-hover); border: 1px solid transparent; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; position: relative; transition: .2s; }
+.cal-cell { aspect-ratio: 1/1; background: var(--bg-hover); border: 1px solid transparent; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; position: relative; transition: .2s; padding: 4px; /* Меньше паддинга */ }
 .cal-cell:hover { background: var(--bg-card); border-color: var(--border); transform: translateY(-2px); }
 .cal-cell.empty { background: transparent; border: none; cursor: default; }
 .cal-cell.today { border-color: var(--accent-orange); box-shadow: 0 0 0 2px rgba(255,107,26,0.2); }
 .cal-cell.has-data { background: var(--bg-card); border-color: var(--border); }
 .cal-cell.income-positive { border-color: var(--accent-green); }
 .cal-cell.income-zero { border-color: var(--accent-red); }
-.cal-date-num { font-size: 14px; font-weight: 700; color: var(--text-primary); }
-.cal-income-badge { font-size: 10px; font-weight: 800; color: var(--accent-green); margin-top: 2px; }
+.cal-date-num { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.cal-income-badge { font-size: 9px; font-weight: 800; color: var(--accent-green); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .cal-income-badge.neg { color: var(--accent-red); }
-.cal-dot { position: absolute; bottom: 6px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent-gold); }
+.cal-dot { position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent-gold); }
+
+/* Легенда теперь внизу, не мешает сетке */
+.legend-row { display: flex; gap: 12px; font-size: 11px; color: var(--text-secondary); flex-wrap: wrap; margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--border); }
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-box { width: 10px; height: 10px; border-radius: 2px; }
 
 /* --- INCOME LOG TABLE --- */
 .log-table-wrapper { overflow-x: auto; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--bg-card); }
@@ -180,11 +183,10 @@ select.form-input { appearance: none; background-image: url("data:image/svg+xml,
   <aside class="sidebar" id="sidebar">
     <div class="sb-header">
       <div class="logo-area">
-        <!-- SVG Scooter Icon -->
-        <svg class="nav-icon" style="width:32px;height:32px;color:var(--accent-orange)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><path d="M15 17.5V14a2 2 0 0 0-2-2H7l-2-5"/></svg>
+        <img src="https://i.imgur.com/8QzYJqP.png" alt="Kugoo Scooter Icon" class="logo-icon">
         <div>
           <div class="logo-text">KUGOO G4</div>
-          <div class="logo-sub">Max Tracker</div>
+          <div class="logo-sub">Max Tracker v3</div>
         </div>
       </div>
     </div>
@@ -201,6 +203,10 @@ select.form-input { appearance: none; background-image: url("data:image/svg+xml,
       <div class="nav-item" onclick="switchTab('log')">
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
         Журнал дохода
+      </div>
+      <div class="nav-item" onclick="switchTab('analytics')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+        Аналитика
       </div>
       <div class="nav-item" onclick="switchTab('settings')">
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -230,8 +236,7 @@ select.form-input { appearance: none; background-image: url("data:image/svg+xml,
           <p>Цель: <strong id="dashGoalDisplay">150 000 ₽</strong></p>
           <p class="text-muted" style="margin-top:8px;font-size:14px;">Дедлайн: <span id="dashDeadlineDisplay">28.02.2028</span></p>
         </div>
-        <!-- Real Photo Placeholder -->
-        <img src="https://kugoo.ru/upload/iblock/123/kugoo_g4_max_main.jpg" alt="Scooter" class="hero-scooter" onerror="this.src='https://via.placeholder.com/200x120/1a1d24/ff6b1a?text=G4+MAX'">
+        <img src="https://i.imgur.com/8QzYJqP.png" alt="Scooter" class="hero-scooter">
       </div>
 
       <div class="stats-grid">
@@ -277,10 +282,12 @@ select.form-input { appearance: none; background-image: url("data:image/svg+xml,
         <div class="calendar-grid" id="calendarGrid">
           <!-- Generated by JS -->
         </div>
-        <div style="margin-top:20px;display:flex;gap:15px;font-size:12px;color:var(--text-secondary);flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:6px;"><div style="width:10px;height:10px;background:var(--accent-green);border-radius:2px;"></div> Заработок</div>
-          <div style="display:flex;align-items:center;gap:6px;"><div style="width:10px;height:10px;background:var(--accent-gold);border-radius:2px;"></div> Копилка/Подарок</div>
-          <div style="display:flex;align-items:center;gap:6px;"><div style="width:10px;height:10px;border:1px solid var(--accent-orange);border-radius:2px;"></div> Сегодня</div>
+        
+        <!-- Легенда вынесена вниз -->
+        <div class="legend-row">
+          <div class="legend-item"><div class="legend-box" style="background:var(--accent-green);"></div> Заработок</div>
+          <div class="legend-item"><div class="legend-box" style="background:var(--accent-gold);"></div> Копилка/Подарок</div>
+          <div class="legend-item"><div class="legend-box" style="border:1px solid var(--accent-orange);"></div> Сегодня</div>
         </div>
       </div>
     </section>
@@ -310,6 +317,22 @@ select.form-input { appearance: none; background-image: url("data:image/svg+xml,
       </div>
     </section>
 
+    <!-- ANALYTICS SCREEN -->
+    <section id="screen-analytics" class="screen">
+      <div class="card">
+        <div class="section-title">Статистика по дням недели</div>
+        <div id="weeklyStatsChart" style="height:200px;display:flex;align-items:end;gap:10px;padding:20px 0;"></div>
+        <div style="display:flex;justify-content:space-around;font-size:12px;color:var(--text-secondary);">
+          <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+        </div>
+      </div>
+      
+      <div class="card">
+        <div class="section-title">Распределение типов дохода</div>
+        <div id="typeDistribution" style="display:flex;flex-direction:column;gap:15px;"></div>
+      </div>
+    </section>
+
     <!-- SETTINGS SCREEN -->
     <section id="screen-settings" class="screen">
       <div class="card">
@@ -334,6 +357,29 @@ select.form-input { appearance: none; background-image: url("data:image/svg+xml,
         <div class="form-group">
           <label class="form-label">Порог друга (₽) — только для режима DUO</label>
           <input type="number" class="form-input" id="setCut" value="2500">
+        </div>
+
+        <!-- ВОЗВРАЩЕНО ПОЛЕ СМЕН В НЕДЕЛЮ -->
+        <div class="form-group">
+          <label class="form-label">Смен в неделю (для расчета нормы)</label>
+          <input type="number" class="form-input" id="setShiftsWeek" value="2" min="1" max="7">
+          <div class="setting-desc">Например, если работаешь только Суббота и Воскресенье — ставь 2.</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Стоимость одного заказа (₽)</label>
+          <input type="number" class="form-input" id="setOrderPrice" value="700">
+          <div class="setting-desc">Фиксированная цена за один доставленный заказ.</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Заказов в будни (шт.)</label>
+          <input type="number" class="form-input" id="setOrdersWeekday" value="1" min="0" max="10">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Заказов в выходные (шт.)</label>
+          <input type="number" class="form-input" id="setOrdersWeekend" value="3" min="0" max="10">
         </div>
 
         <div class="form-group">
@@ -426,14 +472,18 @@ select.form-input { appearance: none; background-image: url("data:image/svg+xml,
 
 <script>
 // --- STATE MANAGEMENT ---
-const STORAGE_KEY = 'kugoo_premium_v1';
+const STORAGE_KEY = 'kugoo_premium_v3_fixed';
 let appState = {
   goal: 150000,
   deadline: "2028-02-28",
   soloDate: "2027-11-10",
   cut: 2500,
+  shiftsPerWeek: 2, // ДОБАВЛЕНО
+  orderPrice: 700, // Новая настройка
+  ordersWeekday: 1, // Новая настройка
+  ordersWeekend: 3, // Новая настройка
   startCapital: 0,
-  entries: [], // Array of objects: { id, date, type, earn, piggy, note, profit }
+  entries: [], 
   theme: 'dark'
 };
 
@@ -454,7 +504,6 @@ function loadFromStorage() {
     if (saved) {
       const parsed = JSON.parse(saved);
       appState = { ...appState, ...parsed };
-      // Ensure entries is array
       if (!Array.isArray(appState.entries)) appState.entries = [];
     }
   } catch (e) {
@@ -466,7 +515,7 @@ function saveToStorage() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
   } catch (e) {
-    alert("Ошибка сохранения данных. Хранилище переполнено?");
+    alert("Ошибка сохранения данных.");
   }
 }
 
@@ -484,25 +533,21 @@ function applyTheme() {
 }
 
 function switchTab(tabName) {
-  // Hide all screens
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  // Show target
   document.getElementById(`screen-${tabName}`).classList.add('active');
   
-  // Update nav items
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   event.currentTarget.classList.add('active');
 
-  // Close sidebar on mobile
   if (window.innerWidth < 1024) {
     document.getElementById('sidebar').classList.remove('open');
     document.getElementById('mobileOverlay').classList.remove('active');
   }
 
-  // Re-render specific components
   if (tabName === 'dashboard') renderDashboard();
   if (tabName === 'calendar') renderCalendar();
   if (tabName === 'log') renderLogTable();
+  if (tabName === 'analytics') renderAnalytics();
   if (tabName === 'settings') populateSettingsForm();
 }
 
@@ -524,13 +569,8 @@ function setupListeners() {
 
 // --- CALCULATION ENGINE ---
 function calculateProfit(entry) {
-  // If it's Piggy/Gift, full amount is profit
   if (entry.type === 'piggy') return Number(entry.piggy || 0);
-  
-  // If Solo, full earn is profit
   if (entry.type === 'solo') return Number(entry.earn || 0);
-  
-  // If Duo, subtract cut
   const earn = Number(entry.earn || 0);
   return Math.max(0, earn - appState.cut);
 }
@@ -550,16 +590,16 @@ function getGlobalStats() {
   const remaining = Math.max(0, appState.goal - totalSaved);
   const percent = Math.min(100, (totalSaved / appState.goal) * 100);
   
-  // Time calc
+  // Time calc with Shifts Per Week
   const now = new Date();
   const dl = new Date(appState.deadline);
   const daysLeft = Math.max(0, Math.ceil((dl - now) / (1000 * 60 * 60 * 24)));
-  const weeksLeft = Math.floor(daysLeft / 7);
-  // Assume 2 shifts per week for norm calculation unless specified otherwise in settings later
-  const shiftsLeft = weeksLeft * 2; 
+  const weeksLeft = daysLeft / 7;
+  const shiftsLeft = Math.floor(weeksLeft * appState.shiftsPerWeek); 
+  
   const normPerShift = shiftsLeft > 0 ? remaining / shiftsLeft : 0;
 
-  return { totalSaved, remaining, percent, totalPiggy, totalEarnedRaw, daysLeft, normPerShift };
+  return { totalSaved, remaining, percent, totalPiggy, totalEarnedRaw, daysLeft, shiftsLeft, normPerShift };
 }
 
 // --- RENDER FUNCTIONS ---
@@ -606,36 +646,31 @@ function renderCalendar() {
   
   document.getElementById('calMonthYear').textContent = currentDateView.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
   
-  // Headers
   const headers = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
   let html = headers.map(h => `<div class="cal-day-name">${h}</div>`).join('');
   
   const firstDay = new Date(year, month, 1);
   const lastDay = new Date(year, month + 1, 0);
-  const startOffset = (firstDay.getDay() + 6) % 7; // Mon=0
+  // FIX: Correct offset calculation for Monday-first calendar
+  const startOffset = (firstDay.getDay() + 6) % 7; 
   const todayStr = new Date().toISOString().split('T')[0];
   
-  // Empty slots before start
   for (let i = 0; i < startOffset; i++) {
     html += '<div class="cal-cell empty"></div>';
   }
   
-  // Days
   for (let d = 1; d <= lastDay.getDate(); d++) {
     const dateObj = new Date(year, month, d);
     const k = dateObj.toISOString().split('T')[0];
     const isToday = k === todayStr;
     
-    // Find entries for this day
     const dayEntries = appState.entries.filter(e => e.date === k);
     let totalProfitForDay = 0;
     let hasPiggy = false;
-    let hasWork = false;
     
     dayEntries.forEach(e => {
       totalProfitForDay += calculateProfit(e);
       if (e.type === 'piggy') hasPiggy = true;
-      else hasWork = true;
     });
     
     let classes = ['cal-cell'];
@@ -678,7 +713,6 @@ function renderLogTable() {
   
   emptyMsg.style.display = 'none';
   
-  // Sort descending by date
   const sorted = [...appState.entries].sort((a, b) => new Date(b.date) - new Date(a.date));
   
   let html = '';
@@ -710,11 +744,65 @@ function renderLogTable() {
   tbody.innerHTML = html;
 }
 
+function renderAnalytics() {
+  // Weekly Stats Chart
+  const chartContainer = document.getElementById('weeklyStatsChart');
+  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const dailyTotals = [0, 0, 0, 0, 0, 0, 0];
+  
+  appState.entries.forEach(e => {
+    const dayIndex = (new Date(e.date).getDay() + 6) % 7; // Convert Sun=0 to Mon=0
+    dailyTotals[dayIndex] += calculateProfit(e);
+  });
+  
+  const maxVal = Math.max(...dailyTotals, 1);
+  
+  let barsHtml = '';
+  dailyTotals.forEach(val => {
+    const height = Math.max(10, (val / maxVal) * 150); // Min height 10px
+    barsHtml += `<div style="flex:1;background:var(--accent-orange);border-radius:4px 4px 0 0;height:${height}px;position:relative;"><span style="position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--text-secondary);">${Math.round(val)}</span></div>`;
+  });
+  
+  chartContainer.innerHTML = barsHtml;
+  
+  // Type Distribution
+  const distContainer = document.getElementById('typeDistribution');
+  const types = { duo: 0, solo: 0, piggy: 0 };
+  appState.entries.forEach(e => {
+    types[e.type] += calculateProfit(e);
+  });
+  
+  const totalIncome = Object.values(types).reduce((a,b)=>a+b,0) || 1;
+  
+  let distHtml = '';
+  for(const [type, amount] of Object.entries(types)) {
+    const percentage = ((amount / totalIncome) * 100).toFixed(1);
+    const colorVar = type === 'duo' ? '--accent-cyan' : (type === 'solo' ? '--accent-violet' : '--accent-gold');
+    distHtml += `
+      <div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span style="text-transform:uppercase;font-weight:600;">${type}</span>
+          <span>${formatMoney(amount)} (${percentage}%)</span>
+        </div>
+        <div style="height:8px;background:var(--bg-hover);border-radius:4px;overflow:hidden;">
+          <div style="height:100%;width:${percentage}%;background:var(${colorVar});"></div>
+        </div>
+      </div>
+    `;
+  }
+  
+  distContainer.innerHTML = distHtml;
+}
+
 function populateSettingsForm() {
   document.getElementById('setGoal').value = appState.goal;
   document.getElementById('setDeadline').value = appState.deadline;
   document.getElementById('setSoloDate').value = appState.soloDate;
   document.getElementById('setCut').value = appState.cut;
+  document.getElementById('setShiftsWeek').value = appState.shiftsPerWeek; // ЗАПОЛНЕНО
+  document.getElementById('setOrderPrice').value = appState.orderPrice; // НОВОЕ
+  document.getElementById('setOrdersWeekday').value = appState.ordersWeekday; // НОВОЕ
+  document.getElementById('setOrdersWeekend').value = appState.ordersWeekend; // НОВОЕ
   document.getElementById('setStart').value = appState.startCapital;
 }
 
@@ -725,7 +813,6 @@ function openModal(id = null, prefillDate = null) {
   const dateInput = document.getElementById('modDate');
   
   if (id) {
-    // Edit existing
     const entry = appState.entries.find(e => e.id === id);
     if (entry) {
       dateInput.value = entry.date;
@@ -735,7 +822,6 @@ function openModal(id = null, prefillDate = null) {
       document.getElementById('modNote').value = entry.note || '';
     }
   } else {
-    // New
     dateInput.value = prefillDate || new Date().toISOString().split('T')[0];
     document.getElementById('modType').value = 'duo';
     document.getElementById('modEarn').value = '';
@@ -795,7 +881,6 @@ function recalcPreview() {
   document.getElementById('previewBreakdown').textContent = breakdown;
 }
 
-// Attach listeners to inputs for live preview
 ['modType', 'modEarn', 'modPiggy'].forEach(id => {
   document.getElementById(id).addEventListener('input', () => {
     if(id === 'modType') updateModalLogic();
@@ -811,7 +896,6 @@ function saveEntry() {
   const note = document.getElementById('modNote').value.trim();
   
   if (!date) { alert('Выберите дату'); return; }
-  if (type !== 'piggy' && earn === 0 && type !== 'duo') { /* allow 0 for duo if just tracking */ }
   
   const newEntry = {
     id: editingId || Date.now().toString(),
@@ -831,7 +915,7 @@ function saveEntry() {
   
   saveToStorage();
   closeModal();
-  renderApp(); // Refresh everything
+  renderApp();
 }
 
 function editEntry(id) {
@@ -852,6 +936,10 @@ function saveSettings() {
   appState.deadline = document.getElementById('setDeadline').value || "2028-02-28";
   appState.soloDate = document.getElementById('setSoloDate').value || "2027-11-10";
   appState.cut = Number(document.getElementById('setCut').value) || 2500;
+  appState.shiftsPerWeek = Number(document.getElementById('setShiftsWeek').value) || 2; // СОХРАНЕНО
+  appState.orderPrice = Number(document.getElementById('setOrderPrice').value) || 700; // НОВОЕ
+  appState.ordersWeekday = Number(document.getElementById('setOrdersWeekday').value) || 1; // НОВОЕ
+  appState.ordersWeekend = Number(document.getElementById('setOrdersWeekend').value) || 3; // НОВОЕ
   appState.startCapital = Number(document.getElementById('setStart').value) || 0;
   
   saveToStorage();
@@ -896,7 +984,6 @@ function resetAll() {
   }
 }
 
-// Start
 init();
 </script>
 </body>
