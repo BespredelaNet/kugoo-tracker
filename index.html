@@ -3,194 +3,163 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KUGOO G4 MAX · Premium Tracker v3</title>
+<title>KUGOO G4 MAX · Tracker</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b0d10">
 <style>
-/* --- CORE VARIABLES --- */
+/* ================= CORE VARIABLES ================= */
 :root {
-  --bg-main: #090a0c;
-  --bg-card: #121418;
-  --bg-hover: #1a1d24;
-  --border: #2a2e37;
-  --text-primary: #ffffff;
-  --text-secondary: #9ca3af;
-  --accent-orange: #ff6b1a;
-  --accent-cyan: #23d5e8;
-  --accent-green: #3ddc84;
-  --accent-red: #ff4d5e;
-  --accent-violet: #8b7bff;
-  --accent-gold: #ffd700;
-  
-  --radius-lg: 20px;
-  --radius-md: 14px;
-  --radius-sm: 8px;
-  
-  --shadow-soft: 0 10px 30px rgba(0,0,0,0.3);
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --bg-main:#090a0c; --bg-card:#121418; --bg-hover:#1a1d24; --border:#2a2e37;
+  --text-primary:#fff; --text-secondary:#9ca3af;
+  --accent-orange:#ff6b1a; --accent-cyan:#23d5e8; --accent-green:#3ddc84;
+  --accent-red:#ff4d5e; --accent-violet:#8b7bff; --accent-gold:#ffd700;
+  --radius-lg:20px; --radius-md:14px;
+  --shadow-soft:0 10px 30px rgba(0,0,0,.3);
 }
-
 [data-theme="light"] {
-  --bg-main: #f8fafc;
-  --bg-card: #ffffff;
-  --bg-hover: #f1f5f9;
-  --border: #e2e8f0;
-  --text-primary: #0f172a;
-  --text-secondary: #64748b;
-  --shadow-soft: 0 10px 30px rgba(0,0,0,0.05);
+  --bg-main:#f8fafc; --bg-card:#fff; --bg-hover:#f1f5f9; --border:#e2e8f0;
+  --text-primary:#0f172a; --text-secondary:#64748b;
+  --shadow-soft:0 10px 30px rgba(0,0,0,.05);
 }
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg-main);color:var(--text-primary);line-height:1.5;overflow-x:hidden;transition:background .3s,color .3s}
 
-* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-body { font-family: var(--font-sans); background: var(--bg-main); color: var(--text-primary); line-height: 1.5; overflow-x: hidden; transition: background .3s, color .3s; }
-
-/* --- LAYOUT & SIDEBAR --- */
-.app-container { display: flex; min-height: 100vh; }
-.sidebar { width: 280px; background: var(--bg-card); border-right: 1px solid var(--border); position: fixed; left: 0; top: 0; bottom: 0; z-index: 50; transform: translateX(-100%); transition: transform .3s cubic-bezier(.2,.8,.2,1); display: flex; flex-direction: column; }
-.sidebar.open { transform: translateX(0); box-shadow: 10px 0 30px rgba(0,0,0,0.2); }
-.main-content { flex: 1; padding: 20px; max-width: 100%; transition: margin-left .3s; }
-@media(min-width: 1024px) {
-  .sidebar { transform: none; position: relative; }
-  .main-content { margin-left: 0; padding: 40px; }
-  .burger-btn { display: none !important; }
-  .overlay { display: none !important; }
+/* ================= LAYOUT & SIDEBAR ================= */
+.app-container{display:flex;min-height:100vh}
+.sidebar{width:280px;background:var(--bg-card);border-right:1px solid var(--border);position:fixed;left:0;top:0;bottom:0;z-index:50;transform:translateX(-100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column}
+.sidebar.open{transform:translateX(0);box-shadow:10px 0 30px rgba(0,0,0,.2)}
+.main-content{flex:1;padding:20px;max-width:100%;transition:margin-left .3s}
+@media(min-width:1024px){
+  .sidebar{transform:none;position:relative}
+  .main-content{margin-left:0;padding:40px}
+  .burger-btn{display:none!important}
+  .overlay{display:none!important}
 }
+.burger-btn{position:fixed;top:20px;left:20px;z-index:60;width:48px;height:48px;border-radius:14px;background:var(--bg-card);border:1px solid var(--border);color:var(--text-primary);cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-soft)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);backdrop-filter:blur(4px);z-index:40;opacity:0;pointer-events:none;transition:.3s}
+.overlay.active{opacity:1;pointer-events:auto}
 
-.burger-btn { position: fixed; top: 20px; left: 20px; z-index: 60; width: 48px; height: 48px; border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border); color: var(--text-primary); cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-soft); }
-.overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); z-index: 40; opacity: 0; pointer-events: none; transition: .3s; }
-.overlay.active { opacity: 1; pointer-events: auto; }
+/* ================= SIDEBAR CONTENT ================= */
+.sb-header{padding:30px 20px 20px;border-bottom:1px solid var(--border)}
+.logo-area{display:flex;align-items:center;gap:12px}
+.logo-icon{width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.3))}
+.logo-text{font-weight:800;font-size:18px;letter-spacing:-.5px}
+.logo-sub{font-size:11px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+.nav-list{padding:20px 10px;flex:1;overflow-y:auto}
+.nav-item{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;cursor:pointer;color:var(--text-secondary);font-weight:600;font-size:15px;transition:.2s;margin-bottom:4px}
+.nav-item:hover{background:var(--bg-hover);color:var(--text-primary)}
+.nav-item.active{background:linear-gradient(90deg,rgba(255,107,26,.1),transparent);color:var(--accent-orange);border-left:3px solid var(--accent-orange)}
+.nav-icon{width:20px;height:20px;fill:currentColor;opacity:.8}
+.sb-footer{padding:20px;border-top:1px solid var(--border)}
+.theme-toggle{width:100%;padding:12px;border-radius:12px;background:var(--bg-hover);border:1px solid var(--border);color:var(--text-primary);font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:.2s}
+.theme-toggle:hover{border-color:var(--accent-orange)}
 
-/* --- SIDEBAR CONTENT --- */
-.sb-header { padding: 30px 20px 20px; border-bottom: 1px solid var(--border); }
-.logo-area { display: flex; align-items: center; gap: 12px; }
-.logo-icon { width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); }
-.logo-text { font-weight: 800; font-size: 18px; letter-spacing: -0.5px; }
-.logo-sub { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+/* ================= SCREENS ================= */
+.screen{display:none;animation:fadeIn .4s ease}
+.screen.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.section-title{font-size:24px;font-weight:800;margin-bottom:24px;display:flex;align-items:center;gap:12px}
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;box-shadow:var(--shadow-soft);margin-bottom:20px}
 
-.nav-list { padding: 20px 10px; flex: 1; overflow-y: auto; }
-.nav-item { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 12px; cursor: pointer; color: var(--text-secondary); font-weight: 600; font-size: 15px; transition: .2s; margin-bottom: 4px; }
-.nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
-.nav-item.active { background: linear-gradient(90deg, rgba(255,107,26,0.1), transparent); color: var(--accent-orange); border-left: 3px solid var(--accent-orange); }
-.nav-icon { width: 20px; height: 20px; fill: currentColor; opacity: 0.8; }
+/* ================= HERO (Dashboard) ================= */
+.hero-banner{position:relative;overflow:hidden;border-radius:var(--radius-lg);background:linear-gradient(135deg,#1a1d24,#090a0c);border:1px solid var(--border);padding:30px;margin-bottom:30px;display:flex;align-items:center;justify-content:space-between}
+.hero-info h1{font-size:32px;font-weight:900;background:linear-gradient(90deg,var(--accent-orange),var(--accent-gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px}
+.hero-info p{color:var(--text-secondary);font-size:16px}
+.hero-scooter{width:200px;height:120px;object-fit:contain;filter:drop-shadow(0 10px 20px rgba(0,0,0,.5));transform:rotate(-5deg);transition:transform .3s}
+.hero-banner:hover .hero-scooter{transform:rotate(0) scale(1.05)}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;margin-bottom:30px}
+.stat-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:20px;position:relative;overflow:hidden}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--accent-orange);opacity:.5}
+.stat-label{font-size:12px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.stat-value{font-size:28px;font-weight:800;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.stat-sub{font-size:13px;color:var(--text-secondary);margin-top:4px}
+.progress-wrapper{margin-top:10px}
+.progress-bar-bg{height:10px;background:var(--bg-hover);border-radius:10px;overflow:hidden}
+.progress-bar-fill{height:100%;background:linear-gradient(90deg,var(--accent-orange),var(--accent-green));width:0%;transition:width .5s cubic-bezier(.2,.8,.2,1)}
 
-.sb-footer { padding: 20px; border-top: 1px solid var(--border); }
-.theme-toggle { width: 100%; padding: 12px; border-radius: 12px; background: var(--bg-hover); border: 1px solid var(--border); color: var(--text-primary); font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: .2s; }
-.theme-toggle:hover { border-color: var(--accent-orange); }
+/* ================= CALENDAR (FIXED OVERFLOW) ================= */
+.cal-controls{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.cal-month{font-size:18px;font-weight:700;text-transform:capitalize}
+.cal-nav-btn{background:var(--bg-hover);border:1px solid var(--border);color:var(--text-primary);width:36px;height:36px;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s}
+.cal-nav-btn:hover{border-color:var(--accent-orange);color:var(--accent-orange)}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px} /* КЛЮЧЕВОЕ: minmax(0,...) запрещает рост */
+.cal-day-name{text-align:center;font-size:11px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px}
+.cal-cell{
+  height:54px;            /* фикс высота вместо aspect-ratio */
+  min-width:0;            /* не даёт тексту расширить ячейку */
+  overflow:hidden;        /* обрезает всё лишнее */
+  border-radius:8px;padding:4px;
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  position:relative;cursor:pointer;background:var(--bg-hover);border:1px solid transparent;
+  transition:transform .15s,border-color .15s;
+}
+.cal-cell:hover{background:var(--bg-card);border-color:var(--border);transform:translateY(-2px)}
+.cal-cell.empty{background:transparent;border:none;cursor:default}
+.cal-cell.today{border-color:var(--accent-orange);box-shadow:0 0 0 2px rgba(255,107,26,.2)}
+.cal-cell.income-positive{border-color:var(--accent-green);background:rgba(61,220,132,.08)}
+.cal-cell.income-zero{border-color:var(--accent-red)}
+.cal-cell.rest-day{background:rgba(35,213,232,.06)} /* подсветка выходных/каникул */
+.cal-date-num{font-size:13px;font-weight:700;line-height:1}
+.cal-income-badge{font-size:9px;font-weight:800;color:var(--accent-green);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.cal-income-badge.neg{color:var(--accent-red)}
+.cal-dot{position:absolute;bottom:4px;width:4px;height:4px;border-radius:50%;background:var(--accent-gold)}
+.legend-row{display:flex;gap:12px;font-size:11px;color:var(--text-secondary);flex-wrap:wrap;margin-top:15px;padding-top:15px;border-top:1px solid var(--border)}
+.legend-item{display:flex;align-items:center;gap:6px}
+.legend-box{width:10px;height:10px;border-radius:2px}
 
-/* --- SCREENS --- */
-.screen { display: none; animation: fadeIn .4s ease; }
-.screen.active { display: block; }
-@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+/* ================= LOG TABLE ================= */
+.log-table-wrapper{overflow-x:auto;border-radius:var(--radius-md);border:1px solid var(--border);background:var(--bg-card)}
+table.income-log{width:100%;border-collapse:collapse;min-width:600px}
+.income-log th{text-align:left;padding:16px;font-size:12px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid var(--border);background:var(--bg-hover)}
+.income-log td{padding:16px;font-size:14px;color:var(--text-primary);border-bottom:1px solid var(--border);vertical-align:middle}
+.income-log tr:last-child td{border-bottom:none}
+.income-log tr:hover td{background:var(--bg-hover)}
+.type-badge{padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;text-transform:uppercase}
+.type-duo{background:rgba(35,213,232,.1);color:var(--accent-cyan)}
+.type-solo{background:rgba(139,123,255,.1);color:var(--accent-violet)}
+.type-piggy{background:rgba(255,215,0,.1);color:var(--accent-gold)}
+.amount-col{font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.action-btn{background:none;border:none;color:var(--text-secondary);cursor:pointer;padding:8px;border-radius:8px;transition:.2s}
+.action-btn:hover{color:var(--accent-red);background:rgba(255,77,94,.1)}
 
-.section-title { font-size: 24px; font-weight: 800; margin-bottom: 24px; display: flex; align-items: center; gap: 12px; }
-.card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; box-shadow: var(--shadow-soft); margin-bottom: 20px; }
-
-/* --- HERO SECTION (Dashboard) --- */
-.hero-banner { position: relative; overflow: hidden; border-radius: var(--radius-lg); background: linear-gradient(135deg, #1a1d24, #090a0c); border: 1px solid var(--border); padding: 30px; margin-bottom: 30px; display: flex; align-items: center; justify-content: space-between; }
-.hero-info h1 { font-size: 32px; font-weight: 900; background: linear-gradient(90deg, var(--accent-orange), var(--accent-gold)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 8px; }
-.hero-info p { color: var(--text-secondary); font-size: 16px; }
-.hero-scooter { width: 200px; height: 120px; object-fit: contain; filter: drop-shadow(0 10px 20px rgba(0,0,0,0.5)); transform: rotate(-5deg); transition: transform .3s; }
-.hero-banner:hover .hero-scooter { transform: rotate(0deg) scale(1.05); }
-
-.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-bottom: 30px; }
-.stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 20px; position: relative; overflow: hidden; }
-.stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--accent-orange); opacity: 0.5; }
-.stat-label { font-size: 12px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
-.stat-value { font-size: 28px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.stat-sub { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
-
-.progress-wrapper { margin-top: 10px; }
-.progress-bar-bg { height: 10px; background: var(--bg-hover); border-radius: 10px; overflow: hidden; }
-.progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent-orange), var(--accent-green)); width: 0%; transition: width .5s cubic-bezier(.2,.8,.2,1); }
-
-/* --- CALENDAR (FIXED LAYOUT) --- */
-.cal-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-.cal-month { font-size: 18px; font-weight: 700; text-transform: capitalize; }
-.cal-nav-btn { background: var(--bg-hover); border: 1px solid var(--border); color: var(--text-primary); width: 36px; height: 36px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: .2s; }
-.cal-nav-btn:hover { border-color: var(--accent-orange); color: var(--accent-orange); }
-
-.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; /* Уменьшен отступ для телефона */ }
-.cal-day-name { text-align: center; font-size: 11px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 8px; }
-.cal-cell { aspect-ratio: 1/1; background: var(--bg-hover); border: 1px solid transparent; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; position: relative; transition: .2s; padding: 4px; /* Меньше паддинга */ }
-.cal-cell:hover { background: var(--bg-card); border-color: var(--border); transform: translateY(-2px); }
-.cal-cell.empty { background: transparent; border: none; cursor: default; }
-.cal-cell.today { border-color: var(--accent-orange); box-shadow: 0 0 0 2px rgba(255,107,26,0.2); }
-.cal-cell.has-data { background: var(--bg-card); border-color: var(--border); }
-.cal-cell.income-positive { border-color: var(--accent-green); }
-.cal-cell.income-zero { border-color: var(--accent-red); }
-.cal-date-num { font-size: 13px; font-weight: 700; color: var(--text-primary); }
-.cal-income-badge { font-size: 9px; font-weight: 800; color: var(--accent-green); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.cal-income-badge.neg { color: var(--accent-red); }
-.cal-dot { position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent-gold); }
-
-/* Легенда теперь внизу, не мешает сетке */
-.legend-row { display: flex; gap: 12px; font-size: 11px; color: var(--text-secondary); flex-wrap: wrap; margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--border); }
-.legend-item { display: flex; align-items: center; gap: 6px; }
-.legend-box { width: 10px; height: 10px; border-radius: 2px; }
-
-/* --- INCOME LOG TABLE --- */
-.log-table-wrapper { overflow-x: auto; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--bg-card); }
-table.income-log { width: 100%; border-collapse: collapse; min-width: 600px; }
-.income-log th { text-align: left; padding: 16px; font-size: 12px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid var(--border); background: var(--bg-hover); }
-.income-log td { padding: 16px; font-size: 14px; color: var(--text-primary); border-bottom: 1px solid var(--border); vertical-align: middle; }
-.income-log tr:last-child td { border-bottom: none; }
-.income-log tr:hover td { background: var(--bg-hover); }
-.type-badge { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
-.type-duo { background: rgba(35, 213, 232, 0.1); color: var(--accent-cyan); }
-.type-solo { background: rgba(139, 123, 255, 0.1); color: var(--accent-violet); }
-.type-piggy { background: rgba(255, 215, 0, 0.1); color: var(--accent-gold); }
-.amount-col { font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
-.action-btn { background: none; border: none; color: var(--text-secondary); cursor: pointer; padding: 8px; border-radius: 8px; transition: .2s; }
-.action-btn:hover { color: var(--accent-red); background: rgba(255,77,94,0.1); }
-
-/* --- MODAL FORM --- */
-.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); z-index: 100; display: none; align-items: center; justify-content: center; padding: 20px; }
-.modal-overlay.open { display: flex; animation: popIn .3s cubic-bezier(.2,.8,.2,1); }
-@keyframes popIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
-.modal-content { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); width: 100%; max-width: 480px; padding: 30px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); max-height: 90vh; overflow-y: auto; }
-.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-.modal-title { font-size: 20px; font-weight: 800; }
-.close-modal { background: var(--bg-hover); border: 1px solid var(--border); color: var(--text-primary); width: 32px; height: 32px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-
-.form-group { margin-bottom: 20px; }
-.form-label { display: block; font-size: 12px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
-.form-input { width: 100%; padding: 14px; background: var(--bg-main); border: 1px solid var(--border); border-radius: 12px; color: var(--text-primary); font-size: 16px; font-weight: 600; outline: none; transition: .2s; }
-.form-input:focus { border-color: var(--accent-orange); box-shadow: 0 0 0 3px rgba(255,107,26,0.1); }
-select.form-input { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; }
-
-.btn-submit { width: 100%; padding: 16px; background: linear-gradient(135deg, var(--accent-orange), #ff8533); color: #fff; border: none; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; transition: .2s; box-shadow: 0 4px 15px rgba(255,107,26,0.3); }
-.btn-submit:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(255,107,26,0.4); }
-
-/* --- SETTINGS --- */
-.settings-row { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--border); }
-.settings-row:last-child { border-bottom: none; }
-.setting-desc { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
-
-/* --- UTILS --- */
-.text-success { color: var(--accent-green); }
-.text-danger { color: var(--accent-red); }
-.text-muted { color: var(--text-secondary); }
-.flex-center { display: flex; align-items: center; justify-content: center; }
-.hidden { display: none !important; }
+/* ================= MODAL ================= */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(8px);z-index:100;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.open{display:flex;animation:popIn .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes popIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+.modal-content{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);width:100%;max-width:480px;padding:30px;box-shadow:0 20px 50px rgba(0,0,0,.5);max-height:90vh;overflow-y:auto}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
+.modal-title{font-size:20px;font-weight:800}
+.close-modal{background:var(--bg-hover);border:1px solid var(--border);color:var(--text-primary);width:32px;height:32px;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.form-group{margin-bottom:20px}
+.form-label{display:block;font-size:12px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.form-input{width:100%;padding:14px;background:var(--bg-main);border:1px solid var(--border);border-radius:12px;color:var(--text-primary);font-size:16px;font-weight:600;outline:none;transition:.2s}
+.form-input:focus{border-color:var(--accent-orange);box-shadow:0 0 0 3px rgba(255,107,26,.1)}
+select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center}
+.btn-submit{width:100%;padding:16px;background:linear-gradient(135deg,var(--accent-orange),#ff8533);color:#fff;border:none;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;transition:.2s;box-shadow:0 4px 15px rgba(255,107,26,.3)}
+.btn-submit:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(255,107,26,.4)}
+.settings-row{display:flex;justify-content:space-between;align-items:center;padding:16px 0;border-bottom:1px solid var(--border)}
+.settings-row:last-child{border-bottom:none}
+.setting-desc{font-size:13px;color:var(--text-secondary);margin-top:4px}
+.text-success{color:var(--accent-green)}.text-danger{color:var(--accent-red)}.text-muted{color:var(--text-secondary)}
+.hidden{display:none!important}
 </style>
 </head>
 <body>
 
 <div class="app-container">
-  <!-- Overlay for mobile sidebar -->
   <div class="overlay" id="mobileOverlay"></div>
 
-  <!-- Sidebar -->
+  <!-- САЙДБАР -->
   <aside class="sidebar" id="sidebar">
     <div class="sb-header">
       <div class="logo-area">
-        <img src="https://i.imgur.com/8QzYJqP.png" alt="Kugoo Scooter Icon" class="logo-icon">
+        <img src="https://i.imgur.com/8QzYJqP.png" alt="Kugoo Scooter Icon" class="logo-icon" onerror="this.style.display='none'">
         <div>
           <div class="logo-text">KUGOO G4</div>
-          <div class="logo-sub">Max Tracker v3</div>
+          <div class="logo-sub">Max Tracker</div>
         </div>
       </div>
     </div>
-    
     <nav class="nav-list">
       <div class="nav-item active" onclick="switchTab('dashboard')">
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
@@ -201,7 +170,7 @@ select.form-input { appearance: none; background-image: url("data:image/svg+xml,
         Календарь
       </div>
       <div class="nav-item" onclick="switchTab('log')">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
         Журнал дохода
       </div>
       <div class="nav-item" onclick="switchTab('analytics')">
@@ -209,11 +178,10 @@ select.form-input { appearance: none; background-image: url("data:image/svg+xml,
         Аналитика
       </div>
       <div class="nav-item" onclick="switchTab('settings')">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         Настройки
       </div>
     </nav>
-
     <div class="sb-footer">
       <button class="theme-toggle" onclick="toggleTheme()">
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -222,13 +190,13 @@ select.form-input { appearance: none; background-image: url("data:image/svg+xml,
     </div>
   </aside>
 
-  <!-- Main Content -->
+  <!-- ОСНОВНОЙ КОНТЕНТ -->
   <main class="main-content">
     <button class="burger-btn" id="burgerBtn">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
     </button>
 
-    <!-- DASHBOARD SCREEN -->
+    <!-- DASHBOARD -->
     <section id="screen-dashboard" class="screen active">
       <div class="hero-banner">
         <div class="hero-info">
@@ -236,9 +204,8 @@ select.form-input { appearance: none; background-image: url("data:image/svg+xml,
           <p>Цель: <strong id="dashGoalDisplay">150 000 ₽</strong></p>
           <p class="text-muted" style="margin-top:8px;font-size:14px;">Дедлайн: <span id="dashDeadlineDisplay">28.02.2028</span></p>
         </div>
-        <img src="https://i.imgur.com/8QzYJqP.png" alt="Scooter" class="hero-scooter">
+        <img src="https://i.imgur.com/8QzYJqP.png" alt="Scooter" class="hero-scooter" onerror="this.style.display='none'">
       </div>
-
       <div class="stats-grid">
         <div class="stat-card">
           <div class="stat-label">Накоплено всего</div>
@@ -264,14 +231,13 @@ select.form-input { appearance: none; background-image: url("data:image/svg+xml,
           <div class="stat-sub">Не заработано трудом</div>
         </div>
       </div>
-
       <div class="card">
         <div class="section-title" style="font-size:18px;margin-bottom:16px;">Быстрое добавление</div>
         <button class="btn-submit" onclick="openModal()" style="background:var(--bg-hover);color:var(--text-primary);border:1px dashed var(--border);box-shadow:none;">+ Добавить запись дохода</button>
       </div>
     </section>
 
-    <!-- CALENDAR SCREEN -->
+    <!-- CALENDAR -->
     <section id="screen-calendar" class="screen">
       <div class="card">
         <div class="cal-controls">
@@ -279,712 +245,36 @@ select.form-input { appearance: none; background-image: url("data:image/svg+xml,
           <div class="cal-month" id="calMonthYear">Месяц Год</div>
           <button class="cal-nav-btn" onclick="changeMonth(1)">›</button>
         </div>
-        <div class="calendar-grid" id="calendarGrid">
-          <!-- Generated by JS -->
-        </div>
-        
-        <!-- Легенда вынесена вниз -->
+        <div class="calendar-grid" id="calendarGrid"></div>
         <div class="legend-row">
           <div class="legend-item"><div class="legend-box" style="background:var(--accent-green);"></div> Заработок</div>
           <div class="legend-item"><div class="legend-box" style="background:var(--accent-gold);"></div> Копилка/Подарок</div>
+          <div class="legend-item"><div class="legend-box" style="background:rgba(35,213,232,.3);"></div> Выходной/Каникулы</div>
           <div class="legend-item"><div class="legend-box" style="border:1px solid var(--accent-orange);"></div> Сегодня</div>
         </div>
       </div>
     </section>
 
-    <!-- LOG SCREEN -->
+    <!-- LOG -->
     <section id="screen-log" class="screen">
       <div class="card" style="padding:0;overflow:hidden;">
         <div class="log-table-wrapper">
           <table class="income-log">
-            <thead>
-              <tr>
-                <th>Дата</th>
-                <th>Тип</th>
-                <th>Комментарий</th>
-                <th style="text-align:right;">Сумма</th>
-                <th style="text-align:center;">Действия</th>
-              </tr>
-            </thead>
-            <tbody id="logTableBody">
-              <!-- Rows generated by JS -->
-            </tbody>
+            <thead><tr><th>Дата</th><th>Тип</th><th>Комментарий</th><th style="text-align:right;">Сумма</th><th style="text-align:center;">Действия</th></tr></thead>
+            <tbody id="logTableBody"></tbody>
           </table>
         </div>
-        <div id="emptyLogMsg" style="padding:40px;text-align:center;color:var(--text-secondary);display:none;">
-          Пока нет записей. Нажми "+", чтобы добавить первую.
-        </div>
+        <div id="emptyLogMsg" style="padding:40px;text-align:center;color:var(--text-secondary);display:none;">Пока нет записей. Нажми "+", чтобы добавить первую.</div>
       </div>
     </section>
 
-    <!-- ANALYTICS SCREEN -->
+    <!-- ANALYTICS -->
     <section id="screen-analytics" class="screen">
       <div class="card">
         <div class="section-title">Статистика по дням недели</div>
         <div id="weeklyStatsChart" style="height:200px;display:flex;align-items:end;gap:10px;padding:20px 0;"></div>
-        <div style="display:flex;justify-content:space-around;font-size:12px;color:var(--text-secondary);">
-          <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
-        </div>
+        <div style="display:flex;justify-content:space-around;font-size:12px;color:var(--text-secondary);"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
       </div>
-      
       <div class="card">
         <div class="section-title">Распределение типов дохода</div>
-        <div id="typeDistribution" style="display:flex;flex-direction:column;gap:15px;"></div>
-      </div>
-    </section>
-
-    <!-- SETTINGS SCREEN -->
-    <section id="screen-settings" class="screen">
-      <div class="card">
-        <div class="section-title">Основные параметры</div>
-        
-        <div class="form-group">
-          <label class="form-label">Цель накопления (₽)</label>
-          <input type="number" class="form-input" id="setGoal" value="150000">
-        </div>
-        
-        <div class="form-group">
-          <label class="form-label">Дедлайн покупки</label>
-          <input type="date" class="form-input" id="setDeadline" value="2028-02-28">
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Дата перехода на Соло (День рождения)</label>
-          <input type="date" class="form-input" id="setSoloDate" value="2027-11-10">
-          <div class="setting-desc">До этой даты применяется порог друга.</div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Порог друга (₽) — только для режима DUO</label>
-          <input type="number" class="form-input" id="setCut" value="2500">
-        </div>
-
-        <!-- ВОЗВРАЩЕНО ПОЛЕ СМЕН В НЕДЕЛЮ -->
-        <div class="form-group">
-          <label class="form-label">Смен в неделю (для расчета нормы)</label>
-          <input type="number" class="form-input" id="setShiftsWeek" value="2" min="1" max="7">
-          <div class="setting-desc">Например, если работаешь только Суббота и Воскресенье — ставь 2.</div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Стоимость одного заказа (₽)</label>
-          <input type="number" class="form-input" id="setOrderPrice" value="700">
-          <div class="setting-desc">Фиксированная цена за один доставленный заказ.</div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Заказов в будни (шт.)</label>
-          <input type="number" class="form-input" id="setOrdersWeekday" value="1" min="0" max="10">
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Заказов в выходные (шт.)</label>
-          <input type="number" class="form-input" id="setOrdersWeekend" value="3" min="0" max="10">
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Стартовый капитал (уже есть, ₽)</label>
-          <input type="number" class="form-input" id="setStart" value="0">
-        </div>
-
-        <button class="btn-submit" onclick="saveSettings()">Сохранить настройки</button>
-      </div>
-
-      <div class="card">
-        <div class="section-title">Данные</div>
-        <div class="settings-row">
-          <div>
-            <div style="font-weight:600;">Экспорт данных</div>
-            <div class="setting-desc">Скачать JSON файл со всеми записями</div>
-          </div>
-          <button class="action-btn" onclick="exportData()" style="border:1px solid var(--border);width:auto;padding:8px 16px;">⬇ Скачать</button>
-        </div>
-        <div class="settings-row">
-          <div>
-            <div style="font-weight:600;">Импорт данных</div>
-            <div class="setting-desc">Загрузить ранее сохраненный файл</div>
-          </div>
-          <label class="action-btn" style="border:1px solid var(--border);width:auto;padding:8px 16px;cursor:pointer;">
-            ⬆ Выбрать
-            <input type="file" accept=".json" onchange="importData(event)" style="display:none;">
-          </label>
-        </div>
-        <div class="settings-row">
-          <div>
-            <div style="font-weight:600;color:var(--accent-red);">Сброс всех данных</div>
-            <div class="setting-desc">Удалит все записи и настройки</div>
-          </div>
-          <button class="action-btn" onclick="resetAll()" style="color:var(--accent-red);border:1px solid var(--accent-red);width:auto;padding:8px 16px;">🗑 Очистить</button>
-        </div>
-      </div>
-    </section>
-
-  </main>
-</div>
-
-<!-- ADD ENTRY MODAL -->
-<div class="modal-overlay" id="entryModal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <div class="modal-title">Новая запись</div>
-      <button class="close-modal" onclick="closeModal()">✕</button>
-    </div>
-    
-    <div class="form-group">
-      <label class="form-label">Дата</label>
-      <input type="date" class="form-input" id="modDate">
-    </div>
-
-    <div class="form-group">
-      <label class="form-label">Тип дохода</label>
-      <select class="form-input" id="modType" onchange="updateModalLogic()">
-        <option value="duo">DUO (Работа с другом)</option>
-        <option value="solo">SOLO (Работа один)</option>
-        <option value="piggy">PIGGY (Копилка / Подарок / Найдено)</option>
-      </select>
-    </div>
-
-    <div class="form-group" id="groupEarn">
-      <label class="form-label" id="lblEarnAmount">Общий заработок (₽)</label>
-      <input type="number" class="form-input" id="modEarn" placeholder="0" inputmode="decimal">
-      <div class="setting-desc" id="hintEarn" style="margin-top:6px;"></div>
-    </div>
-
-    <div class="form-group" id="groupPiggy" style="display:none;">
-      <label class="form-label">Сумма взноса (₽)</label>
-      <input type="number" class="form-input" id="modPiggy" placeholder="0" inputmode="decimal">
-    </div>
-
-    <div class="form-group">
-      <label class="form-label">Комментарий (необязательно)</label>
-      <input type="text" class="form-input" id="modNote" placeholder="Например: Заказы в Марьино...">
-    </div>
-
-    <div class="calc-preview" style="background:var(--bg-main);padding:15px;border-radius:12px;margin-bottom:20px;border:1px solid var(--border);">
-      <div style="font-size:12px;color:var(--text-secondary);margin-bottom:4px;">Твоя чистая прибыль:</div>
-      <div style="font-size:24px;font-weight:800;color:var(--accent-green);" id="previewProfit">0 ₽</div>
-      <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;" id="previewBreakdown"></div>
-    </div>
-
-    <button class="btn-submit" onclick="saveEntry()">💾 Сохранить запись</button>
-  </div>
-</div>
-
-<script>
-// --- STATE MANAGEMENT ---
-const STORAGE_KEY = 'kugoo_premium_v3_fixed';
-let appState = {
-  goal: 150000,
-  deadline: "2028-02-28",
-  soloDate: "2027-11-10",
-  cut: 2500,
-  shiftsPerWeek: 2, // ДОБАВЛЕНО
-  orderPrice: 700, // Новая настройка
-  ordersWeekday: 1, // Новая настройка
-  ordersWeekend: 3, // Новая настройка
-  startCapital: 0,
-  entries: [], 
-  theme: 'dark'
-};
-
-let currentDateView = new Date();
-let editingId = null;
-
-// --- INITIALIZATION ---
-function init() {
-  loadFromStorage();
-  applyTheme();
-  setupListeners();
-  renderApp();
-}
-
-function loadFromStorage() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      appState = { ...appState, ...parsed };
-      if (!Array.isArray(appState.entries)) appState.entries = [];
-    }
-  } catch (e) {
-    console.error("Failed to load state", e);
-  }
-}
-
-function saveToStorage() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-  } catch (e) {
-    alert("Ошибка сохранения данных.");
-  }
-}
-
-// --- THEME & NAVIGATION ---
-function toggleTheme() {
-  appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', appState.theme);
-  document.getElementById('themeLabel').textContent = appState.theme === 'dark' ? 'Светлая тема' : 'Тёмная тема';
-  saveToStorage();
-}
-
-function applyTheme() {
-  document.documentElement.setAttribute('data-theme', appState.theme);
-  document.getElementById('themeLabel').textContent = appState.theme === 'dark' ? 'Светлая тема' : 'Тёмная тема';
-}
-
-function switchTab(tabName) {
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById(`screen-${tabName}`).classList.add('active');
-  
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-  event.currentTarget.classList.add('active');
-
-  if (window.innerWidth < 1024) {
-    document.getElementById('sidebar').classList.remove('open');
-    document.getElementById('mobileOverlay').classList.remove('active');
-  }
-
-  if (tabName === 'dashboard') renderDashboard();
-  if (tabName === 'calendar') renderCalendar();
-  if (tabName === 'log') renderLogTable();
-  if (tabName === 'analytics') renderAnalytics();
-  if (tabName === 'settings') populateSettingsForm();
-}
-
-function setupListeners() {
-  const burger = document.getElementById('burgerBtn');
-  const overlay = document.getElementById('mobileOverlay');
-  const sidebar = document.getElementById('sidebar');
-
-  burger.addEventListener('click', () => {
-    sidebar.classList.toggle('open');
-    overlay.classList.toggle('active');
-  });
-
-  overlay.addEventListener('click', () => {
-    sidebar.classList.remove('open');
-    overlay.classList.remove('active');
-  });
-}
-
-// --- CALCULATION ENGINE ---
-function calculateProfit(entry) {
-  if (entry.type === 'piggy') return Number(entry.piggy || 0);
-  if (entry.type === 'solo') return Number(entry.earn || 0);
-  const earn = Number(entry.earn || 0);
-  return Math.max(0, earn - appState.cut);
-}
-
-function getGlobalStats() {
-  let totalSaved = Number(appState.startCapital);
-  let totalPiggy = 0;
-  let totalEarnedRaw = 0;
-  
-  appState.entries.forEach(e => {
-    const profit = calculateProfit(e);
-    totalSaved += profit;
-    if (e.type === 'piggy') totalPiggy += Number(e.piggy || 0);
-    else totalEarnedRaw += Number(e.earn || 0);
-  });
-
-  const remaining = Math.max(0, appState.goal - totalSaved);
-  const percent = Math.min(100, (totalSaved / appState.goal) * 100);
-  
-  // Time calc with Shifts Per Week
-  const now = new Date();
-  const dl = new Date(appState.deadline);
-  const daysLeft = Math.max(0, Math.ceil((dl - now) / (1000 * 60 * 60 * 24)));
-  const weeksLeft = daysLeft / 7;
-  const shiftsLeft = Math.floor(weeksLeft * appState.shiftsPerWeek); 
-  
-  const normPerShift = shiftsLeft > 0 ? remaining / shiftsLeft : 0;
-
-  return { totalSaved, remaining, percent, totalPiggy, totalEarnedRaw, daysLeft, shiftsLeft, normPerShift };
-}
-
-// --- RENDER FUNCTIONS ---
-
-function renderApp() {
-  renderDashboard();
-  renderCalendar();
-  renderLogTable();
-  populateSettingsForm();
-}
-
-function formatMoney(num) {
-  return Math.round(num).toLocaleString('ru-RU') + ' ₽';
-}
-
-function formatDate(dateStr) {
-  const d = new Date(dateStr);
-  return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
-}
-
-function renderDashboard() {
-  const stats = getGlobalStats();
-  
-  document.getElementById('dashGoalDisplay').textContent = formatMoney(appState.goal);
-  document.getElementById('dashDeadlineDisplay').textContent = formatDate(appState.deadline);
-  document.getElementById('dashTotalSaved').textContent = formatMoney(stats.totalSaved);
-  document.getElementById('dashRemaining').textContent = formatMoney(stats.remaining);
-  document.getElementById('dashPiggyTotal').textContent = formatMoney(stats.totalPiggy);
-  document.getElementById('dashNormPerShift').textContent = formatMoney(stats.normPerShift);
-  
-  document.getElementById('dashProgressBar').style.width = stats.percent + '%';
-  document.getElementById('dashPercentText').textContent = stats.percent.toFixed(1) + '%';
-}
-
-function changeMonth(delta) {
-  currentDateView.setMonth(currentDateView.getMonth() + delta);
-  renderCalendar();
-}
-
-function renderCalendar() {
-  const grid = document.getElementById('calendarGrid');
-  const year = currentDateView.getFullYear();
-  const month = currentDateView.getMonth();
-  
-  document.getElementById('calMonthYear').textContent = currentDateView.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
-  
-  const headers = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
-  let html = headers.map(h => `<div class="cal-day-name">${h}</div>`).join('');
-  
-  const firstDay = new Date(year, month, 1);
-  const lastDay = new Date(year, month + 1, 0);
-  // FIX: Correct offset calculation for Monday-first calendar
-  const startOffset = (firstDay.getDay() + 6) % 7; 
-  const todayStr = new Date().toISOString().split('T')[0];
-  
-  for (let i = 0; i < startOffset; i++) {
-    html += '<div class="cal-cell empty"></div>';
-  }
-  
-  for (let d = 1; d <= lastDay.getDate(); d++) {
-    const dateObj = new Date(year, month, d);
-    const k = dateObj.toISOString().split('T')[0];
-    const isToday = k === todayStr;
-    
-    const dayEntries = appState.entries.filter(e => e.date === k);
-    let totalProfitForDay = 0;
-    let hasPiggy = false;
-    
-    dayEntries.forEach(e => {
-      totalProfitForDay += calculateProfit(e);
-      if (e.type === 'piggy') hasPiggy = true;
-    });
-    
-    let classes = ['cal-cell'];
-    if (isToday) classes.push('today');
-    if (dayEntries.length > 0) {
-      classes.push('has-data');
-      if (totalProfitForDay > 0) classes.push('income-positive');
-      else classes.push('income-zero');
-    }
-    
-    let badgeHtml = '';
-    if (dayEntries.length > 0 && totalProfitForDay !== 0) {
-      const sign = totalProfitForDay > 0 ? '+' : '';
-      badgeHtml = `<div class="cal-income-badge ${totalProfitForDay < 0 ? 'neg' : ''}">${sign}${Math.round(totalProfitForDay)}</div>`;
-    }
-    
-    let dotHtml = hasPiggy ? '<div class="cal-dot"></div>' : '';
-    
-    html += `
-      <div class="${classes.join(' ')}" onclick="openModal(null, '${k}')">
-        <div class="cal-date-num">${d}</div>
-        ${badgeHtml}
-        ${dotHtml}
-      </div>
-    `;
-  }
-  
-  grid.innerHTML = html;
-}
-
-function renderLogTable() {
-  const tbody = document.getElementById('logTableBody');
-  const emptyMsg = document.getElementById('emptyLogMsg');
-  
-  if (appState.entries.length === 0) {
-    tbody.innerHTML = '';
-    emptyMsg.style.display = 'block';
-    return;
-  }
-  
-  emptyMsg.style.display = 'none';
-  
-  const sorted = [...appState.entries].sort((a, b) => new Date(b.date) - new Date(a.date));
-  
-  let html = '';
-  sorted.forEach(e => {
-    const profit = calculateProfit(e);
-    const typeClass = `type-${e.type}`;
-    const typeLabel = e.type === 'duo' ? 'DUO' : (e.type === 'solo' ? 'SOLO' : 'ПИГГИ');
-    
-    html += `
-      <tr>
-        <td>${formatDate(e.date)}</td>
-        <td><span class="type-badge ${typeClass}">${typeLabel}</span></td>
-        <td style="color:var(--text-secondary);font-size:13px;">${e.note || '-'}</td>
-        <td class="amount-col ${profit >= 0 ? 'text-success' : 'text-danger'}">
-          ${profit >= 0 ? '+' : ''}${formatMoney(profit)}
-        </td>
-        <td style="text-align:center;">
-          <button class="action-btn" onclick="editEntry('${e.id}')" title="Редактировать">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-          </button>
-          <button class="action-btn" onclick="deleteEntry('${e.id}')" title="Удалить">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-          </button>
-        </td>
-      </tr>
-    `;
-  });
-  
-  tbody.innerHTML = html;
-}
-
-function renderAnalytics() {
-  // Weekly Stats Chart
-  const chartContainer = document.getElementById('weeklyStatsChart');
-  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const dailyTotals = [0, 0, 0, 0, 0, 0, 0];
-  
-  appState.entries.forEach(e => {
-    const dayIndex = (new Date(e.date).getDay() + 6) % 7; // Convert Sun=0 to Mon=0
-    dailyTotals[dayIndex] += calculateProfit(e);
-  });
-  
-  const maxVal = Math.max(...dailyTotals, 1);
-  
-  let barsHtml = '';
-  dailyTotals.forEach(val => {
-    const height = Math.max(10, (val / maxVal) * 150); // Min height 10px
-    barsHtml += `<div style="flex:1;background:var(--accent-orange);border-radius:4px 4px 0 0;height:${height}px;position:relative;"><span style="position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--text-secondary);">${Math.round(val)}</span></div>`;
-  });
-  
-  chartContainer.innerHTML = barsHtml;
-  
-  // Type Distribution
-  const distContainer = document.getElementById('typeDistribution');
-  const types = { duo: 0, solo: 0, piggy: 0 };
-  appState.entries.forEach(e => {
-    types[e.type] += calculateProfit(e);
-  });
-  
-  const totalIncome = Object.values(types).reduce((a,b)=>a+b,0) || 1;
-  
-  let distHtml = '';
-  for(const [type, amount] of Object.entries(types)) {
-    const percentage = ((amount / totalIncome) * 100).toFixed(1);
-    const colorVar = type === 'duo' ? '--accent-cyan' : (type === 'solo' ? '--accent-violet' : '--accent-gold');
-    distHtml += `
-      <div>
-        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
-          <span style="text-transform:uppercase;font-weight:600;">${type}</span>
-          <span>${formatMoney(amount)} (${percentage}%)</span>
-        </div>
-        <div style="height:8px;background:var(--bg-hover);border-radius:4px;overflow:hidden;">
-          <div style="height:100%;width:${percentage}%;background:var(${colorVar});"></div>
-        </div>
-      </div>
-    `;
-  }
-  
-  distContainer.innerHTML = distHtml;
-}
-
-function populateSettingsForm() {
-  document.getElementById('setGoal').value = appState.goal;
-  document.getElementById('setDeadline').value = appState.deadline;
-  document.getElementById('setSoloDate').value = appState.soloDate;
-  document.getElementById('setCut').value = appState.cut;
-  document.getElementById('setShiftsWeek').value = appState.shiftsPerWeek; // ЗАПОЛНЕНО
-  document.getElementById('setOrderPrice').value = appState.orderPrice; // НОВОЕ
-  document.getElementById('setOrdersWeekday').value = appState.ordersWeekday; // НОВОЕ
-  document.getElementById('setOrdersWeekend').value = appState.ordersWeekend; // НОВОЕ
-  document.getElementById('setStart').value = appState.startCapital;
-}
-
-// --- MODAL LOGIC ---
-function openModal(id = null, prefillDate = null) {
-  editingId = id;
-  const modal = document.getElementById('entryModal');
-  const dateInput = document.getElementById('modDate');
-  
-  if (id) {
-    const entry = appState.entries.find(e => e.id === id);
-    if (entry) {
-      dateInput.value = entry.date;
-      document.getElementById('modType').value = entry.type;
-      document.getElementById('modEarn').value = entry.earn || '';
-      document.getElementById('modPiggy').value = entry.piggy || '';
-      document.getElementById('modNote').value = entry.note || '';
-    }
-  } else {
-    dateInput.value = prefillDate || new Date().toISOString().split('T')[0];
-    document.getElementById('modType').value = 'duo';
-    document.getElementById('modEarn').value = '';
-    document.getElementById('modPiggy').value = '';
-    document.getElementById('modNote').value = '';
-  }
-  
-  updateModalLogic();
-  modal.classList.add('open');
-}
-
-function closeModal() {
-  document.getElementById('entryModal').classList.remove('open');
-  editingId = null;
-}
-
-function updateModalLogic() {
-  const type = document.getElementById('modType').value;
-  const earnGroup = document.getElementById('groupEarn');
-  const piggyGroup = document.getElementById('groupPiggy');
-  const lblEarn = document.getElementById('lblEarnAmount');
-  const hintEarn = document.getElementById('hintEarn');
-  
-  if (type === 'piggy') {
-    earnGroup.style.display = 'none';
-    piggyGroup.style.display = 'block';
-  } else {
-    earnGroup.style.display = 'block';
-    piggyGroup.style.display = 'none';
-    lblEarn.textContent = type === 'solo' ? 'Заработал сам (₽)' : 'Заработали вдвоём (₽)';
-    hintEarn.textContent = type === 'duo' ? `Друг заберет первые ${appState.cut} ₽.` : 'Все деньги твои.';
-  }
-  
-  recalcPreview();
-}
-
-function recalcPreview() {
-  const type = document.getElementById('modType').value;
-  const earn = Number(document.getElementById('modEarn').value) || 0;
-  const piggy = Number(document.getElementById('modPiggy').value) || 0;
-  
-  let profit = 0;
-  let breakdown = '';
-  
-  if (type === 'piggy') {
-    profit = piggy;
-    breakdown = 'Взнос в копилку';
-  } else if (type === 'solo') {
-    profit = earn;
-    breakdown = 'Полный доход';
-  } else {
-    profit = Math.max(0, earn - appState.cut);
-    breakdown = `${earn} - ${appState.cut} (друг)`;
-  }
-  
-  document.getElementById('previewProfit').textContent = formatMoney(profit);
-  document.getElementById('previewBreakdown').textContent = breakdown;
-}
-
-['modType', 'modEarn', 'modPiggy'].forEach(id => {
-  document.getElementById(id).addEventListener('input', () => {
-    if(id === 'modType') updateModalLogic();
-    else recalcPreview();
-  });
-});
-
-function saveEntry() {
-  const date = document.getElementById('modDate').value;
-  const type = document.getElementById('modType').value;
-  const earn = Number(document.getElementById('modEarn').value) || 0;
-  const piggy = Number(document.getElementById('modPiggy').value) || 0;
-  const note = document.getElementById('modNote').value.trim();
-  
-  if (!date) { alert('Выберите дату'); return; }
-  
-  const newEntry = {
-    id: editingId || Date.now().toString(),
-    date,
-    type,
-    earn: type === 'piggy' ? 0 : earn,
-    piggy: type === 'piggy' ? piggy : 0,
-    note
-  };
-  
-  if (editingId) {
-    const idx = appState.entries.findIndex(e => e.id === editingId);
-    if (idx !== -1) appState.entries[idx] = newEntry;
-  } else {
-    appState.entries.push(newEntry);
-  }
-  
-  saveToStorage();
-  closeModal();
-  renderApp();
-}
-
-function editEntry(id) {
-  openModal(id);
-}
-
-function deleteEntry(id) {
-  if(confirm('Удалить эту запись?')) {
-    appState.entries = appState.entries.filter(e => e.id !== id);
-    saveToStorage();
-    renderApp();
-  }
-}
-
-// --- SETTINGS ACTIONS ---
-function saveSettings() {
-  appState.goal = Number(document.getElementById('setGoal').value) || 150000;
-  appState.deadline = document.getElementById('setDeadline').value || "2028-02-28";
-  appState.soloDate = document.getElementById('setSoloDate').value || "2027-11-10";
-  appState.cut = Number(document.getElementById('setCut').value) || 2500;
-  appState.shiftsPerWeek = Number(document.getElementById('setShiftsWeek').value) || 2; // СОХРАНЕНО
-  appState.orderPrice = Number(document.getElementById('setOrderPrice').value) || 700; // НОВОЕ
-  appState.ordersWeekday = Number(document.getElementById('setOrdersWeekday').value) || 1; // НОВОЕ
-  appState.ordersWeekend = Number(document.getElementById('setOrdersWeekend').value) || 3; // НОВОЕ
-  appState.startCapital = Number(document.getElementById('setStart').value) || 0;
-  
-  saveToStorage();
-  renderApp();
-  alert('Настройки сохранены!');
-}
-
-function exportData() {
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appState));
-  const downloadAnchorNode = document.createElement('a');
-  downloadAnchorNode.setAttribute("href", dataStr);
-  downloadAnchorNode.setAttribute("download", "kugoo_backup_" + new Date().toISOString().split('T')[0] + ".json");
-  document.body.appendChild(downloadAnchorNode);
-  downloadAnchorNode.click();
-  downloadAnchorNode.remove();
-}
-
-function importData(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    try {
-      const imported = JSON.parse(e.target.result);
-      if (confirm('Заменить текущие данные импортированными?')) {
-        appState = { ...appState, ...imported };
-        saveToStorage();
-        renderApp();
-        alert('Импорт успешен');
-      }
-    } catch (err) {
-      alert('Ошибка чтения файла');
-    }
-  };
-  reader.readAsText(file);
-}
-
-function resetAll() {
-  if(confirm('Вы уверены? Все данные будут удалены безвозвратно.')) {
-    localStorage.removeItem(STORAGE_KEY);
-    location.reload();
-  }
-}
-
-init();
-</script>
-</body>
-</html>
+        <div id="typeDistribution" style="display:fle
