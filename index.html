@@ -3,553 +3,796 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KUGOO G4 MAX · 150k</title>
+<title>KUGOO G4 MAX · Tracker</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b0d10">
 <style>
 /* --- БАЗА И ЦВЕТА --- */
-:root{--bg:#0b0d10;--sf:#14171c;--s2:#1b2027;--tx:#f2f4f8;--mu:#9aa3b2;--fa:#6b7482;--ln:#2a3038;--or:#ff6b1a;--am:#ffb020;--cy:#23d5e8;--gr:#3ddc84;--rd:#ff4d5e;--vi:#8b7bff;--okbg:#12261c;--okln:#2c6b48;--nobg:#2a1418;--noln:#7a2b36}
-[data-theme="light"]{--bg:#f4f2ee;--sf:#fff;--s2:#f1efe9;--tx:#171a1f;--mu:#5c6572;--fa:#8a92a0;--ln:#d9d5cc;--or:#e05a00;--am:#b26a00;--cy:#0891b2;--gr:#178a4c;--rd:#d63346;--vi:#6d5bd0;--okbg:#e6f6ec;--okln:#8fd3ac;--nobg:#fdecee;--noln:#f0aab4}
+:root{--bg:#0b0d10;--sf:#14171c;--s2:#1b2027;--tx:#f2f4f8;--mu:#9aa3b2;--fa:#6b7482;--ln:#2a3038;--or:#ff6b1a;--am:#ffb020;--cy:#23d5e8;--gr:#3ddc84;--rd:#ff4d5e;--vi:#8b7bff;--gold:#ffd700;--okbg:#12261c;--okln:#2c6b48;--nobg:#2a1418;--noln:#7a2b36}
+[data-theme="light"]{--bg:#f4f2ee;--sf:#fff;--s2:#f1efe9;--tx:#171a1f;--mu:#5c6572;--fa:#8a92a0;--ln:#d9d5cc;--or:#e05a00;--am:#b26a00;--cy:#0891b2;--gr:#178a4c;--rd:#d63346;--vi:#6d5bd0;--gold:#b8860b;--okbg:#e6f6ec;--okln:#8fd3ac;--nobg:#fdecee;--noln:#f0aab4}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--tx);line-height:1.45;min-height:100vh;transition:background .3s,color .3s}
-.wrap{max-width:1240px;margin:0 auto;padding:16px}
-h1{font-size:clamp(23px,4.6vw,38px);font-weight:900;letter-spacing:-.5px;background:linear-gradient(92deg,var(--or),var(--am) 45%,var(--cy));-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:6px}
-.sub{color:var(--mu);font-size:14px;margin-bottom:14px}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--tx);line-height:1.45;min-height:100vh;transition:background .3s,color .3s;display:flex;overflow-x:hidden}
+
+/* САЙДБАР */
+.sidebar{position:fixed;top:0;left:-280px;width:280px;height:100vh;background:var(--sf);border-right:1px solid var(--ln);z-index:90;transition:left .3s cubic-bezier(.2,.9,.25,1);display:flex;flex-direction:column;padding:20px 0;box-shadow:4px 0 20px rgba(0,0,0,.3)}
+.sidebar.open{left:0}
+.sb-header{padding:0 20px 20px;border-bottom:1px solid var(--ln);margin-bottom:10px}
+.sb-brand{font-weight:900;font-size:18px;display:flex;align-items:center;gap:10px;color:var(--or)}
+.sb-nav{flex:1;overflow-y:auto}
+.nav-item{display:flex;align-items:center;gap:12px;padding:14px 20px;cursor:pointer;color:var(--mu);font-weight:700;font-size:15px;transition:.2s;border-left:3px solid transparent}
+.nav-item:hover{background:var(--s2);color:var(--tx)}
+.nav-item.active{background:color-mix(in srgb,var(--or) 10%,transparent);color:var(--or);border-left-color:var(--or)}
+.nav-icon{font-size:18px;width:24px;text-align:center}
+.sb-footer{padding:20px;border-top:1px solid var(--ln);font-size:12px;color:var(--fa)}
+
+/* ОСНОВНОЙ КОНТЕНТ */
+.main-content{flex:1;margin-left:0;padding:16px;max-width:100%;transition:margin-left .3s}
+@media(min-width:1024px){
+  .sidebar{position:relative;left:0;box-shadow:none;border-right:none}
+  .main-content{margin-left:0}
+  .burger-btn{display:none} /* На десктопе скрываем кнопку, сайдбар всегда виден */
+}
+.burger-btn{position:fixed;top:16px;left:16px;z-index:100;width:44px;height:44px;border-radius:12px;background:var(--sf);border:1px solid var(--ln);color:var(--tx);font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:80;opacity:0;pointer-events:none;transition:.3s}
+.overlay.show{opacity:1;pointer-events:auto}
+
+/* ЭКРАНЫ */
+.screen{display:none;animation:fadeIn .3s ease}
+.screen.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
 .card{background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:16px;margin-bottom:14px;transition:background .3s,border-color .3s}
-.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
-.brand{font-weight:900;font-size:16px;margin-right:auto;display:flex;align-items:center;gap:8px}
-.brand i{color:var(--or);font-style:normal;font-size:20px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:700 13px system-ui;padding:9px 14px;border-radius:10px;border:1px solid var(--ln);background:var(--s2);color:var(--tx);cursor:pointer;text-decoration:none;transition:.2s;white-space:nowrap}
-.btn:hover{border-color:var(--or)}
-.btn.p{background:linear-gradient(120deg,var(--or),var(--am));color:#1a1005;border:none;box-shadow:0 4px 14px rgba(255,107,26,.3)}
-.btn.d:hover{border-color:var(--rd);color:var(--rd)}
-.chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
-.chip{font-size:12px;font-weight:700;padding:5px 11px;border-radius:99px;border:1px solid var(--ln);color:var(--mu);background:var(--sf)}
-.chip.o{color:var(--or)}.chip.c{color:var(--cy)}.chip.g{color:var(--gr)}.chip.vi{color:var(--vi);border-color:color-mix(in srgb,var(--vi) 40%,transparent)}
+h2{font-size:20px;font-weight:900;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.chip{font-size:12px;font-weight:700;padding:5px 11px;border-radius:99px;border:1px solid var(--ln);color:var(--mu);background:var(--s2);display:inline-block}
+.chip.o{color:var(--or)}.chip.g{color:var(--gr)}.chip.vi{color:var(--vi)}
 
-/* ПАНЕЛЬ РЕЖИМОВ */
-.modes{display:flex;gap:8px;margin-bottom:14px;background:var(--s2);padding:4px;border-radius:12px;width:max-content;max-width:100%;overflow-x:auto}
-.mode-btn{flex:1;text-align:center;padding:8px 12px;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;transition:.2s;border:none;background:transparent;color:var(--mu);white-space:nowrap}
-.mode-btn.active{background:var(--sf);color:var(--tx);box-shadow:0 2px 8px rgba(0,0,0,.2)}
-.mode-btn.active.solobtn{color:var(--vi)}
-
+/* КАЛЕНДАРЬ */
 .calhead{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 .calhead b{flex:1;text-align:center;font-size:17px;font-weight:900;text-transform:capitalize}
-.dow,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.ibtn{width:36px;height:36px;border-radius:10px;border:1px solid var(--ln);background:var(--s2);color:var(--tx);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.dow,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .dow div{text-align:center;font-size:10px;font-weight:800;color:var(--fa);letter-spacing:1px;padding-bottom:4px}
-.day{position:relative;min-height:88px;border:1px solid var(--ln);border-radius:14px;background:var(--s2);padding:9px 10px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:transform .14s,border-color .14s,background .3s;overflow:hidden}
+.day{position:relative;aspect-ratio:1/1;border:1px solid var(--ln);border-radius:12px;background:var(--s2);padding:6px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:transform .14s,border-color .14s,background .3s;overflow:hidden}
+@media(min-width:768px){.day{aspect-ratio:auto;min-height:80px}} 
 .day:hover{transform:translateY(-3px);border-color:var(--or)}
-.day.e{background:none;border:none;cursor:default;min-height:0}
-.day.e:hover{transform:none}
+.day.e{background:none;border:none;cursor:default;min-height:0;aspect-ratio:auto}
 .day.we{border-color:var(--cy)}
 .day.now{outline:2px solid var(--or);outline-offset:-2px}
 .day.ok{background:var(--okbg);border-color:var(--okln)}
 .day.no{background:var(--nobg);border-color:var(--noln)}
 .day.solo-ok{background:#1a1525;border-color:#4a3b6b} 
-.day .n{font-size:16px;font-weight:900}
-.day .v{font-size:12.5px;font-weight:800;text-align:right;color:var(--gr);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day.has-piggy{box-shadow:inset 0 0 0 2px var(--gold)}
+.day .n{font-size:14px;font-weight:900;line-height:1}
+.day .v{font-size:11px;font-weight:800;text-align:right;color:var(--gr);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.1}
 .day.no .v{color:var(--rd)}
 .day.solo-ok .v{color:var(--vi)}
-.day .t{font-size:9.5px;color:var(--fa);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tick{position:absolute;top:7px;right:9px;font-size:12px;font-weight:900;color:var(--gr)}
+.day .t{font-size:8.5px;color:var(--fa);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1}
+.day .piggy-ind{position:absolute;top:4px;left:4px;font-size:10px;color:var(--gold);font-weight:900}
+.tick{position:absolute;top:4px;right:4px;font-size:10px;font-weight:900;color:var(--gr)}
 .day.no .tick{color:var(--rd)}
 .day.solo-ok .tick{color:var(--vi)}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--fa);margin-top:12px;border-top:1px solid var(--ln);padding-top:10px}
-.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:middle}
-.layout{display:grid;grid-template-columns:1.5fr 1fr;gap:14px;align-items:start}
-@media(max-width:980px){.layout{grid-template-columns:1fr}}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px}
-.stat{background:var(--sf);border:1px solid var(--ln);border-radius:13px;padding:12px 14px;transition:background .3s,border-color .3s}
+
+/* СТАТИСТИКА */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px}
+.stat{background:var(--s2);border:1px solid var(--ln);border-radius:13px;padding:12px 14px}
 .stat .k{font-size:9.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--fa)}
 .stat .v{font-size:21px;font-weight:900;margin-top:3px}
 .stat .s{font-size:11px;color:var(--mu)}
 .track{height:12px;border-radius:99px;background:var(--s2);border:1px solid var(--ln);overflow:hidden;margin-top:8px}
 .track i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--or),var(--am),var(--gr));transition:width .4s}
-.ptop{display:flex;justify-content:space-between;font-weight:800;font-size:13px}
-.ptop span:last-child{color:var(--gr)}
-label.f{display:block;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--fa);margin:10px 0 4px}
-input.big{width:100%;font:700 15px system-ui;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--s2);color:var(--tx);transition:.2s}
+.ptop{display:flex;justify-content:space-between;font-weight:800;font-size:13px;margin-bottom:4px}
+
+/* НАСТРОЙКИ */
+.form-group{margin-bottom:16px}
+label.f{display:block;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--fa);margin-bottom:6px}
+input.big{width:100%;font:700 15px system-ui;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--s2);color:var(--tx)}
 input.big:focus{outline:none;border-color:var(--cy)}
-.calc{margin-top:12px;padding:12px;border-radius:11px;background:var(--s2);border-left:3px solid var(--or);font-size:13px;line-height:1.85}
-.calc b{font-size:17px}
-.ok-t{color:var(--gr)}.bad-t{color:var(--rd)}.cy-t{color:var(--cy)}.vi-t{color:var(--vi)}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:8px 10px;border-bottom:1px solid var(--ln);text-align:right}
-th{font-size:10px;text-transform:uppercase;color:var(--fa);letter-spacing:.6px}
+.btn{font:700 13px system-ui;padding:10px 16px;border-radius:10px;cursor:pointer;border:1px solid var(--ln);background:var(--s2);color:var(--tx);display:inline-flex;align-items:center;gap:6px;transition:.2s}
+.btn:hover{border-color:var(--or)}
+.btn.p{background:linear-gradient(120deg,var(--or),var(--am));color:#1a1005;border:none}
+.btn.d:hover{border-color:var(--rd);color:var(--rd)}
+.actions-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+
+/* ЖУРНАЛ */
+.table-card{overflow-x:auto;border:1px solid var(--ln);border-radius:12px;background:var(--sf)}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:600px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--ln);text-align:right}
+th{font-size:10px;text-transform:uppercase;color:var(--fa);letter-spacing:.6px;background:var(--s2)}
 th:first-child,td:first-child{text-align:left}
-.scroll{max-height:300px;overflow:auto}
-.hint{font-size:12px;color:var(--fa);margin-top:8px}
-footer{text-align:center;color:var(--fa);font-size:12px;margin:24px 0}
+tr:hover td{background:var(--hover)}
+.del-btn{border:none;background:none;color:var(--rd);cursor:pointer;font-size:16px}
+
+/* МОДАЛКА ДНЯ */
 .mask{position:fixed;inset:0;background:rgba(3,5,8,.7);z-index:100;display:none;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px)}
 .mask.on{display:flex}
 .modal{background:var(--sf);border:1px solid var(--ln);border-radius:18px;padding:20px;width:min(420px,100%);max-height:92vh;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.5);animation:pop .25s cubic-bezier(.2,.9,.25,1)}
 @keyframes pop{from{transform:scale(.95);opacity:0}to{transform:scale(1);opacity:1}}
 .modal h3{font-size:19px;font-weight:900;color:var(--or);margin-bottom:4px;padding-right:36px}
 .modal .close{float:right;width:32px;height:32px;border-radius:9px;border:1px solid var(--ln);background:var(--s2);color:var(--tx);cursor:pointer;font-size:15px}
-.mstats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.ms{background:var(--s2);border:1px solid var(--ln);border-radius:10px;padding:8px 10px}
-.ms .k{font-size:9px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--fa)}
-.ms .v{font-size:15px;font-weight:900;margin-top:2px}
 .quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .q{font:700 12px system-ui;padding:6px 10px;border-radius:8px;border:1px solid var(--ln);background:var(--s2);color:var(--mu);cursor:pointer}
 .q:hover{border-color:var(--or);color:var(--or)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,90px);background:linear-gradient(120deg,var(--or),var(--am));color:#1a1005;font-weight:800;font-size:14px;padding:11px 20px;border-radius:12px;opacity:0;transition:.25s;z-index:200;pointer-events:none}
 .toast.on{transform:translate(-50%,0);opacity:1}
-@media print{@page{size:A4;margin:12mm}body{background:#fff!important;color:#000!important}.mask,.bar,.chips,.legend,.hint,footer,.toast,.modes{display:none!important}.card,.stat,.modal{border:1px solid #ccc;background:#fff!important;color:#000!important}.day{border:1px solid #999;background:#fff!important;color:#000!important}}
 </style>
 </head>
 <body data-theme="dark">
-<div class="wrap">
-  <div class="bar">
-    <div class="brand"><i>🛴</i> KUGOO G4 MAX</div>
-    <button class="btn" id="notifBtn">🔔 Уведомления</button>
-    <button class="btn p" id="themeBtn">☀️ Светлая</button>
-  </div>
-  
-  <!-- ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМОВ -->
-  <div class="modes">
-    <button class="mode-btn active" id="modePair">👥 С другом (до 10.11.27)</button>
-    <button class="mode-btn solobtn" id="modeSolo">🦸 Один (с 10.11.27)</button>
-  </div>
 
-  <h1>KUGOO G4 MAX · путь к 150 000 ₽</h1>
-  <div class="sub" id="modeDesc">Режим работы с партнером. Друг забирает первые 2500 ₽.</div>
-  <div class="chips">
-    <span class="chip o">цель 150 000 ₽</span>
-    <span class="chip g">дедлайн 28.02.2028</span>
-    <span class="chip c" id="cShifts">—</span>
-    <span class="chip vi" id="cNorm">—</span>
-    <span class="chip" id="cAgeStatus">—</span>
+<!-- ОВЕРЛЕЙ ДЛЯ МОБИЛЬНЫХ -->
+<div class="overlay" id="overlay"></div>
+
+<!-- САЙДБАР -->
+<aside class="sidebar" id="sidebar">
+  <div class="sb-header">
+    <div class="sb-brand"><span style="font-size:24px">🛴</span> KUGOO G4 MAX</div>
   </div>
-  <div class="layout">
+  <nav class="sb-nav">
+    <div class="nav-item active" data-page="calendar"><span class="nav-icon">📅</span> Календарь</div>
+    <div class="nav-item" data-page="stats"><span class="nav-icon">📊</span> Статистика</div>
+    <div class="nav-item" data-page="settings"><span class="nav-icon">⚙️</span> Настройки</div>
+    <div class="nav-item" data-page="log"><span class="nav-icon">📒</span> Журнал смен</div>
+  </nav>
+  <div class="sb-footer">
+    Версия 2.0 · Данные локальны<br>
+    <button class="btn" id="themeToggleSidebar" style="width:100%;justify-content:center;margin-top:10px">🌙 Тема</button>
+  </div>
+</aside>
+
+<!-- КНОПКА БУРГЕР -->
+<button class="burger-btn" id="burgerBtn">☰</button>
+
+<!-- ОСНОВНОЙ КОНТЕНТ -->
+<main class="main-content">
+  
+  <!-- СТРАНИЦА: КАЛЕНДАРЬ -->
+  <section class="screen active" id="page-calendar">
+    <h2>📅 Календарь накоплений</h2>
     <div class="card">
       <div class="calhead">
-        <button class="btn" id="prev">‹</button><b id="mName">Календарь</b><button class="btn" id="next">›</button><button class="btn" id="tdy">Сегодня</button>
+        <button class="ibtn" id="prevMonth">‹</button>
+        <b id="monthName">Месяц Год</b>
+        <button class="ibtn" id="nextMonth">›</button>
+        <button class="btn" id="goToday">Сегодня</button>
       </div>
       <div class="dow"><div>ПН</div><div>ВТ</div><div>СР</div><div>ЧТ</div><div>ПТ</div><div>СБ</div><div>ВС</div></div>
-      <div class="days" id="days"></div>
-      <div class="legend">
-        <span><i class="dot" style="background:#3ddc84"></i>заработал ✓</span>
-        <span><i class="dot" style="background:#ff4d5e"></i>в ноль ✕</span>
-        <span><i class="dot" style="background:#8b7bff"></i>соло-доход</span>
-        <span><i class="dot" style="background:#23d5e8"></i>выходной</span>
-        <span><i class="dot" style="background:#ff6b1a"></i>сегодня</span>
-      </div>
-      <div class="hint">До 10.11.27 — пара (друг берет 2500). После — соло (все твое).</div>
-    </div>
-    <div>
-      <div class="card">
-        <div class="ptop"><span id="pText">0 ₽ / 150 000 ₽</span><span id="pPct">0%</span></div>
-        <div class="track"><i id="pBar"></i></div>
-      </div>
-      <div class="stats" id="stats"></div>
-      <div class="card" style="margin-top:14px">
-        <label class="f">Цель, ₽</label><input class="big" type="number" id="goal" value="150000">
-        <label class="f">Друг забирает первые, ₽ (только в паре)</label><input class="big" type="number" id="cut" value="2500">
-        <label class="f">Дедлайн покупки (Февраль 2028)</label><input class="big" type="date" id="dl" value="2028-02-28">
-        <label class="f">Уже накоплено, ₽</label><input class="big" type="number" id="start" value="0">
-        <label class="f">Смен в неделю</label><input class="big" type="number" id="pw" value="2" min="1" max="7">
-        <div class="calc" id="forecast"></div>
-        <div class="bar" style="margin:12px 0 0">
-          <button class="btn p" id="exp">⬇ Экспорт</button>
-          <button class="btn" id="imp">⬆ Импорт</button>
-          <button class="btn d" id="rst">Сброс</button>
-          <input type="file" id="file" accept=".json" hidden>
-        </div>
-        <div class="hint" id="store"></div>
+      <div class="days" id="calendarGrid"></div>
+      <div style="margin-top:12px;font-size:12px;color:var(--fa)">
+        <span style="color:var(--gr)">✓</span> заработал &nbsp;
+        <span style="color:var(--rd)">✕</span> ноль &nbsp;
+        <span style="color:var(--gold)">🪙</span> копилка
       </div>
     </div>
-  </div>
-  <div class="card" style="margin-top:14px">
-    <div class="scroll">
-      <table><thead><tr><th>Дата</th><th>Режим</th><th>Вдвоём/Общий</th><th>Тебе</th><th>Остаток после</th><th></th></tr></thead><tbody id="log"></tbody></table>
+  </section>
+
+  <!-- СТРАНИЦА: СТАТИСТИКА -->
+  <section class="screen" id="page-stats">
+    <h2>📊 Прогресс</h2>
+    <div class="card">
+      <div class="ptop"><span id="statTextTop">0 ₽ / 150 000 ₽</span><span id="statPctTop">0%</span></div>
+      <div class="track"><i id="progressBar"></i></div>
     </div>
-  </div>
-  <footer>🛴 KUGOO G4 MAX · данные хранятся в этом браузере</footer>
-</div>
-<div class="mask" id="mask">
+    <div class="stats-grid" id="statsContainer"></div>
+    <div class="card" style="margin-top:14px">
+      <h3 style="font-size:16px;margin-bottom:10px">Прогноз финиша</h3>
+      <div id="forecastBox" style="font-size:14px;line-height:1.6;color:var(--mu)"></div>
+    </div>
+  </section>
+
+  <!-- СТРАНИЦА: НАСТРОЙКИ -->
+  <section class="screen" id="page-settings">
+    <h2>⚙️ Параметры расчета</h2>
+    <div class="card">
+      <div class="form-group">
+        <label class="f">Цель накопления, ₽</label>
+        <input type="number" class="big" id="inpGoal" value="150000">
+      </div>
+      <div class="form-group">
+        <label class="f">Друг забирает первые, ₽ (в паре)</label>
+        <input type="number" class="big" id="inpCut" value="2500">
+      </div>
+      <div class="form-group">
+        <label class="f">Дата перехода на СОЛО (День рождения)</label>
+        <input type="date" class="big" id="inpSoloDate" value="2027-11-10">
+      </div>
+      <div class="form-group">
+        <label class="f">Дедлайн покупки (Февраль 2028)</label>
+        <input type="date" class="big" id="inpDeadline" value="2028-02-28">
+      </div>
+      <div class="form-group">
+        <label class="f">Уже накоплено стартовый капитал, ₽</label>
+        <input type="number" class="big" id="inpStart" value="0">
+      </div>
+      <div class="actions-row">
+        <button class="btn p" id="saveSettings">💾 Сохранить настройки</button>
+        <button class="btn" id="exportData">⬇ Экспорт JSON</button>
+        <button class="btn" id="importData">⬆ Импорт JSON</button>
+        <button class="btn d" id="resetAll">🗑 Сбросить всё</button>
+        <input type="file" id="fileInput" accept=".json" hidden>
+      </div>
+      <div style="margin-top:10px;font-size:11px;color:var(--fa)" id="storageStatus"></div>
+    </div>
+  </section>
+
+  <!-- СТРАНИЦА: ЖУРНАЛ -->
+  <section class="screen" id="page-log">
+    <h2>📒 История смен</h2>
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>Дата</th>
+            <th>Режим</th>
+            <th>Заработок</th>
+            <th>Тебе</th>
+            <th>Копилка</th>
+            <th>Остаток после</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="logTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<!-- МОДАЛЬНОЕ ОКНО ВВОДА ДАННЫХ -->
+<div class="mask" id="dayModal">
   <div class="modal">
-    <button class="close" id="mClose">✕</button>
-    <h3 id="mTitle">День</h3>
-    <div class="hint" id="mSub"></div>
-    <label class="f" id="lblTotal">Заработали вдвоём, ₽</label>
-    <input class="big" type="number" id="mTotal" min="0" step="50" placeholder="например 3200" inputmode="numeric">
+    <button class="close" id="closeModal">✕</button>
+    <h3 id="modalTitle">День</h3>
+    <div style="font-size:12px;color:var(--fa);margin-bottom:12px" id="modalSub">...</div>
+    
+    <label class="f" id="lblEarn">Заработали вдвоём, ₽</label>
+    <input type="number" class="big" id="inpEarn" placeholder="0" inputmode="numeric">
     <div class="quick">
-      <button class="q" data-v="1500">1500</button><button class="q" data-v="2500">2500</button>
-      <button class="q" data-v="3000">3000</button><button class="q" data-v="3500">3500</button>
-      <button class="q" data-v="4000">4000</button><button class="q" data-v="5000">5000</button>
-      <button class="q" data-v="6000">6000</button>
+      <button class="q" data-val="1500">1500</button><button class="q" data-val="2500">2500</button>
+      <button class="q" data-val="3000">3000</button><button class="q" data-val="4000">4000</button>
     </div>
-    <label class="f">Комментарий</label>
-    <input class="big" type="text" id="mNote" placeholder="заказы, район, часы…">
-    <div class="calc" id="mCalc"></div>
-    <div class="mstats" id="mStats"></div>
-    <div class="bar" style="margin:14px 0 0">
-      <button class="btn p" id="mSave">💾 Сохранить</button>
-      <button class="btn d" id="mDel">✕ Удалить</button>
-      <button class="btn" id="mCancel">Отмена</button>
+
+    <label class="f" style="color:var(--gold);margin-top:12px">Положил в копилку, ₽</label>
+    <input type="number" class="big" id="inpPiggy" placeholder="0" inputmode="numeric">
+    <div class="quick">
+      <button class="q" data-piggy="100">100</button><button class="q" data-piggy="500">500</button>
+      <button class="q" data-piggy="1000">1000</button>
+    </div>
+
+    <label class="f" style="margin-top:12px">Комментарий</label>
+    <input type="text" class="big" id="inpNote" placeholder="район, заказы...">
+
+    <div style="margin-top:15px;padding:12px;background:var(--s2);border-radius:10px;font-size:13px" id="modalCalc"></div>
+
+    <div class="actions-row" style="margin-top:15px">
+      <button class="btn p" id="saveDay">💾 Сохранить</button>
+      <button class="btn d" id="deleteDay">✕ Удалить запись</button>
     </div>
   </div>
 </div>
-<div class="toast" id="toast"></div>
+
+<div class="toast" id="toastMsg"></div>
+
 <script>
 (function(){
-var $=function(i){return document.getElementById(i)};
-// Дата перехода в соло-режим: 10 ноября 2027
-var SOLO_START_DATE = new Date(2027, 10, 10); // Месяцы с 0: 10 = Ноябрь
-var TARGET_GOAL = 150000;
+// --- CONFIG & STATE ---
+const STORAGE_KEY = 'kugoo_tracker_v2';
+let state = {
+  goal: 150000,
+  cut: 2500,
+  soloDate: "2027-11-10", // ISO string
+  deadline: "2028-02-28",
+  startCapital: 0,
+  entries: {}, // key: YYYY-MM-DD, val: { earn, piggy, mode }
+  theme: 'dark'
+};
 
-// Данные по умолчанию
-var S={goal:TARGET_GOAL,cut:2500,dl:"2028-02-28",start:0,pw:2,data:{},notes:{},mode:"pair"};
-var view=new Date(),cur=null,ok=true;
+let currentDateView = new Date();
+let editingDateKey = null;
 
-try{localStorage.setItem("t","1");localStorage.removeItem("t")}catch(e){ok=false}
-if(ok){try{var r=localStorage.getItem("kugoo_v6_final");if(r){var o=JSON.parse(r);for(var k in o)S[k]=o[k]}}catch(e){}}
-if(!S.notes)S.notes={};
-if(!S.data)S.data={};
+// --- HELPERS ---
+const $ = id => document.getElementById(id);
+const fmtRub = n => Math.round(n).toLocaleString('ru-RU') + ' ₽';
+const isoDate = d => d.toISOString().split('T')[0];
+const parseDate = s => new Date(s + 'T00:00:00');
+const todayStr = () => isoDate(new Date());
 
-// АВТОМАТИЧЕСКОЕ ПЕРЕКЛЮЧЕНИЕ РЕЖИМА ПО ДАТЕ
-function checkAutoMode() {
-  var now = td();
-  if (now >= SOLO_START_DATE && S.mode !== "solo") {
-    S.mode = "solo";
-    save();
-    updateModeUI();
-  } else if (now < SOLO_START_DATE && S.mode === "solo") {
-     // Если дата еще не наступила, но режим соло включен вручную - оставляем как есть для симуляции
-  }
-}
-
-function save(){if(ok){try{localStorage.setItem("kugoo_v6_final",JSON.stringify(S))}catch(e){}}}
-function rub(n){return Math.round(Number(n)||0).toLocaleString("ru-RU")+" ₽"}
-function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
-function pd(s){var p=String(s).split("-");return new Date(+p[0],+p[1]-1,+p[2])}
-function td(){var d=new Date();d.setHours(0,0,0,0);return d}
-
-// Функция определения доли для КОНКРЕТНОЙ записи или даты
-function getShare(total, dateObj, savedMode) {
-  // 1. Если у записи есть сохраненный режим, используем его
-  if (savedMode) {
-    return savedMode === "solo" ? Number(total) : Math.max(0, Number(total) - S.cut);
-  }
-  
-  // 2. Если режима нет (старые данные или новая запись), определяем по дате относительно SOLO_START_DATE
-  if (dateObj >= SOLO_START_DATE) {
-    return Number(total); // Соло: всё себе
-  } else {
-    return Math.max(0, Number(total) - S.cut); // Пара: минус порог
-  }
-}
-
-function toast(t){var e=$("toast");e.textContent=t;e.className="toast on";clearTimeout(e._t);e._t=setTimeout(function(){e.className="toast"},1900)}
-
-function calc(){
- var ks=Object.keys(S.data).sort(),sum=Number(S.start)||0,tot=0,n=0,z=0,best=0;
- ks.forEach(function(k){
-   var entry=S.data[k];
-   var t=Number(entry.total)||0;
-   var d=pd(k);
-   // Передаем дату и сохраненный режим записи
-   var m=getShare(t, d, entry.mode);
-   
-   tot+=t; sum+=m; n++; if(!m)z++; if(m>best)best=m;
- });
- var left=Math.max(0,S.goal-sum),days=Math.max(0,Math.round((pd(S.dl)-td())/864e5));
- var sl=Math.max(0,Math.floor(days/7*S.pw)),nm=sl?left/sl:0;
- var am=n?(sum-S.start)/n:0,at=n?tot/n:0,fs=am>0?Math.ceil(left/am):0;
- var fin=am>0?new Date(td().getTime()+fs/S.pw*7*864e5):null;
- 
- // Возраст (для отображения статуса)
- var dob = new Date(2013,9,28); 
- var ageNow = Math.floor((td() - dob) / (365.25 * 864e5));
- var is14Plus = ageNow >= 14;
-
- // Норма рассчитывается исходя из текущего глобального режима для прогноза будущих смен
- var currentCut = S.mode === "solo" ? 0 : S.cut;
- 
- return{sum:sum,left:left,n:n,z:z,best:best,days:days,sl:sl,nm:nm,nt:nm+currentCut,am:am,at:at,fs:fs,fin:fin,
-  pct:Math.min(100,sum/S.goal*100),mo:Math.floor(days/30.44),md:Math.round(days-Math.floor(days/30.44)*30.44),
-  age:ageNow,is14:is14Plus,currentCut:currentCut}
-}
-
-function drawCal(){
- var y=view.getFullYear(),m=view.getMonth();
- $("mName").textContent=view.toLocaleDateString("ru-RU",{month:"long",year:"numeric"});
- var st=(new Date(y,m,1).getDay()+6)%7,cn=new Date(y,m+1,0).getDate(),t=iso(td()),h="",i;
- for(i=0;i<st;i++)h+='<div class="day e"></div>';
- for(i=1;i<=cn;i++){
-  var dt=new Date(y,m,i),k=iso(dt),we=(dt.getDay()==0||dt.getDay()==6);
-  var has=S.data.hasOwnProperty(k);
-  var v=has?Number(S.data[k].total)||0:0;
-  
-  // Определяем режим для этого дня: если запись есть, берем её, иначе смотрим на дату vs SOLO_START
-  var dayMode = has ? (S.data[k].mode || "auto") : "auto";
-  var mn=has?getShare(v, dt, S.data[k].mode):0; 
-  
-  var c="day";if(we)c+=" we";if(k===t)c+=" now";
-  
-  if(has){
-    // Цвет зависит от того, сколько реально получил пользователь
-    // Если это соло период (дата >= start) или запись помечена как solo -> фиолетовый
-    // Если пара и доля > 0 -> зеленый, если 0 -> красный
-    
-    var isSoloPeriod = dt >= SOLO_START_DATE;
-    var isSavedSolo = S.data[k].mode === "solo";
-    
-    if (isSoloPeriod || isSavedSolo) {
-       c += mn > 0 ? " solo-ok" : "";
-    } else {
-       c += mn > 0 ? " ok" : " no";
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      // Merge with defaults to ensure structure integrity
+      state = { ...state, ...parsed };
     }
+  } catch(e) { console.error("Load error", e); }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    showToast("Данные сохранены");
+  } catch(e) {
+    showToast("Ошибка сохранения!");
+  }
+}
+
+function showToast(msg) {
+  const t = $('toastMsg');
+  t.textContent = msg;
+  t.classList.add('on');
+  setTimeout(() => t.classList.remove('on'), 2000);
+}
+
+// --- LOGIC ENGINE ---
+function getShare(earn, dateStr, savedMode) {
+  // Determine effective mode for this specific day
+  let mode = savedMode;
+  if (!mode) {
+    const d = parseDate(dateStr);
+    const soloThreshold = parseDate(state.soloDate);
+    mode = d >= soloThreshold ? 'solo' : 'pair';
   }
   
-  var body = has ? ('<div><div class="v">'+(mn>0?"+"+Math.round(mn).toLocaleString("ru-RU"):"0")+'</div><div class="t">'+Math.round(v).toLocaleString("ru-RU")+' общ.</div></div>') : '<div class="t">'+(we?"смена":"")+'</div>';
-  var tickHtml = has ? '<span class="tick">'+(mn>0?"✓":"✕")+'</span>' : '';
+  if (mode === 'solo') return Number(earn) || 0;
+  return Math.max(0, (Number(earn) || 0) - state.cut);
+}
+
+function calculateStats() {
+  let totalAccumulated = Number(state.startCapital) || 0;
+  let totalEarnedRaw = 0;
+  let totalPiggy = 0;
+  let shiftsCount = 0;
+  let emptyShifts = 0;
+  let bestShift = 0;
+
+  Object.keys(state.entries).sort().forEach(key => {
+    const entry = state.entries[key];
+    const earn = Number(entry.earn) || 0;
+    const piggy = Number(entry.piggy) || 0;
+    const share = getShare(earn, key, entry.mode);
+    
+    totalEarnedRaw += earn;
+    totalPiggy += piggy;
+    const gain = share + piggy;
+    
+    totalAccumulated += gain;
+    shiftsCount++;
+    if (gain === 0) emptyShifts++;
+    if (gain > bestShift) bestShift = gain;
+  });
+
+  const remaining = Math.max(0, state.goal - totalAccumulated);
   
-  h+='<div class="'+c+'" data-k="'+k+'">'+tickHtml+'<div class="n">'+i+'</div>'+body+'</div>';
- }
- $("days").innerHTML=h;
- var els=$("days").querySelectorAll(".day[data-k]");
- for(i=0;i<els.length;i++){(function(el){el.onclick=function(){openDay(el.getAttribute("data-k"))}})(els[i])}
+  // Time calculations
+  const now = new Date();
+  const dl = parseDate(state.deadline);
+  const daysLeft = Math.max(0, Math.ceil((dl - now) / (1000 * 60 * 60 * 24)));
+  const weeksLeft = Math.floor(daysLeft / 7);
+  const shiftsLeft = weeksLeft * 2; // Assuming 2 shifts per week
+  
+  const neededPerShift = shiftsLeft > 0 ? remaining / shiftsLeft : 0;
+  const avgGain = shiftsCount > 0 ? (totalAccumulated - state.startCapital) / shiftsCount : 0;
+  
+  // Forecast
+  let forecastShifts = avgGain > 0 ? Math.ceil(remaining / avgGain) : Infinity;
+  let finishDate = null;
+  if (avgGain > 0 && isFinite(forecastShifts)) {
+    const msToAdd = (forecastShifts / 2) * 7 * 24 * 60 * 60 * 1000; // approx based on 2 shifts/week
+    finishDate = new Date(now.getTime() + msToAdd);
+  }
+
+  return {
+    accumulated: totalAccumulated,
+    remaining,
+    percent: Math.min(100, (totalAccumulated / state.goal) * 100),
+    shiftsCount,
+    emptyShifts,
+    bestShift,
+    avgGain,
+    daysLeft,
+    shiftsLeft,
+    neededPerShift,
+    forecastShifts,
+    finishDate,
+    totalPiggy
+  };
 }
 
-function openDay(k){
- cur=k;var d=pd(k),has=S.data.hasOwnProperty(k);
- var rec = has ? S.data[k] : null;
- 
- // Логика определения режима для редактирования:
- // 1. Если запись существует и имеет mode -> используем его.
- // 2. Если записи нет -> определяем по дате относительно SOLO_START_DATE.
- var effectiveMode;
- if (rec && rec.mode) {
-    effectiveMode = rec.mode;
- } else {
-    effectiveMode = (d >= SOLO_START_DATE) ? "solo" : "pair";
- }
- 
- $("mTitle").textContent=d.toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
- $("mSub").textContent=["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"][d.getDay()] + (has?" · запись есть":" · записи нет");
- 
- if(effectiveMode === "solo"){
-   $("lblTotal").textContent = "Заработал сам, ₽";
-   $("mSub").textContent += " (СОЛО: все деньги твои)";
- } else {
-   $("lblTotal").textContent = "Заработали вдвоём, ₽";
-   $("mSub").textContent += " (ПАРА: друг берет "+rub(S.cut)+")";
- }
- 
- $("mTotal").value=has?rec.total:"";
- $("mNote").value=S.notes[k]||"";
- mPreview(effectiveMode);
- $("mask").className="mask on";
- setTimeout(function(){$("mTotal").focus()},60);
+// --- RENDER FUNCTIONS ---
+
+function renderCalendar() {
+  const grid = $('calendarGrid');
+  const year = currentDateView.getFullYear();
+  const month = currentDateView.getMonth();
+  
+  $('monthName').textContent = currentDateView.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+  
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  const startOffset = (firstDay.getDay() + 6) % 7; // Mon=0, Sun=6
+  const daysInMonth = lastDay.getDate();
+  const today = todayStr();
+  
+  let html = '';
+  
+  // Empty cells before start
+  for (let i = 0; i < startOffset; i++) {
+    html += '<div class="day e"></div>';
+  }
+  
+  // Days
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateObj = new Date(year, month, d);
+    const k = isoDate(dateObj);
+    const isWeekend = [0, 6].includes(dateObj.getDay());
+    const entry = state.entries[k];
+    
+    let classes = ['day'];
+    if (isWeekend) classes.push('we');
+    if (k === today) classes.push('now');
+    
+    let content = '';
+    let tick = '';
+    let piggyIcon = '';
+
+    if (entry) {
+      const earn = Number(entry.earn) || 0;
+      const piggy = Number(entry.piggy) || 0;
+      const share = getShare(earn, k, entry.mode);
+      const totalGain = share + piggy;
+      
+      // Determine visual status
+      const soloThreshold = parseDate(state.soloDate);
+      const isSoloPeriod = dateObj >= soloThreshold || entry.mode === 'solo';
+      
+      if (totalGain > 0) {
+        classes.push(isSoloPeriod ? 'solo-ok' : 'ok');
+        tick = '<span class="tick">✓</span>';
+      } else {
+        classes.push('no');
+        tick = '<span class="tick" style="color:var(--rd)">✕</span>';
+      }
+      
+      if (piggy > 0) {
+        classes.push('has-piggy');
+        piggyIcon = '<span class="piggy-ind">🪙</span>';
+      }
+      
+      // Text inside cell
+      let valTxt = totalGain > 0 ? '+' + Math.round(totalGain).toLocaleString('ru-RU') : '0';
+      let subTxt = earn > 0 ? Math.round(earn).toLocaleString('ru-RU') + ' общ.' : '';
+      
+      content = `
+        <div class="v">${valTxt}</div>
+        ${subTxt ? `<div class="t">${subTxt}</div>` : ''}
+      `;
+    } else {
+      content = '<div class="t">' + (isWeekend ? 'план' : '') + '</div>';
+    }
+    
+    html += `<div class="${classes.join(' ')}" onclick="openDayEditor('${k}')">
+      ${piggyIcon}${tick}<div class="n">${d}</div>${content}
+    </div>`;
+  }
+  
+  grid.innerHTML = html;
 }
 
-function closeDay(){$("mask").className="mask";cur=null}
-
-function mPreview(modeOverride){
- var t=Number($("mTotal").value)||0;
- var mode = modeOverride || S.mode;
- 
- // Используем функцию getShare, передавая текущую дату cur
- var d = cur ? pd(cur) : td();
- var mn = getShare(t, d, mode);
- var c=calc(); 
- 
- $("mCalc").innerHTML="Общий чек: <b>"+rub(t)+"</b><br>"+
-  (mode==="solo" ? "" : "Друг забирает: "+rub(Math.min(t,S.cut))+"<br>") +
-  "Тебе уходит: <b class='"+(mn>0?"ok-t":"bad-t")+"'>"+rub(mn)+"</b><br>Останется до цели: <span class='cy-t'>"+rub(Math.max(0,c.left-mn))+"</span>";
- 
- var g=[["Норма тебе за смену",rub(c.nm)],["Норма общего чека",rub(c.nt)],
-  ["Отклонение от нормы",rub(mn-c.nm)],["Статус смены",t?(mn>0?"зачёт ✓":"в ноль ✕"):"—"]];
- var h="";g.forEach(function(x){h+='<div class="ms"><div class="k">'+x[0]+'</div><div class="v">'+x[1]+'</div></div>'});
- $("mStats").innerHTML=h;
-}
-
-$("mTotal").oninput=function(){
-  var rec = S.data[cur];
-  var d = pd(cur);
-  // Пересчитываем эффективный режим так же, как в openDay
-  var effMode = (rec && rec.mode) ? rec.mode : ((d >= SOLO_START_DATE) ? "solo" : "pair");
-  mPreview(effMode);
-};
-
-var qs=document.querySelectorAll(".q");
-for(var qi=0;qi<qs.length;qi++){(function(b){b.onclick=function(){$("mTotal").value=b.getAttribute("data-v");
-   var rec = S.data[cur];
-   var d = pd(cur);
-   var effMode = (rec && rec.mode) ? rec.mode : ((d >= SOLO_START_DATE) ? "solo" : "pair");
-   mPreview(effMode);
-}})(qs[qi])}
-
-$("mSave").onclick=function(){
- if(!cur)return;
- var raw=$("mTotal").value;
- if(raw===""){toast("Введи сумму");return}
- var t=Number(raw);if(isNaN(t)||t<0){toast("Некорректная сумма");return}
- 
- var d = pd(cur);
- // Сохраняем режим, который был активен в модалке
- var currentModalMode = $("lblTotal").textContent.includes("сам") ? "solo" : "pair";
- 
- S.data[cur]={total:t, mode:currentModalMode}; 
- 
- var n=$("mNote").value.trim();if(n)S.notes[cur]=n;else delete S.notes[cur];
- save();refresh();
- 
- // Сообщение о доле
- var share = getShare(t, d, currentModalMode);
- toast("Сохранено · тебе "+rub(share));
- closeDay();
-};
-$("mDel").onclick=function(){if(cur&&S.data.hasOwnProperty(cur)){delete S.data[cur];delete S.notes[cur];save();refresh();toast("Удалено")}else toast("Записи нет");closeDay()};
-$("mCancel").onclick=closeDay;$("mClose").onclick=closeDay;
-$("mask").onclick=function(e){if(e.target===$("mask"))closeDay()};
-document.addEventListener("keydown",function(e){if(e.key==="Escape")closeDay();
- if(e.key==="Enter"&&$("mask").className.indexOf("on")>-1)$("mSave").click()});
-
-function refresh(){
- var c=calc();
- $("pBar").style.width=c.pct+"%";
- $("pText").textContent=rub(c.sum)+" / "+rub(S.goal);
- $("pPct").textContent=c.pct.toFixed(1)+"%";
- $("cShifts").textContent=c.sl+" смен осталось";
- $("cNorm").textContent="норма "+rub(c.nt)+" общ.";
- $("cAgeStatus").textContent=c.is14?"✅ 14+ лет":"⏳ Ждем 14 лет";
- $("cAgeStatus").className = c.is14 ? "chip g" : "chip o";
- 
- if(S.mode==="solo"){
-   $("modeDesc").textContent="Режим SOLO. Ты забираешь 100% дохода. Активен с 10.11.2027.";
-   $("modeDesc").style.color="var(--vi)";
- } else {
-   $("modeDesc").textContent="Режим ПАРА. Друг забирает первые "+rub(S.cut)+". Тебе идёт остаток.";
-   $("modeDesc").style.color="var(--mu)";
- }
-
- var st=[["Накоплено",rub(c.sum),"из "+rub(S.goal)],["Осталось",rub(c.left),c.pct.toFixed(1)+"% пути"],
- ["Смен сделано",c.n,"пустых: "+c.z],["Средняя доля",rub(c.am),"общий чек: "+rub(c.at)],
- ["Смен осталось",c.sl,c.days+" дней"],["Нужно тебе",rub(c.nm),"общий чек: "+rub(c.nt)],["Лучшая смена",rub(c.best),"твой максимум"]];
- var h="";st.forEach(function(x){h+='<div class="stat"><div class="k">'+x[0]+'</div><div class="v">'+x[1]+'</div><div class="s">'+x[2]+'</div></div>'});
- $("stats").innerHTML=h;
- 
- $("forecast").innerHTML=!c.n?"Нажми на день и внеси первую смену.":(c.left<=0?"🎉 Цель закрыта!":
-  "Ещё <b>"+c.fs+"</b> смен ≈ <b>"+(c.fs/S.pw/4.345).toFixed(1)+" мес</b>.<br>Финиш: <b>"+(c.fin?c.fin.toLocaleDateString("ru-RU"):"—")+
-  "</b> — <span class='"+(c.fin&&c.fin<=pd(S.dl)?"ok-t":"bad-t")+"'>"+(c.fin&&c.fin<=pd(S.dl)?"успеваешь ✔":"не успеваешь ✖")+"</span>");
- 
- var ks=Object.keys(S.data).sort(),run=Number(S.start)||0,rows=[];
- ks.forEach(function(k){
-   var rec=S.data[k];
-   var t=Number(rec.total)||0;
-   var d=pd(k);
-   var m=getShare(t, d, rec.mode);
-   run+=m;
-   rows.push([k, rec.mode||"auto", t, m, Math.max(0,S.goal-run)]);
- });
- rows.reverse();
- $("log").innerHTML=rows.length?rows.map(function(r){
-  var modeLabel = r[1]==="solo" ? "<span class='vi-t'>SOLO</span>" : (r[1]==="pair" ? "<span class='cy-t'>PARA</span>" : "<span class='cy-t'>AUTO</span>");
-  return "<tr><td>"+r[0].split("-").reverse().join(".")+"</td><td>"+modeLabel+"</td><td>"+rub(r[2])+"</td><td class='"+(r[3]>0?"ok-t":"bad-t")+"'><b>"+rub(r[3])+"</b></td><td>"+rub(r[4])+
-  "</td><td><button class='btn d' style='padding:3px 8px' data-del='"+r[0]+"'>✕</button></td></tr>"}).join("")
-  :'<tr><td colspan="6" style="text-align:center;color:#888;padding:20px">Пусто</td></tr>';
- var ds=$("log").querySelectorAll("[data-del]");
- for(var i=0;i<ds.length;i++){(function(b){b.onclick=function(){var k=b.getAttribute("data-del");delete S.data[k];delete S.notes[k];save();refresh();toast("Удалено")}})(ds[i])}
- drawCal();
-}
-
-// Управление режимами (ручное переключение для симуляции)
-function updateModeUI() {
-  if(S.mode === "solo") {
-    $("modeSolo").classList.add("active");
-    $("modePair").classList.remove("active");
+function renderStatsPage() {
+  const s = calculateStats();
+  
+  // Progress Bar
+  $('progressBar').style.width = s.percent + '%';
+  $('statTextTop').textContent = fmtRub(s.accumulated) + ' / ' + fmtRub(state.goal);
+  $('statPctTop').textContent = s.percent.toFixed(1) + '%';
+  
+  // Grid Stats
+  const statsData = [
+    { k: 'Накоплено', v: fmtRub(s.accumulated), s: 'из ' + fmtRub(state.goal) },
+    { k: 'Осталось собрать', v: fmtRub(s.remaining), s: s.percent.toFixed(1) + '% пути пройдено' },
+    { k: 'Смен отработано', v: s.shiftsCount, s: 'пустых: ' + s.emptyShifts },
+    { k: 'Средняя доля', v: fmtRub(s.avgGain), s: 'за одну смену' },
+    { k: 'Лучшая смена', v: fmtRub(s.bestShift), s: 'твой рекорд' },
+    { k: 'В копилке', v: fmtRub(s.totalPiggy), s: 'дополнительный доход' },
+    { k: 'Смен осталось', v: s.shiftsLeft, s: 'до дедлайна' },
+    { k: 'Нужно за смену', v: fmtRub(s.neededPerShift), s: 'тебе чистыми' }
+  ];
+  
+  $('statsContainer').innerHTML = statsData.map(item => `
+    <div class="stat">
+      <div class="k">${item.k}</div>
+      <div class="v">${item.v}</div>
+      <div class="s">${item.s}</div>
+    </div>
+  `).join('');
+  
+  // Forecast Box
+  if (s.shiftsCount === 0) {
+    $('forecastBox').innerHTML = 'Внеси первую смену, чтобы увидеть прогноз.';
+  } else if (s.remaining <= 0) {
+    $('forecastBox').innerHTML = '<span style="color:var(--gr);font-weight:900">🎉 Цель достигнута!</span>';
   } else {
-    $("modePair").classList.add("active");
-    $("modeSolo").classList.remove("active");
+    const isOnTrack = s.finishDate && s.finishDate <= parseDate(state.deadline);
+    const dateStr = s.finishDate ? s.finishDate.toLocaleDateString('ru-RU') : '—';
+    $('forecastBox').innerHTML = `
+      При текущем темпе (<b>${fmtRub(s.avgGain)}</b>/смену) потребуется ещё <b>${s.forecastShifts}</b> смен.<br>
+      Ориентировочная дата финиша: <b>${dateStr}</b>.<br>
+      Статус: <span style="color:${isOnTrack ? 'var(--gr)' : 'var(--rd)'}; font-weight:800">${isOnTrack ? 'Успеваешь ✔' : 'Не успеваешь ✖'}</span>
+    `;
   }
 }
 
-$("modePair").onclick=function(){
-  S.mode="pair";
-  updateModeUI();
-  save();refresh();
-};
-$("modeSolo").onclick=function(){
-  S.mode="solo";
-  updateModeUI();
-  save();refresh();
+function renderLogPage() {
+  const tbody = $('logTableBody');
+  const keys = Object.keys(state.entries).sort().reverse();
+  
+  if (keys.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--fa);padding:30px">Нет записей</td></tr>';
+    return;
+  }
+  
+  let runningTotal = Number(state.startCapital) || 0;
+  // Calculate forward to get correct "Remaining after" values
+  const sortedKeysAsc = Object.keys(state.entries).sort();
+  const totalsMap = {};
+  let tempRun = Number(state.startCapital) || 0;
+  sortedKeysAsc.forEach(k => {
+    const e = state.entries[k];
+    const share = getShare(e.earn, k, e.mode);
+    const piggy = Number(e.piggy) || 0;
+    tempRun += share + piggy;
+    totalsMap[k] = tempRun;
+  });
+
+  let html = '';
+  keys.forEach(k => {
+    const e = state.entries[k];
+    const earn = Number(e.earn) || 0;
+    const piggy = Number(e.piggy) || 0;
+    const share = getShare(earn, k, e.mode);
+    const remainingAfter = Math.max(0, state.goal - totalsMap[k]);
+    const modeLabel = e.mode === 'solo' ? '<span style="color:var(--vi)">SOLO</span>' : '<span style="color:var(--cy)">PARA</span>';
+    
+    html += `
+      <tr>
+        <td>${k.split('-').reverse().join('.')}</td>
+        <td>${modeLabel}</td>
+        <td>${fmtRub(earn)}</td>
+        <td style="color:var(--gr);font-weight:700">${fmtRub(share)}</td>
+        <td style="color:var(--gold)">${fmtRub(piggy)}</td>
+        <td>${fmtRub(remainingAfter)}</td>
+        <td><button class="del-btn" onclick="deleteEntry('${k}')">✕</button></td>
+      </tr>
+    `;
+  });
+  tbody.innerHTML = html;
+}
+
+function renderSettingsForm() {
+  $('inpGoal').value = state.goal;
+  $('inpCut').value = state.cut;
+  $('inpSoloDate').value = state.soloDate;
+  $('inpDeadline').value = state.deadline;
+  $('inpStart').value = state.startCapital;
+  $('storageStatus').textContent = localStorage.getItem(STORAGE_KEY) ? 'Автосохранение активно' : 'Локальное хранилище пусто';
+}
+
+// --- INTERACTION HANDLERS ---
+
+window.openDayEditor = function(dateKey) {
+  editingDateKey = dateKey;
+  const entry = state.entries[dateKey];
+  const d = parseDate(dateKey);
+  
+  $('modalTitle').textContent = d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+  
+  // Determine current effective mode for display
+  const soloThreshold = parseDate(state.soloDate);
+  const defaultMode = d >= soloThreshold ? 'solo' : 'pair';
+  const currentMode = entry ? (entry.mode || defaultMode) : defaultMode;
+  
+  $('lblEarn').textContent = currentMode === 'solo' ? 'Заработал сам, ₽' : 'Заработали вдвоём, ₽';
+  $('modalSub').textContent = currentMode === 'solo' ? '(СОЛО: все деньги твои)' : `(ПАРА: друг берет ${fmtRub(state.cut)})`;
+  
+  $('inpEarn').value = entry ? entry.earn : '';
+  $('inpPiggy').value = entry ? entry.piggy : '';
+  $('inpNote').value = entry ? entry.note : '';
+  
+  updateModalCalculation();
+  $('dayModal').classList.add('on');
 };
 
-$("prev").onclick=function(){view.setMonth(view.getMonth()-1);drawCal()};
-$("next").onclick=function(){view.setMonth(view.getMonth()+1);drawCal()};
-$("tdy").onclick=function(){view=new Date();drawCal()};
-["goal","cut","dl","start","pw"].forEach(function(id){
- $(id).onchange=function(){
-  S.goal=Number($("goal").value)||150000;S.cut=Number($("cut").value)||2500;
-  S.dl=$("dl").value||"2028-02-28";S.start=Number($("start").value)||0;
-  S.pw=Math.min(7,Math.max(1,Number($("pw").value)||2));save();refresh();
- };
+window.deleteEntry = function(dateKey) {
+  if(confirm('Удалить запись за эту дату?')) {
+    delete state.entries[dateKey];
+    saveState();
+    refreshAllViews();
+    showToast('Запись удалена');
+  }
+};
+
+function updateModalCalculation() {
+  const earn = Number($('inpEarn').value) || 0;
+  const piggy = Number($('inpPiggy').value) || 0;
+  
+  // Recalculate mode based on date and potential manual override logic isn't in modal, so use global/state logic
+  const d = parseDate(editingDateKey);
+  const soloThreshold = parseDate(state.soloDate);
+  const mode = d >= soloThreshold ? 'solo' : 'pair';
+  
+  const share = getShare(earn, editingDateKey, mode);
+  const totalGain = share + piggy;
+  
+  $('modalCalc').innerHTML = `
+    Общий чек: <b>${fmtRub(earn)}</b><br>
+    ${mode === 'pair' ? 'Друг забирает: ' + fmtRub(Math.min(earn, state.cut)) + '<br>' : ''}
+    Твоя доля работы: <b style="color:var(--gr)">${fmtRub(share)}</b><br>
+    Взнос в копилку: <b style="color:var(--gold)">${fmtRub(piggy)}</b><br>
+    <hr style="border:none;border-top:1px solid var(--ln);margin:8px 0">
+    Итого за день: <b style="font-size:16px">${fmtRub(totalGain)}</b>
+  `;
+}
+
+$('saveDay').onclick = function() {
+  if (!editingDateKey) return;
+  const earn = Number($('inpEarn').value) || 0;
+  const piggy = Number($('inpPiggy').value) || 0;
+  const note = $('inpNote').value.trim();
+  
+  if (earn === 0 && piggy === 0 && !note) {
+    showToast('Введи данные');
+    return;
+  }
+  
+  // Auto-detect mode based on date settings
+  const d = parseDate(editingDateKey);
+  const soloThreshold = parseDate(state.soloDate);
+  const mode = d >= soloThreshold ? 'solo' : 'pair';
+  
+  state.entries[editingDateKey] = { earn, piggy, note, mode };
+  saveState();
+  $('dayModal').classList.remove('on');
+  refreshAllViews();
+  showToast('Сохранено!');
+};
+
+$('deleteDay').onclick = function() {
+  if (editingDateKey && state.entries[editingDateKey]) {
+    delete state.entries[editingDateKey];
+    saveState();
+    $('dayModal').classList.remove('on');
+    refreshAllViews();
+    showToast('Удалено');
+  }
+};
+
+$('closeModal').onclick = () => $('dayModal').classList.remove('on');
+$('dayModal').onclick = (e) => { if(e.target.id === 'dayModal') $('dayModal').classList.remove('on'); };
+
+// Quick buttons in modal
+document.querySelectorAll('.q[data-val]').forEach(btn => {
+  btn.onclick = () => { $('inpEarn').value = btn.dataset.val; updateModalCalculation(); };
 });
-$("exp").onclick=function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:"application/json"}));a.download="kugoo.json";a.click();toast("Файл выгружен")};
-$("imp").onclick=function(){$("file").click()};
-$("file").onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);for(var k in o)S[k]=o[k];if(!S.notes)S.notes={};save();sync();checkAutoMode();refresh();toast("Импорт готов")}catch(x){toast("Битый файл")}};r.readAsText(f)};
-$("rst").onclick=function(){if(confirm("Стереть все записи?")){S.data={};S.notes={};save();refresh();toast("Сброшено")}};
-function sync(){$("goal").value=S.goal;$("cut").value=S.cut;$("dl").value=S.dl;$("start").value=S.start;$("pw").value=S.pw;}
-$("store").textContent=ok?"Автосохранение включено.":"⚠ Хранилище недоступно — делай экспорт.";
+document.querySelectorAll('.q[data-piggy]').forEach(btn => {
+  btn.onclick = () => { $('inpPiggy').value = btn.dataset.piggy; updateModalCalculation(); };
+});
+$('inpEarn').oninput = updateModalCalculation;
+$('inpPiggy').oninput = updateModalCalculation;
 
-// ТЕМА
-var themeBtn=$("themeBtn");
-function setTheme(t){
- document.body.setAttribute("data-theme",t);
- localStorage.setItem("kugoo_theme",t);
- themeBtn.textContent=t==="dark"?"☀️ Светлая":"🌙 Тёмная";
-}
-var savedTheme=localStorage.getItem("kugoo_theme")||(window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");
-setTheme(savedTheme);
-themeBtn.onclick=function(){setTheme(document.body.getAttribute("data-theme")==="dark"?"light":"dark")};
+// Navigation
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.onclick = () => {
+    const pageId = item.dataset.page;
+    
+    // Update Active State
+    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+    
+    // Show Screen
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    $('page-' + pageId).classList.add('active');
+    
+    // Close Sidebar on Mobile
+    if (window.innerWidth < 1024) toggleSidebar(false);
+    
+    // Refresh data for that screen
+    if (pageId === 'calendar') renderCalendar();
+    if (pageId === 'stats') renderStatsPage();
+    if (pageId === 'log') renderLogPage();
+    if (pageId === 'settings') renderSettingsForm();
+  };
+});
 
-// УВЕДОМЛЕНИЯ
-var notifBtn=$("notifBtn");
-async function checkNotif(){
- if(!("Notification"in window))return notifBtn.style.display="none";
- var perm=Notification.permission;
- if(perm==="denied")return notifBtn.textContent="❌ Запрещено";
- if(perm==="default")return notifBtn.textContent="🔔 Разрешить уведомления";
- notifBtn.textContent="✅ Уведомления вкл.";
- scheduleDaily();
+function toggleSidebar(forceOpen) {
+  const sb = $('sidebar');
+  const ov = $('overlay');
+  const isOpen = sb.classList.contains('open');
+  const shouldOpen = forceOpen !== undefined ? forceOpen : !isOpen;
+  
+  if (shouldOpen) {
+    sb.classList.add('open');
+    ov.classList.add('show');
+  } else {
+    sb.classList.remove('open');
+    ov.classList.remove('show');
+  }
 }
-notifBtn.onclick=async function(){
- if(Notification.permission==="default"){
-  var res=await Notification.requestPermission();
-  if(res==="granted"){toast("Разрешено!");scheduleDaily()}else toast("Отказано");
- }else if(Notification.permission==="denied"){toast("Разреши в настройках браузера")}
- else{checkNotif()}
+
+$('burgerBtn').onclick = () => toggleSidebar(true);
+$('overlay').onclick = () => toggleSidebar(false);
+
+// Calendar Controls
+$('prevMonth').onclick = () => { currentDateView.setMonth(currentDateView.getMonth() - 1); renderCalendar(); };
+$('nextMonth').onclick = () => { currentDateView.setMonth(currentDateView.getMonth() + 1); renderCalendar(); };
+$('goToday').onclick = () => { currentDateView = new Date(); renderCalendar(); };
+
+// Settings Save
+$('saveSettings').onclick = () => {
+  state.goal = Number($('inpGoal').value) || 150000;
+  state.cut = Number($('inpCut').value) || 2500;
+  state.soloDate = $('inpSoloDate').value || "2027-11-10";
+  state.deadline = $('inpDeadline').value || "2028-02-28";
+  state.startCapital = Number($('inpStart').value) || 0;
+  saveState();
+  refreshAllViews();
+  showToast('Настройки применены');
 };
-function scheduleDaily(){
- setInterval(function(){
-  var now = new Date();
-  var c = calc();
-  
-  if(now.getHours() === 10 && now.getMinutes() === 0){ 
-    var msg = c.is14 ? "Ты уже 14+. Можешь работать СОЛО!" : "Пора на смену с другом. Норма: " + rub(c.nt);
-    new Notification("KUGOO G4 MAX 💰", { body: msg, tag: "daily-g4" });
-  }
-  
-  if(now.getHours() === 22 && now.getMinutes() === 0){
-    var todayKey = iso(td());
-    if(!S.data[todayKey]){
-      new Notification("Ты забыл внести доход ❌", { body: "Нажми на сегодняшний день.", tag: "evening-g4" });
-    } else {
-      new Notification("День засчитан ✅", { body: "Итого: " + rub(c.sum) + ". Осталось: " + rub(c.left), tag: "evening-g4" });
-    }
-  }
- },60000);
-}
-checkNotif();
 
-// ИНИЦИАЛИЗАЦИЯ
-checkAutoMode(); // Проверяем дату при старте
-updateModeUI();  // Обновляем кнопки
-sync();           // Подставляем значения в поля
-refresh();        // Рисуем всё
+// Export/Import
+$('exportData').onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'kugoo_backup_' + todayStr() + '.json';
+  a.click();
+};
+
+$('importData').onclick = () => $('fileInput').click();
+$('fileInput').onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const imported = JSON.parse(ev.target.result);
+      state = { ...state, ...imported };
+      saveState();
+      refreshAllViews();
+      showToast('Импорт успешен');
+    } catch(err) {
+      showToast('Ошибка файла');
+    }
+  };
+  reader.readAsText(file);
+};
+
+$('resetAll').onclick = () => {
+  if(confirm('Удалить ВСЕ данные и вернуть настройки по умолчанию?')) {
+    localStorage.removeItem(STORAGE_KEY);
+    location.reload();
+  }
+};
+
+// Theme Toggle
+$('themeToggleSidebar').onclick = () => {
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  document.body.setAttribute('data-theme', state.theme);
+  saveState();
+};
+
+// Master Refresh Function
+function refreshAllViews() {
+  renderCalendar();
+  renderStatsPage();
+  renderLogPage();
+  renderSettingsForm();
+}
+
+// INIT
+loadState();
+document.body.setAttribute('data-theme', state.theme);
+refreshAllViews();
+
 })();
 </script>
 </body>
