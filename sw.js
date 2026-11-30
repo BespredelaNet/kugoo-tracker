@@ -1,5 +1,5 @@
 /* Kugoo · Накопления — service worker */
-const CACHE = 'kugoo-v2.1.1';
+const CACHE = 'kugoo-v2.2.0';
 const ASSETS = [
   './',
   './index.html',
@@ -46,19 +46,24 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // статика: кэш сразу + свежая копия в фоне (в обход HTTP-кэша)
+  // всё остальное: сеть в приоритете (чтобы обновления доходили сразу),
+  // кэш — только когда сети нет
   e.respondWith(
-    caches.match(req).then((cached) => {
-      const network = fetch(req.url, { cache: 'no-store', credentials: 'same-origin' })
-        .then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
-          }
-          return res;
+    fetch(req.url, { cache: 'no-store', credentials: 'same-origin' })
+      .then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() =>
+        caches.match(req).then((cached) => {
+          if (cached) return cached;
+          // для навигации вне кэша отдаём главную
+          if (req.mode === 'navigate') return caches.match('./index.html');
+          return new Response('', { status: 504, statusText: 'Offline' });
         })
-        .catch(() => cached);
-      return cached || network;
-    })
+      )
   );
 });
