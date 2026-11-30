@@ -186,6 +186,13 @@ check('настройки вернулись', restored.goal === 120000, String(
 
 /* ---------- 7. индикатор состояния ---------- */
 const bar = await ev(`
+  /* ждём, пока синхронизация успокоится — иначе поймаем «Сохраняю…» */
+  const t0 = Date.now();
+  while (Date.now() - t0 < 12000) {
+    const st = window.__kugoo.syncState();
+    if (!st.busy && st.status !== 'dirty') break;
+    await new Promise(r => setTimeout(r, 300));
+  }
   const b = document.querySelector('#syncBar');
   return { exists: !!b, hidden: b.hidden, text: b.textContent.replace(/\\s+/g,' ').trim(), cls: b.className };
 `);

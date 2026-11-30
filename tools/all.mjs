@@ -22,6 +22,7 @@ const SUITES = [
   { name: 'orders', label: 'заказы, статусы, вычет', count: 59 },
   { name: 'dock', label: 'плавающий док, смена, адрес', count: 47 },
   { name: 'notify', label: 'уведомление в шторке, мобильный вид', count: 37 },
+  { name: 'links', label: 'переходы из уведомления и ссылок', count: 14 },
   { name: 'ocr', label: 'скан и распознавание накладных', count: 32 },
   { name: 'backup', label: 'бэкап с фото, автоснимки', count: 30 },
   { name: 'palette', label: 'командная палитра', count: 13 },
@@ -31,13 +32,19 @@ const SUITES = [
   { name: 'docklayout', label: 'док на 9 ширинах', count: 3 }
 ];
 
+/* синхронизация проверяется отдельно — нужен запущенный сервер */
+if (SRV_URL) {
+  SUITES.push({ name: 'sync', label: 'синхронизация с сервером', count: 34 });
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function cleanTemp() {
   const tmp = os.tmpdir();
   let dirs = [];
   try { dirs = fs.readdirSync(tmp); } catch (e) { return; }
-  dirs.filter((d) => d.startsWith('kugoo-')).forEach((d) => {
+  /* профили браузера — да, а данные сервера не трогаем */
+  dirs.filter((d) => d.startsWith('kugoo-') && !d.startsWith('kugoo-srv')).forEach((d) => {
     try { fs.rmSync(path.join(tmp, d), { recursive: true, force: true }); } catch (e) {}
   });
 }
@@ -59,8 +66,10 @@ for (const s of SUITES) {
   cleanTemp();
   await sleep(1200);
 
-  const args = [URL_BASE, String(port++)];
-  if (s.name === 'sync' && SRV_URL) args.push(SRV_URL);
+  /* у sync другой порядок аргументов: url, сервер, порт */
+  const args = s.name === 'sync' && SRV_URL
+    ? [URL_BASE, SRV_URL, String(port++)]
+    : [URL_BASE, String(port++)];
 
   const t0 = Date.now();
   let { code, out } = await run(s.name, args);
