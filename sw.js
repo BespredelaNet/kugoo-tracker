@@ -1,5 +1,5 @@
 /* Kugoo · Накопления — service worker */
-const CACHE = 'kugoo-v2.1.0';
+const CACHE = 'kugoo-v2.1.1';
 const ASSETS = [
   './',
   './index.html',
@@ -32,10 +32,10 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
 
-  // навигация: сеть, при офлайне — кэш
+  // навигация: сеть (в обход HTTP-кэша), при офлайне — кэш
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req)
+      fetch(req.url, { cache: 'no-store', credentials: 'same-origin' })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put('./index.html', copy));
@@ -46,10 +46,10 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // статика: кэш сразу, обновление в фоне
+  // статика: кэш сразу + свежая копия в фоне (в обход HTTP-кэша)
   e.respondWith(
     caches.match(req).then((cached) => {
-      const network = fetch(req)
+      const network = fetch(req.url, { cache: 'no-store', credentials: 'same-origin' })
         .then((res) => {
           if (res && res.status === 200) {
             const copy = res.clone();
