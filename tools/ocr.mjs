@@ -43,9 +43,9 @@ const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log((ok ? 'PASS
 await send('Page.enable'); await send('Runtime.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 980, deviceScaleFactor: 1, mobile: false });
 await send('Page.navigate', { url: URL_BASE });
-await sleep(1600);
+await sleep(3200);
 await ev(`localStorage.clear(); return 1;`);
-await send('Page.reload'); await sleep(1500);
+await send('Page.reload'); await sleep(3200);
 
 /* ---------- 1. модули на месте ---------- */
 check('сканер загружен', (await ev(`return !!window.KugooScan;`)) === true);

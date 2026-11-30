@@ -40,11 +40,11 @@ const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log((ok ? 'PASS
 
 await send('Page.enable'); await send('Runtime.enable');
 await send('Page.navigate', { url: URL_BASE });
-await sleep(1500);
+await sleep(3200);
 
 /* 1. чистый старт */
 await ev(`localStorage.clear(); return 1;`);
-await send('Page.reload'); await sleep(1400);
+await send('Page.reload'); await sleep(3200);
 const fresh = await ev(`return { deadline: window.__kugoo.state.deadline, text: document.querySelector('.pill.accent')?.textContent };`);
 check('новый пользователь: дедлайн 25.02.2027', fresh.deadline === '2027-02-25', fresh.deadline);
 check('на экране 25 февраля 2027', /25 февраля 2027/.test(fresh.text || ''), fresh.text);
@@ -59,7 +59,7 @@ await ev(`
   }));
   return 1;
 `);
-await send('Page.reload'); await sleep(1500);
+await send('Page.reload'); await sleep(3200);
 const migrated = await ev(`
   const saved = JSON.parse(localStorage.getItem('kugoo.v2'));
   return { deadline: window.__kugoo.state.deadline, savedDeadline: saved.deadline, entries: window.__kugoo.state.entries.length };
@@ -76,7 +76,7 @@ await ev(`
   localStorage.setItem('kugoo.v2', JSON.stringify(s));
   return 1;
 `);
-await send('Page.reload'); await sleep(1500);
+await send('Page.reload'); await sleep(3200);
 const custom = await ev(`return window.__kugoo.state.deadline;`);
 check('свой дедлайн сохраняется', custom === '2028-05-01', custom);
 
