@@ -140,7 +140,14 @@ const auto = await ev(`
   s.entries.push({ id:'e2', date:'2026-11-30', total:3100, mode:'solo', cut:0, note:'авто' });
   window.__kugoo.save();
   const dirtyStatus = window.__kugoo.syncState().status;
-  await new Promise(r => setTimeout(r, 5000));
+
+  /* ждём, пока уедет само (в фоне браузер тормозит таймеры — даём запас) */
+  const t0 = Date.now();
+  while (Date.now() - t0 < 25000) {
+    await new Promise(r => setTimeout(r, 400));
+    const st = window.__kugoo.syncState();
+    if (!st.busy && st.status === 'ok') break;
+  }
   const afterStatus = window.__kugoo.syncState().status;
   return { before: beforeStatus, dirty: dirtyStatus, after: afterStatus };
 `);

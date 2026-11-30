@@ -2619,6 +2619,14 @@
 
   /* тихая плашка о состоянии синхронизации */
   function renderSyncBar() {
+    /* подвал честно говорит, где лежат данные */
+    var foot = $('#footStorage');
+    if (foot) {
+      foot.textContent = syncOn()
+        ? (syncState.status === 'error' ? 'Сервер недоступен — данные в браузере' : 'Данные на сервере и в браузере')
+        : 'Данные хранятся в этом браузере';
+    }
+
     var bar = $('#syncBar');
     if (!bar) return;
     if (!syncOn()) { bar.hidden = true; return; }
@@ -2671,6 +2679,19 @@
     clearTimeout(pushTimer);
     pushTimer = setTimeout(function () { syncNow(false); }, 2500);
   }
+
+  /* если свернули приложение или уходим со страницы — отправляем сразу,
+     не дожидаясь таймера (в фоне браузер тормозит таймеры) */
+  function flushPush() {
+    if (!syncOn() || !syncState || !syncState.status || syncState.status !== 'dirty') return;
+    clearTimeout(pushTimer);
+    syncNow(false);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') flushPush();
+  });
+  window.addEventListener('pagehide', flushPush);
+  window.addEventListener('beforeunload', flushPush);
 
   /* забрать с сервера */
   function syncPull(manual) {
