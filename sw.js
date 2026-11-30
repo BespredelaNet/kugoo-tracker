@@ -1,5 +1,5 @@
 /* Kugoo · Накопления — service worker */
-const CACHE = 'kugoo-v2.4.0';
+const CACHE = 'kugoo-v2.4.1';
 const ASSETS = [
   './',
   './index.html',

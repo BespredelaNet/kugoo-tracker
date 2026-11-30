@@ -116,6 +116,18 @@
         s.entries = s.entries.filter(function (e) { return e && e.date; }).map(normalizeEntry);
         if (!Array.isArray(s.orders)) s.orders = [];
         s.orders = s.orders.filter(function (o) { return o && o.id; }).map(normalizeOrder);
+
+        /* Миграция: раньше дедлайн по умолчанию был 20.10.2027.
+           Если пользователь его не менял руками — переносим на 25.02.2027. */
+        if (o.deadlineMigrated !== true) {
+          if (s.deadline === '2027-10-20') {
+            s.deadline = DEFAULTS.deadline;
+            s.deadlineMigrated = true;
+            saveSoon();
+          } else {
+            s.deadlineMigrated = true;
+          }
+        }
         return s;
       } catch (e) { /* битые данные — пробуем старый формат */ }
     }
@@ -176,6 +188,11 @@
 
   function save() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* нет места */ }
+  }
+
+  /* отложенная запись — нужна во время load(), когда state ещё не присвоен */
+  function saveSoon() {
+    setTimeout(function () { save(); }, 0);
   }
 
   /* ---------- расчёты ---------- */
