@@ -1,16 +1,28 @@
 {
-  "name": "KUGOO G4 MAX · Накопления",
-  "short_name": "G4 MAX",
-  "description": "Календарь смен и трекер накоплений на самокат",
+  "name": "Kugoo · Накопления",
+  "short_name": "Kugoo",
+  "description": "Трекер накоплений: журнал смен, доля друга в дуо, цель и прогноз.",
+  "lang": "ru",
+  "dir": "ltr",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#0b0d10",
-  "theme_color": "#0b0d10",
-  "lang": "ru",
+  "orientation": "portrait-primary",
+  "background_color": "#07080b",
+  "theme_color": "#07080b",
+  "categories": ["finance", "productivity", "utilities"],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Добавить смену",
+      "short_name": "Добавить",
+      "url": "./index.html?add=1",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    }
   ]
 }
