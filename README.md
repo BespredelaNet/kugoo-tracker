@@ -3,6 +3,9 @@
 Трекер накоплений: журнал смен, доля друга в дуо, цель и прогноз.
 Один статический сайт, без сборки и без бэкенда — все данные хранятся в браузере.
 
+**Живой сайт:** https://bespredelanet.github.io/kugoo-tracker/
+**Репозиторий:** https://github.com/BespredelaNet/kugoo-tracker
+
 ![Обзор](preview/01-dashboard-dark.jpg)
 
 ## Что внутри
@@ -63,25 +66,29 @@ favicon-32.png
 
 ## Публикация на GitHub Pages
 
-Сайт уже готов к хостингу: все пути относительные, поэтому он работает
-и в корне домена, и в подпапке вида `/kugoo-tracking/`.
+Сайт уже опубликован: **https://bespredelanet.github.io/kugoo-tracker/**
 
-1. Положи файлы в корень репозитория `kugoo-tracking`:
-   ```bash
-   git add index.html styles.css app.js manifest.json sw.js icon.svg \
-           icon-192.png icon-512.png apple-touch-icon.png favicon-32.png .nojekyll
-   git commit -m "Kugoo: трекер накоплений v2.1"
-   git push
-   ```
-2. На GitHub: **Settings → Pages → Build and deployment**
-   - Source: `Deploy from a branch`
-   - Branch: `main`, папка `/ (root)`
-   - Save
-3. Через минуту сайт откроется по адресу
-   `https://<твой-логин>.github.io/kugoo-tracking/`
+Все пути относительные, поэтому сайт работает и в корне домена, и в подпапке.
 
-> После обновления файлов может понадобиться жёсткая перезагрузка (Ctrl+F5):
-> service worker отдаёт закэшированную версию. Номер кэша — в `sw.js`, строка `CACHE`.
+### Как обновить
+
+```bash
+cd C:\Users\Admin\kugoo-deploy
+git add -A
+git commit -m "что изменилось"
+git push
+```
+
+GitHub пересоберёт сайт за минуту. Прогресс — во вкладке Actions репозитория.
+
+### Если настраиваешь с нуля
+
+1. Settings → Pages → Source: `Deploy from a branch`
+2. Branch: `main`, папка `/ (root)` → Save
+3. Через минуту сайт доступен по адресу `https://<логин>.github.io/kugoo-tracker/`
+
+> Обновления доходят сразу: service worker тянет файлы из сети, а кэш
+> использует только в офлайне. Номер кэша — в `sw.js`, строка `CACHE`.
 
 ## Локальный запуск
 
