@@ -88,8 +88,8 @@ const added = await ev(`
 `);
 check('запись добавлена', added.n === 1);
 check('сумма 5000', added.total === 5000, String(added.total));
-check('доля друга по умолчанию 2000', added.cut === 2000, String(added.cut));
-check('тебе 3000', added.mine === 3000, String(added.mine));
+check('доля друга по умолчанию 2500', added.cut === 2500, String(added.cut));
+check('тебе 2500 (5000 − 2500)', added.mine === 2500, String(added.mine));
 check('комментарий сохранён', added.note === 'центр города', added.note);
 
 // ---------- 3. редактирование ----------
@@ -114,7 +114,7 @@ await sleep(400);
 const edited = await ev(`return { n: window.__kugoo.state.entries.length, total: window.__kugoo.state.entries[0].total, saved: window.__kugoo.stats().saved };`);
 check('редактирование не создаёт дубль', edited.n === 1, 'записей: ' + edited.n);
 check('сумма обновилась на 8000', edited.total === 8000, String(edited.total));
-check('накоплено пересчитано (6000)', edited.saved === 6000, String(edited.saved));
+check('накоплено пересчитано (5500 = 8000 − 2500)', edited.saved === 5500, String(edited.saved));
 
 // ---------- 4. режим соло ----------
 await ev(`document.querySelector('[data-view="dash"]').click(); return 1;`);
@@ -139,7 +139,7 @@ const solo = await ev(`
 `);
 check('соло-смена добавилась', solo.n === 2, 'записей: ' + solo.n);
 check('соло: вся сумма тебе', solo.soloMine === 1000, String(solo.soloMine));
-check('итог 7000', solo.saved === 7000, String(solo.saved));
+check('итог 6500 (5500 + 1000 соло)', solo.saved === 6500, String(solo.saved));
 
 // ---------- 5. удаление + отмена ----------
 await ev(`document.querySelector('[data-view="journal"]').click(); return 1;`);
@@ -278,7 +278,7 @@ await sleep(350);
 await ev(`document.querySelector('[data-act="reset"]').click(); return 1;`);
 await sleep(450);
 const reset = await ev(`return { n: window.__kugoo.state.entries.length, goal: window.__kugoo.state.goal, saved: window.__kugoo.stats().saved };`);
-check('сброс очищает данные', reset.n === 0 && reset.goal === 100000 && reset.saved === 0, JSON.stringify(reset));
+check('сброс очищает данные', reset.n === 0 && reset.goal === 120000 && reset.saved === 0, JSON.stringify(reset));
 
 // ---------- 12. ошибки ----------
 check('нет JS-исключений', errs.length === 0, errs.slice(0, 2).join(' | '));

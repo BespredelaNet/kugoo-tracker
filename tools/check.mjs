@@ -205,8 +205,8 @@ await cdp.eval(`
 `);
 await sleep(200);
 const preview = await cdp.eval(`return document.querySelector('#mPreview').innerText.replace(/\\s+/g,' ');`);
-check('предпросмотр: 4000 − 2000 другу = 2000 тебе',
-  preview.includes('4 000') && preview.includes('2 000') && preview.includes('98 000'), preview);
+check('предпросмотр: 4000 − 2500 другу = 1500 тебе',
+  preview.includes('4 000') && preview.includes('2 500') && preview.includes('118 500'), preview);
 
 await cdp.eval(`document.querySelector('[data-save]').click(); return 1;`);
 await sleep(400);
@@ -222,8 +222,8 @@ const afterAdd = await cdp.eval(`
   };
 `);
 check('запись сохранилась в журнал', afterAdd.entries === 1, 'entries: ' + afterAdd.entries);
-check('накоплено = 2000 (4000 − 2000 другу)', afterAdd.saved === 2000, 'saved: ' + afterAdd.saved);
-check('виджет "Осталось" = 98 000', afterAdd.sideLeft.includes('98'), afterAdd.sideLeft);
+check('накоплено = 1500 (4000 − 2500 другу)', afterAdd.saved === 1500, 'saved: ' + afterAdd.saved);
+check('виджет "Осталось" = 118 500', afterAdd.sideLeft.includes('118'), afterAdd.sideLeft);
 check('счётчик в сайдбаре', afterAdd.navBadge === '1', afterAdd.navBadge);
 await shot('03-dash-filled');
 

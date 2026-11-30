@@ -75,12 +75,12 @@
 
   /* ---------- состояние ---------- */
   var DEFAULTS = {
-    goal: 100000,
+    goal: 120000,
     deadline: '2027-10-20',
     start: 0,
     mode: 'duo',
     cutType: 'first',
-    cut: 2000,
+    cut: 2500,
     cutPercent: 50,
     shiftsPerWeek: 2,
     entries: []
@@ -755,7 +755,7 @@
     html += '<section class="card">' +
       '<div class="card-head"><div><h2>Цель и суммы</h2><p>Сколько копим и к какому сроку</p></div></div>' +
       '<div class="form-grid">' +
-        field('goal', 'Цель, ₽', 'number', state.goal, '100000') +
+        field('goal', 'Цель, ₽', 'number', state.goal, '120000') +
         field('start', 'Уже накоплено, ₽', 'number', state.start, '0') +
         field('deadline', 'Дедлайн', 'date', state.deadline, '') +
         '<div class="field"><span>Смен в неделю</span>' +
@@ -789,7 +789,7 @@
       '<div class="form-grid">' +
         (state.cutType === 'percent'
           ? field('cutPercent', 'Процент другу, %', 'number', state.cutPercent, '50')
-          : field('cut', 'Сумма другу, ₽', 'number', state.cut, '2000')) +
+          : field('cut', 'Сумма другу, ₽', 'number', state.cut, '2500')) +
         '<div class="field"><span>Пример</span>' +
           '<div class="set-note" style="margin:0;padding:10px 12px">' +
             'Смена ' + money(3000) + ' →<br>тебе <b class="hl">' + money(3000 - cutFromSettings(3000)) + '</b>, другу ' + money(cutFromSettings(3000)) +
