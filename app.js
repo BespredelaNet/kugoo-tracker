@@ -86,6 +86,9 @@
     rate: 700,
     perDay: 20,
     calcDate: '',
+    countOrders: true,
+    scanPhotos: true,
+    autoOcr: true,
     entries: [],
     orders: []
   };
@@ -170,10 +173,15 @@
     };
   }
 
+  var ORDER_STATUSES = ['new', 'transit', 'done'];
+  var STATUS_LABEL = { new: 'новый', transit: 'в пути', done: 'выполнен' };
+
   function normalizeOrder(o) {
     var phones = String(o.phone || '').replace(/[^\d+]/g, '');
+    var status = ORDER_STATUSES.indexOf(o.status) > -1 ? o.status : (o.done ? 'done' : 'new');
     return {
       id: o.id || uid(),
+      number: String(o.number || '').slice(0, 40),
       date: /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : iso(today()),
       customer: String(o.customer || '').slice(0, 80),
       phone: phones.slice(0, 20),
@@ -181,13 +189,16 @@
       amount: Math.max(0, num(o.amount)),
       note: String(o.note || '').slice(0, 240),
       photos: Array.isArray(o.photos) ? o.photos.filter(function (p) { return typeof p === 'string'; }).slice(0, 12) : [],
-      done: !!o.done,
+      status: status,
+      done: status === 'done',
+      ocrText: String(o.ocrText || '').slice(0, 4000),
       created: num(o.created) || Date.now()
     };
   }
 
   function save() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* нет места */ }
+    autoSnapshot();
   }
 
   /* отложенная запись — нужна во время load(), когда state ещё не присвоен */
@@ -224,6 +235,15 @@
       byDate[e.date] = (byDate[e.date] || 0) + m;
     });
 
+    /* выполненные заказы тоже считаются заработком */
+    var entriesSum = saved;                  // только смены, без заказов
+    var ordersDoneSum = 0, ordersDoneCount = 0, ordersActiveCount = 0;
+    state.orders.forEach(function (o) {
+      if (o.status === 'done') { ordersDoneSum += num(o.amount); ordersDoneCount++; }
+      else ordersActiveCount++;
+    });
+    if (state.countOrders !== false) saved += ordersDoneSum;
+
     var goal = Math.max(1, num(state.goal));
     var left = Math.max(0, goal - saved);
     var pct = clamp(saved / goal * 100, 0, 100);
@@ -236,7 +256,7 @@
     var normDuo = norm + (state.mode === 'duo' ? (state.cutType === 'percent' ? 0 : num(state.cut)) : 0);
 
     var n = list.length;
-    var avgMine = n ? (saved - num(state.start)) / n : 0;
+    var avgMine = n ? (entriesSum - num(state.start)) / n : 0;
     var avgDuo = n ? duoTotal / n : 0;
 
     var shiftsNeeded = avgMine > 0 ? Math.ceil(left / avgMine) : 0;
@@ -284,7 +304,9 @@
 
     return {
       list: list, byDate: byDate, saved: saved, goal: goal, left: left, pct: pct,
-      duoTotal: duoTotal, friendTotal: friendTotal, mineTotal: saved - num(state.start),
+      entriesSum: entriesSum, ordersDoneSum: ordersDoneSum,
+      ordersDoneCount: ordersDoneCount, ordersActiveCount: ordersActiveCount,
+      duoTotal: duoTotal, friendTotal: friendTotal, mineTotal: entriesSum - num(state.start),
       n: n, zeros: zeros, best: best,
       daysLeft: daysLeft, shiftsLeft: shiftsLeft, norm: norm, normDuo: normDuo,
       avgMine: avgMine, avgDuo: avgDuo, shiftsNeeded: shiftsNeeded,
@@ -366,7 +388,15 @@
         sub: s.left > 0 ? 'это ' + Math.round(leftPct) + '% пути' : 'цель достигнута'
       },
       {
-        icon: 'trend', tone: 't-green', label: 'Средний за смену',
+        icon: 'package', tone: 't-green', label: 'Заказы закрыли',
+        val: money(s.ordersDoneSum), small: true,
+        sub: s.ordersDoneCount
+          ? s.ordersDoneCount + ' ' + plural(s.ordersDoneCount, 'заказ', 'заказа', 'заказов') + ' из ' + (s.ordersDoneCount + s.ordersActiveCount) +
+            (state.countOrders === false ? ' · не в счёте' : '')
+          : 'выполни заказ — сумма придёт сюда'
+      },
+      {
+        icon: 'trend', tone: 't-cyan', label: 'Средний за смену',
         val: money(s.avgMine), small: true,
         sub: 'за ' + s.n + ' ' + plural(s.n, 'смену', 'смены', 'смен') + ' · вдвоём ' + moneyShort(s.avgDuo)
       },
@@ -960,27 +990,35 @@
      РЕНДЕР: ЗАКАЗЫ (адреса, телефоны, фото накладных)
      ============================================================ */
   function orderStats() {
+    var rank = { new: 0, transit: 1, done: 2 };
     var list = state.orders.slice().sort(function (a, b) {
-      if (a.done !== b.done) return a.done ? 1 : -1;
+      var ra = rank[a.status] === undefined ? 0 : rank[a.status];
+      var rb = rank[b.status] === undefined ? 0 : rank[b.status];
+      if (ra !== rb) return ra - rb;
       return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
     });
-    var done = 0, sum = 0, photos = 0;
+    var done = 0, transit = 0, sumDone = 0, sumAll = 0, photos = 0;
     list.forEach(function (o) {
-      if (o.done) done++;
-      sum += num(o.amount);
+      if (o.status === 'done') { done++; sumDone += num(o.amount); }
+      if (o.status === 'transit') transit++;
+      sumAll += num(o.amount);
       photos += o.photos.length;
     });
-    return { list: list, total: list.length, done: done, active: list.length - done, sum: sum, photos: photos };
+    return {
+      list: list, total: list.length, done: done, transit: transit,
+      active: list.length - done, sumDone: sumDone, sumAll: sumAll, photos: photos
+    };
   }
 
   function filteredOrders() {
     var s = orderStats();
     var q = ui.orderQuery.trim().toLowerCase();
     var list = s.list.filter(function (o) {
-      if (ui.orderFilter === 'active' && o.done) return false;
-      if (ui.orderFilter === 'done' && !o.done) return false;
+      if (ui.orderFilter === 'active' && o.status === 'done') return false;
+      if (ui.orderFilter === 'done' && o.status !== 'done') return false;
+      if (ui.orderFilter === 'transit' && o.status !== 'transit') return false;
       if (!q) return true;
-      var hay = [o.customer, o.address, o.phone, o.note, o.date].join(' ').toLowerCase();
+      var hay = [o.customer, o.address, o.phone, o.note, o.date, o.number].join(' ').toLowerCase();
       return hay.indexOf(q) > -1;
     });
     return { s: s, list: list, q: q };
@@ -1003,15 +1041,17 @@
       '<div class="jsum">' +
         '<span class="pill">' + icon('package') + 'всего <b>' + s.total + '</b></span>' +
         '<span class="pill accent">' + icon('clock') + 'в работе <b>' + s.active + '</b></span>' +
+        (s.transit ? '<span class="pill" style="color:var(--cyan)">' + icon('truck') + 'в пути <b>' + s.transit + '</b></span>' : '') +
         '<span class="pill green">' + icon('check') + 'выполнено <b>' + s.done + '</b></span>' +
         '<span class="pill">' + icon('camera') + 'фото <b>' + s.photos + '</b></span>' +
-        (s.sum > 0 ? '<span class="pill green">' + icon('wallet') + 'сумма <b>' + money(s.sum) + '</b></span>' : '') +
+        (s.sumDone > 0 ? '<span class="pill green">' + icon('wallet') + 'заработано <b>' + money(s.sumDone) + '</b></span>' : '') +
       '</div>';
 
     if (s.total > 0) {
       html += '<div class="filters">' +
         '<button class="chip' + (ui.orderFilter === 'all' ? ' on' : '') + '" data-ofilter="all">Все</button>' +
         '<button class="chip' + (ui.orderFilter === 'active' ? ' on' : '') + '" data-ofilter="active">В работе</button>' +
+        '<button class="chip' + (ui.orderFilter === 'transit' ? ' on' : '') + '" data-ofilter="transit">В пути</button>' +
         '<button class="chip' + (ui.orderFilter === 'done' ? ' on' : '') + '" data-ofilter="done">Выполненные</button>' +
         '<div class="filters-spacer"></div>' +
         '<button class="btn sm" data-act="print-orders" title="Печать заказов">' + icon('printer') + '</button>' +
@@ -1053,20 +1093,24 @@
   function orderCard(o) {
     var firstPhoto = o.photos[0];
     var hasPhone = o.phone.replace(/\D/g, '').length >= 5;
+    var st = o.status || 'new';
 
-    return '<article class="order-card' + (o.done ? ' is-done' : '') + '" data-order="' + esc(o.id) + '">' +
+    return '<article class="order-card st-' + st + '" data-order="' + esc(o.id) + '">' +
       '<div class="order-thumb' + (firstPhoto ? '' : ' no-photo') + '" data-thumb="' + esc(firstPhoto || '') + '">' +
         (firstPhoto
           ? '<span class="thumb-load">' + icon('camera') + '</span>'
           : icon('package')) +
         (o.photos.length > 1 ? '<span class="photo-count">' + icon('camera') + o.photos.length + '</span>' : '') +
-        (o.done ? '<span class="done-mark">' + icon('check') + '</span>' : '') +
+        (st === 'done' ? '<span class="status-mark">' + icon('check') + '</span>' : '') +
       '</div>' +
       '<div class="order-body">' +
         '<div class="order-top">' +
-          '<b class="order-name">' + (o.customer ? esc(o.customer) : 'Без имени') + '</b>' +
+          '<b class="order-name">' + (o.customer ? esc(o.customer) : (o.number ? '№ ' + esc(o.number) : 'Без имени')) + '</b>' +
           '<span class="order-amt">' + (o.amount > 0 ? money(o.amount) : '') + '</span>' +
         '</div>' +
+        (o.number
+          ? '<div class="order-line order-num">' + icon('table') + '<span>№ ' + esc(o.number) + '</span></div>'
+          : '') +
         (o.address
           ? '<div class="order-line">' + icon('pin') + '<span>' + esc(o.address) + '</span></div>'
           : '') +
@@ -1078,7 +1122,12 @@
           : '') +
         '<div class="order-meta">' +
           '<span>' + humanDate(o.date) + '</span>' +
-          (o.done ? '<span class="tag done">выполнен</span>' : '') +
+          '<span class="tag st-' + st + '">' + STATUS_LABEL[st] + '</span>' +
+        '</div>' +
+        '<div class="status-row">' +
+          '<button type="button" class="st-btn' + (st === 'new' ? ' on' : '') + '" data-ostatus="new" data-id="' + esc(o.id) + '">новый</button>' +
+          '<button type="button" class="st-btn' + (st === 'transit' ? ' on' : '') + '" data-ostatus="transit" data-id="' + esc(o.id) + '">в пути</button>' +
+          '<button type="button" class="st-btn done' + (st === 'done' ? ' on' : '') + '" data-ostatus="done" data-id="' + esc(o.id) + '">выполнен</button>' +
         '</div>' +
       '</div>' +
       '<div class="order-actions">' +
@@ -1180,6 +1229,34 @@
       '<div class="set-note">Каждая запись хранит свою долю — если поменяешь настройку, старые смены не пересчитаются.</div>' +
     '</section>';
 
+    /* заказы и сканер */
+    html += '<section class="card">' +
+      '<div class="card-head"><div><h2>Заказы</h2><p>Как учитывать и обрабатывать</p></div></div>' +
+      '<div class="field" style="margin-bottom:12px"><span>Выполненные заказы</span>' +
+        '<div class="seg" data-seg="countOrders">' +
+          '<button type="button" data-val="on"' + (state.countOrders !== false ? ' class="on"' : '') + '>В накопления</button>' +
+          '<button type="button" data-val="off"' + (state.countOrders === false ? ' class="on"' : '') + '>Отдельно</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="field" style="margin-bottom:12px"><span>Сканирование фото</span>' +
+        '<div class="seg" data-seg="scanPhotos">' +
+          '<button type="button" data-val="on"' + (state.scanPhotos !== false ? ' class="on"' : '') + '>Включено</button>' +
+          '<button type="button" data-val="off"' + (state.scanPhotos === false ? ' class="on"' : '') + '>Выключено</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="field"><span>Распознавание текста</span>' +
+        '<div class="seg" data-seg="autoOcr">' +
+          '<button type="button" data-val="on"' + (state.autoOcr !== false ? ' class="on"' : '') + '>Автоматически</button>' +
+          '<button type="button" data-val="off"' + (state.autoOcr === false ? ' class="on"' : '') + '>Вручную</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="set-note">' +
+        'Сканирование обрезает поля, выравнивает фон и повышает резкость — фото выглядит как скан.<br>' +
+        'Распознавание вытаскивает из накладной номер, адрес, телефон и сумму. ' +
+        'Работает прямо в браузере, первый запуск грузит движок (~6 МБ) и потом работает офлайн.' +
+      '</div>' +
+    '</section>';
+
     /* оформление */
     html += '<section class="card">' +
       '<div class="card-head"><div><h2>Оформление</h2><p>Тема интерфейса</p></div></div>' +
@@ -1194,18 +1271,38 @@
     '</section>';
 
     /* данные */
+    var snaps = snapshots();
     html += '<section class="card">' +
       '<div class="card-head"><div><h2>Данные</h2><p>Резервная копия и сброс</p></div></div>' +
       '<div class="data-row">' + icon('journal') + '<span>Записей в журнале</span><b style="margin-left:auto">' + s.n + '</b></div>' +
+      '<div class="data-row">' + icon('package') + '<span>Заказов</span><b style="margin-left:auto">' + state.orders.length + '</b></div>' +
       '<div class="data-row">' + icon('wallet') + '<span>Накоплено всего</span><b style="margin-left:auto">' + money(s.saved) + '</b></div>' +
       '<div class="data-row">' + icon('monitor') + '<span>Хранилище</span><b style="margin-left:auto">' + (storageOk() ? 'локально, в браузере' : 'недоступно') + '</b></div>' +
       '<div class="set-actions">' +
-        '<button class="btn" data-act="export">' + icon('download') + 'Экспорт JSON</button>' +
+        '<button class="btn primary" data-act="backup">' + icon('download') + 'Скачать бэкап с фото</button>' +
+        '<button class="btn" data-act="export">' + icon('journal') + 'Экспорт JSON</button>' +
         '<button class="btn" data-act="csv">' + icon('table') + 'Экспорт CSV</button>' +
         '<button class="btn" data-act="print">' + icon('printer') + 'Отчёт на печать</button>' +
-        '<button class="btn" data-act="import">' + icon('upload') + 'Импорт</button>' +
+        '<button class="btn" data-act="import">' + icon('upload') + 'Восстановить из файла</button>' +
         '<button class="btn danger" data-act="reset">' + icon('refresh') + 'Сбросить всё</button>' +
       '</div>' +
+      '<div class="set-note">' +
+        'Бэкап — один файл со всеми сменами, заказами и самими фото накладных. ' +
+        'Его можно перенести на другой телефон или компьютер и загрузить обратно.' +
+      '</div>' +
+      (snaps.length
+        ? '<div class="snaps">' +
+            '<div class="snaps-head">Автоснимки в браузере</div>' +
+            snaps.map(function (sn) {
+              return '<div class="snap-row">' +
+                '<span class="snap-when">' + humanAge(sn.at) + '</span>' +
+                '<span class="snap-what">' + (sn.entries || []).length + ' смен · ' + (sn.orders || []).length + ' заказов</span>' +
+                '<button class="btn sm" data-snap="' + sn.at + '">Вернуть</button>' +
+              '</div>';
+            }).join('') +
+            '<div class="set-note">Сохраняются автоматически при каждом изменении — последние ' + BAK_MAX + '.</div>' +
+          '</div>'
+        : '') +
     '</section>';
 
     html += '</div>';
@@ -1280,6 +1377,9 @@
     if (ui.view === 'dash' && state.orders.length) {
       hydrateThumbs();
     }
+
+    updateBell();
+    renderNotifications();
 
     bindEntries();
   }
@@ -1492,11 +1592,28 @@
       '<div class="field"><span>Фото накладной</span>' +
         '<div class="dropzone" id="dropZone" tabindex="0">' +
           '<span class="dz-ico">' + icon('camera') + '</span>' +
-          '<b>Нажми или перетащи фото</b>' +
-          '<small>Можно вставить из буфера (Ctrl+V). До 12 штук.</small>' +
-          '<input type="file" id="photoInput" accept="image/*" multiple hidden>' +
+          '<b>Сфотографируй или перетащи накладную</b>' +
+          '<small>Обрежется и осветлится, текст распознается сам. Ctrl+V тоже работает.</small>' +
+          '<input type="file" id="photoInput" accept="image/*" capture="environment" multiple hidden>' +
         '</div>' +
         '<div class="photo-grid" id="photoGrid"></div>' +
+        '<div class="ocr-box" id="ocrBox" hidden>' +
+          '<div class="ocr-head">' +
+            '<span class="ocr-spin"></span>' +
+            '<b id="ocrText">Готовлю скан…</b>' +
+          '</div>' +
+          '<div class="ocr-bar"><span id="ocrBar" style="width:0%"></span></div>' +
+          '<div class="ocr-found" id="ocrFound"></div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="form-grid">' +
+        '<label class="field"><span>Номер накладной</span>' +
+          '<input type="text" id="oNumber" maxlength="40" placeholder="например 001234" value="' + esc(o.number) + '">' +
+        '</label>' +
+        '<label class="field"><span>Дата</span>' +
+          '<input type="date" id="oDate" value="' + esc(o.date) + '">' +
+        '</label>' +
       '</div>' +
 
       '<div class="form-grid">' +
@@ -1516,17 +1633,18 @@
         '<label class="field"><span>Сумма, ₽</span>' +
           '<input type="text" id="oAmount" inputmode="numeric" placeholder="0" value="' + (o.amount ? nf.format(o.amount) : '') + '">' +
         '</label>' +
-        '<label class="field"><span>Дата</span>' +
-          '<input type="date" id="oDate" value="' + esc(o.date) + '">' +
-        '</label>' +
+        '<div class="field"><span>Статус</span>' +
+          '<div class="seg" data-seg="oStatus">' +
+            '<button type="button" data-val="new"' + (o.status === 'new' ? ' class="on"' : '') + '>новый</button>' +
+            '<button type="button" data-val="transit"' + (o.status === 'transit' ? ' class="on"' : '') + '>в пути</button>' +
+            '<button type="button" data-val="done"' + (o.status === 'done' ? ' class="on"' : '') + '>выполнен</button>' +
+          '</div>' +
+        '</div>' +
       '</div>' +
 
       '<label class="field"><span>Заметка</span>' +
         '<input type="text" id="oNote" maxlength="240" placeholder="что взять, этаж, домофон…" value="' + esc(o.note) + '">' +
       '</label>' +
-
-      '<label class="check-row"><input type="checkbox" id="oDone"' + (o.done ? ' checked' : '') + '>' +
-        '<span>' + icon('check') + 'Заказ выполнен</span></label>' +
 
       '<div class="modal-actions">' +
         '<button class="btn primary" data-osave>' + icon('check') + 'Сохранить</button>' +
@@ -1562,6 +1680,114 @@
       });
     }
 
+    /* ---------- скан + распознавание ---------- */
+    var orderStatus = o.status || 'new';
+    var ocrTextAll = o.ocrText || '';
+    var autoFilled = {};
+
+    function ocrBox() { return $('#ocrBox'); }
+
+    function setOcrProgress(label, pct) {
+      var box = ocrBox();
+      if (!box) return;
+      box.hidden = false;
+      var t = $('#ocrText');
+      if (t) t.textContent = label;
+      var bar = $('#ocrBar');
+      if (bar) bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    }
+
+    function setField(sel, value, force) {
+      var el = $(sel);
+      if (!el || value === '' || value === 0 || value === null || value === undefined) return false;
+      var str = String(value);
+      var isAuto = autoFilled[sel];
+      if (!force && el.value && !isAuto) return false;   // не затираем введённое вручную
+      el.value = str;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      autoFilled[sel] = true;
+      return true;
+    }
+
+    function applyParsed(p) {
+      var found = [];
+      if (p.number && setField('#oNumber', p.number)) found.push('номер ' + p.number);
+      if (p.address && setField('#oAddress', p.address)) found.push('адрес');
+      if (p.phone && setField('#oPhone', p.phone)) found.push('телефон');
+      if (p.customer && setField('#oCustomer', p.customer)) found.push('заказчик');
+      if (p.amount && setField('#oAmount', nf.format(p.amount))) found.push('сумма ' + money(p.amount));
+      if (p.date && setField('#oDate', p.date)) found.push('дата');
+
+      var box = $('#ocrFound');
+      if (box) {
+        box.innerHTML = found.length
+          ? '<b>' + icon('sparkles') + 'Распознано:</b> ' + esc(found.join(' · '))
+          : '<b>' + icon('alert') + '</b> Текст прочитан, но поля не нашлись — заполни вручную.';
+      }
+      var head = $('#ocrText');
+      if (head) head.textContent = found.length
+        ? 'Готово — проверь поля'
+        : 'Скан готов, поля не распознаны';
+      var spin = $('.ocr-spin');
+      if (spin) spin.classList.add('done');
+      var bar = $('#ocrBar');
+      if (bar) bar.style.width = '100%';
+    }
+
+    function processFile(file) {
+      var useScan = state.scanPhotos !== false;
+      var useOcr = state.autoOcr !== false;
+
+      setOcrProgress(useScan ? 'Обрезаю и осветляю…' : 'Загружаю фото…', 8);
+
+      var scanP = useScan && window.KugooScan
+        ? window.KugooScan.enhance(file).catch(function () { return null; })
+        : Promise.resolve(null);
+
+      return scanP.then(function (scan) {
+        var blob = scan ? scan.blob : file;
+        setOcrProgress(useOcr ? 'Ищу текст на фото…' : 'Сохраняю…', useOcr ? 16 : 90);
+
+        return window.KugooPhotos.save(blob, { order: orderEditing }, {
+          prepared: !!scan,
+          width: scan ? scan.width : 0,
+          height: scan ? scan.height : 0,
+          scan: false
+        }).then(function (rec) {
+          orderPhotos.push(rec.id);
+          newPhotoIds.push(rec.id);
+          renderPhotos();
+
+          if (!useOcr || !window.KugooOcr) {
+            setOcrProgress('Скан сохранён', 100);
+            return rec;
+          }
+
+          setOcrProgress('Распознаю текст…', 22);
+          return window.KugooOcr.recognize(blob, function (m) {
+            if (!m) return;
+            if (m.status === 'loading tesseract core') setOcrProgress('Загружаю OCR (один раз)…', 25);
+            else if (m.status === 'initializing tesseract') setOcrProgress('Готовлю распознавание…', 30);
+            else if (m.status === 'loading language traineddata') setOcrProgress('Загружаю русский язык…', 35);
+            else if (m.status === 'recognizing text') setOcrProgress('Распознаю текст…', 40 + Math.round((m.progress || 0) * 55));
+          }).then(function (res) {
+            ocrTextAll = (ocrTextAll ? ocrTextAll + '\n\n' : '') + res.text;
+            var parsed = window.KugooOcr.parse(res.text);
+            applyParsed(parsed);
+            return rec;
+          }).catch(function () {
+            var head = $('#ocrText');
+            if (head) head.textContent = 'Не удалось распознать — заполни вручную';
+            var spin = $('.ocr-spin');
+            if (spin) spin.classList.add('done');
+          });
+        });
+      }).catch(function () {
+        var head = $('#ocrText');
+        if (head) head.textContent = 'Не удалось обработать фото';
+      });
+    }
+
     function addFiles(files) {
       if (!files || !files.length) return;
       if (!window.KugooPhotos || !window.KugooPhotos.available) {
@@ -1576,18 +1802,14 @@
 
       if (!list.length) { toast('Это не изображения'); return; }
 
-      var done = 0;
+      /* обрабатываем по очереди: скан → сохранение → OCR */
+      var chain = Promise.resolve();
       list.forEach(function (f) {
-        window.KugooPhotos.save(f, { order: orderEditing }).then(function (rec) {
-          orderPhotos.push(rec.id);
-          newPhotoIds.push(rec.id);
-          renderPhotos();
-        }).catch(function (e) {
-          toast('Не удалось добавить фото');
-        }).then(function () {
-          done++;
-          if (done === list.length) toast('Фото добавлено: ' + list.length);
-        });
+        chain = chain.then(function () { return processFile(f); });
+      });
+
+      chain.then(function () {
+        toast(list.length === 1 ? 'Накладная добавлена' : 'Накладных добавлено: ' + list.length);
       });
     }
 
@@ -1652,10 +1874,25 @@
       if (ev.target === modalRoot) cancelOrder();
     });
 
+    $$('[data-seg="oStatus"] button', modalRoot).forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        orderStatus = b.getAttribute('data-val');
+        $$('[data-seg="oStatus"] button', modalRoot).forEach(function (x) {
+          x.classList.toggle('on', x === b);
+        });
+        if (orderStatus === 'done') {
+          toast('Заказ выполнен — сумма пойдёт в накопления');
+        }
+      });
+    });
+
     $('[data-osave]', modalRoot).addEventListener('click', function () {
       var amount = Math.max(0, Math.round(parseNum($('#oAmount').value)));
       var data = normalizeOrder({
         id: orderEditing || ('o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
+        number: $('#oNumber').value.trim(),
         date: $('#oDate').value || iso(today()),
         customer: $('#oCustomer').value.trim(),
         phone: $('#oPhone').value.trim(),
@@ -1663,11 +1900,12 @@
         amount: amount,
         note: $('#oNote').value.trim(),
         photos: orderPhotos,
-        done: $('#oDone').checked,
+        status: orderStatus,
+        ocrText: ocrTextAll,
         created: existing ? existing.created : Date.now()
       });
 
-      if (!data.customer && !data.address && !data.phone && !orderPhotos.length) {
+      if (!data.customer && !data.address && !data.phone && !data.number && !orderPhotos.length) {
         toast('Заполни хотя бы адрес или добавь фото');
         return;
       }
@@ -1729,6 +1967,47 @@
         toast('Восстановлено');
       }
     });
+  }
+
+  /* смена статуса заказа: сразу пересчитывает накопления */
+  function setOrderStatus(id, status) {
+    if (ORDER_STATUSES.indexOf(status) < 0) return;
+    var o = state.orders.filter(function (x) { return x.id === id; })[0];
+    if (!o) return;
+    var was = o.status;
+    if (was === status) return;
+
+    o.status = status;
+    o.done = status === 'done';
+    save();
+
+    var before = stats();
+    render();
+    var after = stats();
+
+    if (status === 'done') {
+      toast('Выполнен · +' + money(o.amount) + ' в накопления. Осталось ' + money(after.left), {
+        label: 'Отменить',
+        run: function () {
+          o.status = was;
+          o.done = was === 'done';
+          save();
+          render();
+          toast('Вернул статус: ' + STATUS_LABEL[was]);
+        }
+      });
+    } else {
+      toast('Статус: ' + STATUS_LABEL[status] +
+        (was === 'done' ? ' · минус ' + money(o.amount) + ' из накоплений' : ''));
+    }
+  }
+
+  /* переключение статуса прямо из карточки */
+  function toggleOrderStatus(id) {
+    var o = state.orders.filter(function (x) { return x.id === id; })[0];
+    if (!o) return;
+    var next = o.status === 'new' ? 'transit' : o.status === 'transit' ? 'done' : 'new';
+    setOrderStatus(id, next);
   }
 
   function copyOrderField(id) {
@@ -1928,6 +2207,107 @@
     setTimeout(function () { input.focus(); }, 50);
   }
 
+
+  /* ============================================================
+     ЦЕНТР УВЕДОМЛЕНИЙ (колокольчик в сайдбаре)
+     ============================================================ */
+  function activeOrders() {
+    return state.orders.filter(function (o) { return o.status !== 'done'; });
+  }
+
+  function updateBell() {
+    var badge = $('#bellBadge');
+    if (!badge) return;
+    var n = activeOrders().length;
+    if (n > 0) {
+      badge.hidden = false;
+      badge.textContent = n > 99 ? '99+' : String(n);
+    } else {
+      badge.hidden = true;
+    }
+  }
+
+  function notifItemHTML(o) {
+    var st = o.status || 'new';
+    var title = o.customer || (o.number ? '№ ' + o.number : 'Заказ');
+    return '<div class="notif-item st-' + st + '" data-order="' + esc(o.id) + '">' +
+      '<div class="notif-line1">' +
+        '<b>' + esc(title) + '</b>' +
+        (o.amount > 0 ? '<span class="notif-amt">' + money(o.amount) + '</span>' : '') +
+      '</div>' +
+      (o.address ? '<div class="notif-addr">' + esc(o.address) + '</div>' : '') +
+      '<div class="notif-btns">' +
+        '<button type="button" class="st-btn' + (st === 'new' ? ' on' : '') + '" data-ostatus="new" data-id="' + esc(o.id) + '">новый</button>' +
+        '<button type="button" class="st-btn' + (st === 'transit' ? ' on' : '') + '" data-ostatus="transit" data-id="' + esc(o.id) + '">в пути</button>' +
+        '<button type="button" class="st-btn done' + (st === 'done' ? ' on' : '') + '" data-ostatus="done" data-id="' + esc(o.id) + '">выполнен</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderNotifications() {
+    var box = $('#notifList');
+    if (!box) return;
+    var list = state.orders.slice().sort(function (a, b) {
+      var r = { transit: 0, new: 1, done: 2 };
+      var ra = r[a.status] === undefined ? 1 : r[a.status];
+      var rb = r[b.status] === undefined ? 1 : r[b.status];
+      if (ra !== rb) return ra - rb;
+      return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+    });
+    box.innerHTML = list.length
+      ? list.slice(0, 60).map(notifItemHTML).join('')
+      : '<div class="notif-empty">Пока нет заказов.<br>Добавь первый — он появится здесь.</div>';
+
+    var s = stats();
+    var sum = $('#notifSum');
+    if (sum) {
+      sum.innerHTML =
+        '<span class="pill green">' + icon('wallet') + 'накоплено <b>' + money(s.saved) + '</b></span>' +
+        '<span class="pill accent">' + icon('target') + 'осталось <b>' + money(s.left) + '</b></span>';
+    }
+    var cnt = $('#notifCount');
+    if (cnt) {
+      var a = activeOrders().length;
+      cnt.textContent = a > 0 ? a + ' ' + plural(a, 'заказ', 'заказа', 'заказов') + ' в работе' : 'все выполнены';
+    }
+  }
+
+  function openNotifications() {
+    if ($('#notifDrawer')) { closeNotifications(); return; }
+
+    var scrim = document.createElement('div');
+    scrim.id = 'notifScrim';
+    scrim.className = 'notif-scrim';
+    scrim.addEventListener('click', closeNotifications);
+
+    var drawer = document.createElement('aside');
+    drawer.id = 'notifDrawer';
+    drawer.className = 'notif-drawer';
+    drawer.innerHTML =
+      '<div class="notif-head">' +
+        '<div><h3>Уведомления</h3><p id="notifCount">—</p></div>' +
+        '<button class="icon-btn" id="notifClose" aria-label="Закрыть">' + icon('x') + '</button>' +
+      '</div>' +
+      '<div class="notif-sum" id="notifSum"></div>' +
+      '<div class="notif-list" id="notifList"></div>' +
+      '<div class="notif-foot">' +
+        '<button class="btn primary block" data-act="add-order">' + icon('plus') + 'Новый заказ</button>' +
+      '</div>';
+
+    document.body.appendChild(scrim);
+    document.body.appendChild(drawer);
+
+    $('#notifClose').addEventListener('click', closeNotifications);
+    renderNotifications();
+  }
+
+  function closeNotifications() {
+    var d = $('#notifDrawer');
+    var s = $('#notifScrim');
+    if (d) d.remove();
+    if (s) s.remove();
+  }
+
   /* ============================================================
      ТЕМА
      ============================================================ */
@@ -1952,9 +2332,10 @@
      ЭКСПОРТ / ИМПОРТ
      ============================================================ */
   function exportJSON() {
+    var s = stats();
     var payload = {
       app: 'kugoo-tracking',
-      version: 3,
+      version: 4,
       exportedAt: new Date().toISOString(),
       goal: state.goal,
       deadline: state.deadline,
@@ -1966,12 +2347,18 @@
       shiftsPerWeek: state.shiftsPerWeek,
       rate: state.rate,
       perDay: state.perDay,
+      countOrders: state.countOrders !== false,
+      summary: {
+        saved: s.saved, left: s.left, goal: s.goal,
+        entriesSum: s.entriesSum, ordersSum: s.ordersDoneSum,
+        shifts: s.n, orders: state.orders.length
+      },
       entries: state.entries,
       orders: state.orders.map(function (o) {
         return {
-          id: o.id, date: o.date, customer: o.customer, phone: o.phone,
-          address: o.address, amount: o.amount, note: o.note,
-          photos: o.photos.length, done: o.done
+          id: o.id, number: o.number, date: o.date, customer: o.customer,
+          phone: o.phone, address: o.address, amount: o.amount, note: o.note,
+          status: o.status, photos: o.photos.length, ocrText: o.ocrText || ''
         };
       })
     };
@@ -2019,15 +2406,17 @@
     var list = filteredOrders().list;
     if (!list.length) { toast('Заказов нет'); return; }
 
-    var rows = [['Дата', 'Заказчик', 'Телефон', 'Адрес', 'Сумма', 'Статус', 'Фото', 'Заметка']];
+    var rows = [['№ накладной', 'Дата', 'Заказчик', 'Телефон', 'Адрес', 'Сумма', 'Статус', 'Фото', 'Заметка']];
     list.forEach(function (o) {
       rows.push([
-        o.date, o.customer, o.phone, o.address, num(o.amount),
-        o.done ? 'выполнен' : 'в работе', o.photos.length, o.note
+        o.number, o.date, o.customer, formatPhone(o.phone), o.address, num(o.amount),
+        STATUS_LABEL[o.status] || 'новый', o.photos.length, o.note
       ]);
     });
+    var doneSum = list.reduce(function (a, o) { return a + (o.status === 'done' ? num(o.amount) : 0); }, 0);
     rows.push([]);
-    rows.push(['Всего', list.length, '', '', list.reduce(function (a, o) { return a + num(o.amount); }, 0), '', '', '']);
+    rows.push(['Итого', list.length, '', '', '', list.reduce(function (a, o) { return a + num(o.amount); }, 0), '', '', '']);
+    rows.push(['Выполнено (в накоплениях)', list.filter(function (o) { return o.status === 'done'; }).length, '', '', '', doneSum, '', '', '']);
 
     var csv = '\uFEFF' + rows.map(function (r) {
       return r.map(function (c) {
@@ -2052,19 +2441,24 @@
       document.body.appendChild(box);
     }
 
+    var doneSum = list.reduce(function (a, o) { return a + (o.status === 'done' ? num(o.amount) : 0); }, 0);
+    var allSum = list.reduce(function (a, o) { return a + num(o.amount); }, 0);
+
     box.innerHTML =
       '<h1>Kugoo · заказы</h1>' +
-      '<p class="pr-date">Сформирован ' + humanDate(iso(today())) + ' · всего ' + list.length + '</p>' +
+      '<p class="pr-date">Сформирован ' + humanDate(iso(today())) + ' · всего ' + list.length +
+        ' · на сумму ' + money(allSum) + ' · выполнено на ' + money(doneSum) + '</p>' +
       '<table class="pr-table pr-orders">' +
-        '<thead><tr><th>Дата</th><th>Заказчик</th><th>Телефон</th><th>Адрес</th><th>Сумма</th><th>Статус</th><th>Фото</th></tr></thead>' +
+        '<thead><tr><th>№</th><th>Дата</th><th>Заказчик</th><th>Телефон</th><th>Адрес</th><th>Сумма</th><th>Статус</th><th>Фото</th></tr></thead>' +
         '<tbody>' + list.map(function (o) {
           return '<tr>' +
+            '<td>' + esc(o.number || '—') + '</td>' +
             '<td>' + humanDate(o.date) + '</td>' +
             '<td>' + esc(o.customer || '—') + '</td>' +
             '<td>' + esc(formatPhone(o.phone) || '—') + '</td>' +
             '<td>' + esc(o.address || '—') + (o.note ? '<br><i>' + esc(o.note) + '</i>' : '') + '</td>' +
             '<td>' + (o.amount > 0 ? money(o.amount) : '—') + '</td>' +
-            '<td>' + (o.done ? 'выполнен' : 'в работе') + '</td>' +
+            '<td>' + (STATUS_LABEL[o.status] || 'новый') + '</td>' +
             '<td>' + (o.photos.length ? o.photos.length : '—') + '</td>' +
           '</tr>';
         }).join('') +
@@ -2103,14 +2497,35 @@
       '<table class="pr-table">' +
         '<tr><td>Цель</td><td>' + money(s.goal) + '</td></tr>' +
         '<tr><td>Накоплено</td><td>' + money(s.saved) + '</td></tr>' +
+        '<tr><td>— из смен</td><td>' + money(s.entriesSum) + '</td></tr>' +
+        '<tr><td>— из выполненных заказов</td><td>' + money(s.ordersDoneSum) + '</td></tr>' +
         '<tr><td>Осталось</td><td>' + money(s.left) + '</td></tr>' +
         '<tr><td>Прогресс</td><td>' + Math.round(s.pct) + '%</td></tr>' +
         '<tr><td>Дедлайн</td><td>' + humanDate(state.deadline) + '</td></tr>' +
         '<tr><td>Смен всего</td><td>' + s.n + '</td></tr>' +
+        '<tr><td>Заказов выполнено</td><td>' + s.ordersDoneCount + ' из ' + state.orders.length + '</td></tr>' +
         '<tr><td>Средний заработок за смену</td><td>' + money(s.avgMine) + '</td></tr>' +
         '<tr><td>Норма за смену</td><td>' + money(s.norm) + '</td></tr>' +
         '<tr><td>Другу отдано</td><td>' + money(s.friendTotal) + '</td></tr>' +
       '</table>' +
+      (state.orders.length
+        ? '<h2>Заказы</h2>' +
+          '<table class="pr-table pr-orders">' +
+            '<thead><tr><th>№</th><th>Дата</th><th>Заказчик</th><th>Телефон</th><th>Адрес</th><th>Сумма</th><th>Статус</th></tr></thead>' +
+            '<tbody>' + state.orders.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (o) {
+              return '<tr>' +
+                '<td>' + esc(o.number || '—') + '</td>' +
+                '<td>' + humanDate(o.date) + '</td>' +
+                '<td>' + esc(o.customer || '—') + '</td>' +
+                '<td>' + esc(formatPhone(o.phone) || '—') + '</td>' +
+                '<td>' + esc(o.address || '—') + '</td>' +
+                '<td>' + (o.amount > 0 ? money(o.amount) : '—') + '</td>' +
+                '<td>' + (STATUS_LABEL[o.status] || 'новый') + '</td>' +
+              '</tr>';
+            }).join('') +
+            '</tbody>' +
+          '</table>'
+        : '') +
       '<h2>Журнал смен</h2>' +
       '<table class="pr-table pr-log">' +
         '<thead><tr><th>Дата</th><th>Всего</th><th>Другу</th><th>Тебе</th><th>Комментарий</th></tr></thead>' +
@@ -2142,6 +2557,10 @@
         var o = JSON.parse(String(reader.result));
         if (Array.isArray(o)) o = { entries: o };
         if (!o || (!o.entries && !o.data)) throw new Error('bad');
+
+        var isFull = o.kind === 'full-backup' || (o.photos && typeof o.photos === 'object' && !Array.isArray(o.photos));
+        var src = o.settings ? Object.assign({}, o.settings, o) : o;
+
         if (o.data) {
           var cut = num(o.cut);
           state.entries = Object.keys(o.data).map(function (d) {
@@ -2151,28 +2570,68 @@
         } else {
           state.entries = (o.entries || []).map(normalizeEntry);
         }
-        if (o.goal != null) state.goal = Math.max(1, num(o.goal));
-        if (o.deadline) state.deadline = o.deadline;
-        if (o.start != null) state.start = Math.max(0, num(o.start));
-        if (o.mode) state.mode = o.mode === 'solo' ? 'solo' : 'duo';
-        if (o.cutType) state.cutType = o.cutType === 'percent' ? 'percent' : 'first';
-        if (o.cut != null) state.cut = Math.max(0, num(o.cut));
-        if (o.cutPercent != null) state.cutPercent = clamp(num(o.cutPercent), 0, 100);
-        if (o.shiftsPerWeek != null) state.shiftsPerWeek = clamp(num(o.shiftsPerWeek) || 2, 1, 7);
-        if (o.rate != null) state.rate = Math.max(1, num(o.rate) || 700);
-        if (o.perDay != null) state.perDay = clamp(num(o.perDay) || 20, 1, 200);
+        if (src.goal != null) state.goal = Math.max(1, num(src.goal));
+        if (src.deadline) state.deadline = src.deadline;
+        if (src.start != null) state.start = Math.max(0, num(src.start));
+        if (src.mode) state.mode = src.mode === 'solo' ? 'solo' : 'duo';
+        if (src.cutType) state.cutType = src.cutType === 'percent' ? 'percent' : 'first';
+        if (src.cut != null) state.cut = Math.max(0, num(src.cut));
+        if (src.cutPercent != null) state.cutPercent = clamp(num(src.cutPercent), 0, 100);
+        if (src.shiftsPerWeek != null) state.shiftsPerWeek = clamp(num(src.shiftsPerWeek) || 2, 1, 7);
+        if (src.rate != null) state.rate = Math.max(1, num(src.rate) || 700);
+        if (src.perDay != null) state.perDay = clamp(num(src.perDay) || 20, 1, 200);
+        if (src.countOrders != null) state.countOrders = src.countOrders !== false;
+
+        /* фото из полного бэкапа: восстанавливаем по тем же id */
+        var photoMap = isFull ? o.photos : null;
+        var photoJobs = [];
+
         if (Array.isArray(o.orders)) {
           state.orders = o.orders.map(function (x) {
-            // фото в JSON не переносятся — только счётчик
             var copy = Object.assign({}, x);
-            copy.photos = [];
+            var keep = [];
+            if (photoMap && Array.isArray(copy.photos)) {
+              copy.photos.forEach(function (pid) {
+                if (photoMap[pid]) {
+                  keep.push(pid);
+                  photoJobs.push({ pid: pid, data: photoMap[pid] });
+                }
+              });
+            } else {
+              keep = [];
+            }
+            copy.photos = keep;
             return normalizeOrder(copy);
           });
         }
-        save();
-        render();
-        toast('Импортировано записей: ' + state.entries.length +
-          (state.orders.length ? ' · заказов: ' + state.orders.length : ''));
+
+        var restorePhotos = function () {
+          if (!photoJobs.length || !window.KugooPhotos) return Promise.resolve(0);
+          var done = 0;
+          var chain = Promise.resolve();
+          photoJobs.forEach(function (job) {
+            chain = chain.then(function () {
+              var blob = dataURLToBlob(job.data);
+              return window.KugooPhotos.save(blob, { restored: true }, { prepared: true })
+                .then(function (rec) {
+                  /* id мог измениться — подменяем в заказах */
+                  state.orders.forEach(function (o) {
+                    o.photos = o.photos.map(function (p) { return p === job.pid ? rec.id : p; });
+                  });
+                  done++;
+                }).catch(function () {});
+            });
+          });
+          return chain.then(function () { return done; });
+        };
+
+        restorePhotos().then(function (restored) {
+          save();
+          render();
+          toast('Восстановлено · записей ' + state.entries.length +
+            ', заказов ' + state.orders.length +
+            (restored ? ', фото ' + restored : ''));
+        });
       } catch (e) {
         toast('Не получилось прочитать файл');
       }
@@ -2182,6 +2641,133 @@
 
   function storageOk() {
     try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); return true; } catch (e) { return false; }
+  }
+
+  /* ============================================================
+     РЕЗЕРВНЫЕ КОПИИ
+     ============================================================ */
+  var BAK_KEY = 'kugoo.bak';
+  var BAK_MAX = 3;
+
+  function blobToDataURL(blob) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result)); };
+      r.onerror = function () { reject(new Error('read')); };
+      r.readAsDataURL(blob);
+    });
+  }
+
+  function dataURLToBlob(url) {
+    var parts = String(url).split(',');
+    var mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/jpeg';
+    var bin = atob(parts[1] || '');
+    var arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+
+  /* полный бэкап: настройки + смены + заказы + сами фото */
+  function collectBackup(onStep) {
+    var photos = {};
+    var ids = [];
+    state.orders.forEach(function (o) {
+      o.photos.forEach(function (p) { if (ids.indexOf(p) < 0) ids.push(p); });
+    });
+
+    var chain = Promise.resolve();
+    ids.forEach(function (pid, i) {
+      chain = chain.then(function () {
+        if (onStep) onStep(i + 1, ids.length);
+        return window.KugooPhotos.get(pid).then(function (rec) {
+          if (rec && rec.blob) return blobToDataURL(rec.blob).then(function (d) { photos[pid] = d; });
+        }).catch(function () { /* пропускаем битое фото */ });
+      });
+    });
+
+    return chain.then(function () {
+      return {
+        app: 'kugoo-tracking',
+        version: 5,
+        kind: 'full-backup',
+        exportedAt: new Date().toISOString(),
+        settings: {
+          goal: state.goal, deadline: state.deadline, start: state.start,
+          mode: state.mode, cutType: state.cutType, cut: state.cut,
+          cutPercent: state.cutPercent, shiftsPerWeek: state.shiftsPerWeek,
+          rate: state.rate, perDay: state.perDay,
+          countOrders: state.countOrders !== false
+        },
+        entries: state.entries,
+        orders: state.orders,
+        photos: photos
+      };
+    });
+  }
+
+  function exportBackup() {
+    if (!state.entries.length && !state.orders.length) { toast('Пока нечего сохранять'); return; }
+    toast('Готовлю бэкап с фото…');
+    collectBackup().then(function (data) {
+      var n = Object.keys(data.photos).length;
+      download(new Blob([JSON.stringify(data)], { type: 'application/json' }),
+        'kugoo-backup-' + iso(today()) + '.json');
+      toast('Бэкап готов · заказов ' + state.orders.length + ', фото ' + n);
+    }).catch(function () {
+      toast('Не удалось собрать бэкап');
+    });
+  }
+
+  /* автоснимок в браузере — на случай ошибки или сбоя */
+  function autoSnapshot() {
+    if (!state.entries.length && !state.orders.length) return;
+    try {
+      var raw = localStorage.getItem(BAK_KEY);
+      var list = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(list)) list = [];
+
+      var snap = {
+        at: Date.now(),
+        entries: state.entries,
+        orders: state.orders.map(function (o) { return o; }),
+        goal: state.goal, deadline: state.deadline, start: state.start
+      };
+
+      /* не плодим одинаковые снимки */
+      if (list.length) {
+        var last = list[0];
+        if (JSON.stringify({ e: last.entries, o: last.orders }) === JSON.stringify({ e: snap.entries, o: snap.orders })) return;
+      }
+      list.unshift(snap);
+      list = list.slice(0, BAK_MAX);
+      localStorage.setItem(BAK_KEY, JSON.stringify(list));
+    } catch (e) { /* нет места — молча пропускаем */ }
+  }
+
+  function snapshots() {
+    try {
+      var list = JSON.parse(localStorage.getItem(BAK_KEY) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch (e) { return []; }
+  }
+
+  function restoreSnapshot(at) {
+    var list = snapshots();
+    var snap = list.filter(function (s) { return s.at === at; })[0];
+    if (!snap) return;
+    state.entries = (snap.entries || []).map(normalizeEntry);
+    state.orders = (snap.orders || []).map(normalizeOrder);
+    save();
+    render();
+    toast('Восстановлено · записей ' + state.entries.length + ', заказов ' + state.orders.length);
+  }
+
+  function humanAge(ms) {
+    var d = Math.floor((Date.now() - ms) / 1000);
+    if (d < 60) return 'только что';
+    if (d < 3600) return Math.floor(d / 60) + ' мин назад';
+    if (d < 86400) return Math.floor(d / 3600) + ' ч назад';
+    return Math.floor(d / 86400) + ' дн назад';
   }
 
   /* сброс: меняем состояние на месте, чтобы не плодить «залипшие» ссылки */
@@ -2242,16 +2828,22 @@
     if (dup) { duplicateEntry(dup.getAttribute('data-dup')); return; }
 
     /* ---------- заказы ---------- */
-    if (t.closest('[data-act="add-order"]')) { openOrder(null); return; }
+    if (t.closest('[data-act="add-order"]')) { closeNotifications(); openOrder(null); return; }
 
     var oEdit = t.closest('[data-oedit]');
-    if (oEdit) { openOrder(oEdit.getAttribute('data-oedit')); return; }
+    if (oEdit) { closeNotifications(); openOrder(oEdit.getAttribute('data-oedit')); return; }
 
     var oDel = t.closest('[data-odel]');
     if (oDel) { removeOrder(oDel.getAttribute('data-odel')); return; }
 
     var oCopy = t.closest('[data-ocopy]');
     if (oCopy) { copyOrderField(oCopy.getAttribute('data-ocopy')); return; }
+
+    var snapBtn = t.closest('[data-snap]');
+    if (snapBtn) {
+      restoreSnapshot(Number(snapBtn.getAttribute('data-snap')));
+      return;
+    }
 
     var oFilter = t.closest('[data-ofilter]');
     if (oFilter) {
@@ -2263,9 +2855,16 @@
       return;
     }
 
+    var oSt = t.closest('[data-ostatus]');
+    if (oSt) {
+      setOrderStatus(oSt.getAttribute('data-id'), oSt.getAttribute('data-ostatus'));
+      return;
+    }
+
     var oCard = t.closest('[data-order]');
     if (oCard) {
       if (t.closest('.order-actions') || t.closest('a')) return;
+      closeNotifications();
       openOrder(oCard.getAttribute('data-order'));
       return;
     }
@@ -2285,6 +2884,8 @@
       var wrap = seg.closest('.seg');
       var key = wrap.getAttribute('data-seg');
       var val = seg.getAttribute('data-val');
+      /* статус заказа обрабатывается внутри модалки */
+      if (key === 'oStatus') return;
       if (key === 'theme') {
         applyTheme(val);
         $$('.seg[data-seg="theme"] button').forEach(function (b) { b.classList.toggle('on', b === seg); });
@@ -2292,6 +2893,9 @@
       }
       if (key === 'mode') state.mode = val === 'solo' ? 'solo' : 'duo';
       if (key === 'cutType') state.cutType = val === 'percent' ? 'percent' : 'first';
+      if (key === 'countOrders') state.countOrders = val !== 'off';
+      if (key === 'scanPhotos') state.scanPhotos = val !== 'off';
+      if (key === 'autoOcr') state.autoOcr = val !== 'off';
       save();
       render();
       return;
@@ -2301,6 +2905,7 @@
     if (actBtn) {
       var a = actBtn.getAttribute('data-act');
       if (a === 'export') exportJSON();
+      else if (a === 'backup') exportBackup();
       else if (a === 'csv') exportCSV();
       else if (a === 'csv-orders') exportOrdersCSV();
       else if (a === 'print-orders') printOrders();
@@ -2330,6 +2935,7 @@
       return;
     }
     if (ev.key === 'Escape') {
+      if ($('#notifDrawer')) { closeNotifications(); return; }
       if (modalRoot.classList.contains('open')) {
         if (orderEditing !== null || $('#oCustomer')) cancelOrder();
         else closeModal();
@@ -2409,6 +3015,15 @@
   $('#scrim').addEventListener('click', closeSidebar);
 
   /* тема */
+  /* уведомления */
+  var bellBtn = $('#bellBtn');
+  if (bellBtn) {
+    bellBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      openNotifications();
+    });
+  }
+
   $('#themeBtn').addEventListener('click', function () {
     var cur = document.documentElement.getAttribute('data-theme');
     applyTheme(cur === 'dark' ? 'light' : 'dark');
@@ -2437,6 +3052,9 @@
   applyTheme(getTheme());
   render();
 
+  /* первый снимок текущего состояния — точка возврата на самый крайний случай */
+  setTimeout(function () { autoSnapshot(); render(); }, 1200);
+
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     // регистрируем сразу, а не после load: иначе первый визит остаётся без офлайна
     navigator.serviceWorker.register('sw.js').catch(function () { /* офлайн-режим недоступен */ });
@@ -2448,6 +3066,10 @@
     get ui() { return ui; },
     stats: stats,
     render: render,
-    reset: resetState
+    reset: resetState,
+    save: save,
+    importJSON: importJSON,
+    exportBackup: exportBackup,
+    snapshots: snapshots
   };
 })();

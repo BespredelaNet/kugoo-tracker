@@ -113,19 +113,45 @@
   }
 
   /* ---------- сохранение файла с картинкой ---------- */
-  function save(file, meta) {
-    return shrink(file).then(function (res) {
-      var id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-      return put({
-        id: id,
-        blob: res.blob,
-        width: res.width,
-        height: res.height,
-        type: res.type,
-        name: (file.name || 'photo').slice(0, 80),
-        size: res.blob.size,
-        created: Date.now(),
-        meta: meta || null
+  /**
+   * file — File/Blob из input или буфера
+   * meta — произвольные данные
+   * opts.scan — обработать как документ (обрезка, осветление, резкость)
+   */
+  function save(file, meta, opts) {
+    opts = opts || {};
+    var prepared;
+
+    if (opts.prepared) {
+      /* файл уже обработан сканером */
+      prepared = Promise.resolve({ blob: file, width: opts.width || 0, height: opts.height || 0, type: file.type });
+    } else if (opts.scan && window.KugooScan) {
+      prepared = window.KugooScan.enhance(file, opts.scanOpts || {})
+        .catch(function () { return shrink(file); });
+    } else {
+      prepared = shrink(file);
+    }
+
+    return prepared.then(function (res) {
+      var thumbP = window.KugooScan
+        ? window.KugooScan.thumbnail(res.blob, 180).catch(function () { return null; })
+        : Promise.resolve(null);
+
+      return thumbP.then(function (thumb) {
+        var id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        return put({
+          id: id,
+          blob: res.blob,
+          thumb: thumb || null,
+          width: res.width || 0,
+          height: res.height || 0,
+          type: res.blob.type || res.type || 'image/jpeg',
+          name: (file.name || 'photo').slice(0, 80),
+          size: res.blob.size,
+          created: Date.now(),
+          scanned: !!(opts.scan && window.KugooScan),
+          meta: meta || null
+        });
       });
     });
   }

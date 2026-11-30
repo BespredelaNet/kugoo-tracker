@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 const URL_BASE = process.argv[2] || 'http://127.0.0.1:8765/';
-const CDP_PORT = Number(process.argv[3] || 9333);
+const CDP_PORT = Number(process.argv[3] || 9411);
 const OUT = path.resolve('shots');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -159,7 +159,7 @@ const base = await cdp.eval(`
 check('страница загрузилась', base.title.includes('Kugoo'), base.title);
 check('сайдбар есть', base.sidebar === true);
 check('6 пунктов меню', base.navItems === 6, 'найдено ' + base.navItems);
-check('виджеты-показатели отрисованы', base.kpis === 8, 'kpi: ' + base.kpis);
+check('виджеты-показатели отрисованы', base.kpis === 9, 'kpi: ' + base.kpis);
 check('все иконки существуют в спрайте', base.missingIcons.length === 0, base.missingIcons.join(',') || 'нет пропусков');
 check('иконки используются (' + base.usedIcons + ' из ' + base.symbols + ')', base.usedIcons > 15);
 check('нет эмодзи в тексте', base.emoji === false);

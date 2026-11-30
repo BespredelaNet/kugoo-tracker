@@ -1,4 +1,5 @@
-/* Глубокий аудит вёрстки: ищем переполнение на всех экранах и ширинах */
+/* Глубокий аудит вёрстки: переполнение, обрезка, выход за экран, квадратность календаря.
+   Проверяет все экраны + модалку заказа + панель уведомлений. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -37,6 +38,50 @@ const ev = async (expr) => {
   return r?.result?.value;
 };
 
+/* универсальная проверка контейнера */
+const AUDIT = `
+  const root = ROOTSEL;
+  const out = { overflow: [], clipped: [], outside: [], docOverflow: false };
+  function intentional(el) {
+    const cs = getComputedStyle(el);
+    if (cs.textOverflow === 'ellipsis') return true;
+    if (cs.webkitLineClamp && cs.webkitLineClamp !== 'none') return true;
+    if (cs.overflowX === 'auto' || cs.overflowX === 'scroll') return true;
+    if (cs.overflowX === 'hidden' || cs.overflowX === 'clip') return true;
+    return false;
+  }
+  out.docOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+  const all = document.querySelectorAll(root + ' *');
+  all.forEach(el => {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return;
+    if (el.clientWidth === 0) return;
+    if (el.namespaceURI === 'http://www.w3.org/2000/svg') return;
+    if (intentional(el)) return;
+    const cls = typeof el.className === 'string' ? el.className : (el.getAttribute('class') || el.tagName);
+    const short = cls.split(' ').slice(0, 2).join('.');
+    if (el.scrollWidth > el.clientWidth + 2) {
+      out.overflow.push({ el: short, sw: el.scrollWidth, cw: el.clientWidth });
+    }
+    // вертикальная обрезка текста (только у блоков с текстом)
+    const hasText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+    if (hasText && cs.overflowY === 'hidden' && el.scrollHeight > el.clientHeight + 3) {
+      out.clipped.push({ el: short, sh: el.scrollHeight, ch: el.clientHeight });
+    }
+  });
+  const vw = window.innerWidth;
+  document.querySelectorAll(root + ' *').forEach(el => {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return;
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0 && (r.right > vw + 2 || r.left < -2)) {
+      const cls = typeof el.className === 'string' ? el.className : (el.getAttribute('class') || el.tagName);
+      out.outside.push({ el: cls.split(' ').slice(0, 2).join('.'), left: Math.round(r.left), right: Math.round(r.right), vw });
+    }
+  });
+  return out;
+`;
+
 await send('Page.enable'); await send('Runtime.enable');
 await send('Page.navigate', { url: URL_BASE });
 await sleep(1400);
@@ -56,11 +101,12 @@ await ev(`
   const names = ['Иван Петров','Мария Смирнова-Кузнецова','ООО «Ромашка и партнёры»'];
   const addrs = ['Москва, улица Ленина, дом 5, корпус 2, квартира 112, подъезд 3, этаж 9',
                  'Санкт-Петербург, Невский проспект, 1', 'Екатеринбург, ул. Мира, 25'];
+  const st = ['new', 'transit', 'done'];
   for (let i = 0; i < 6; i++) {
-    s.orders.push({ id:'o'+i, date: isoL(t), customer: names[i % 3],
+    s.orders.push({ id:'o'+i, number: 'A-' + (1000 + i), date: isoL(t), customer: names[i % 3],
       phone: '+7' + (9000000000 + i * 11111111), address: addrs[i % 3],
       amount: 3500 + i * 500, note: i % 2 ? 'Домофон 1234, 3 этаж' : '',
-      photos: [], done: i % 3 === 0, created: Date.now() });
+      photos: [], status: st[i % 3], done: st[i % 3] === 'done', created: Date.now() });
   }
   s.goal = 120000; s.start = 0; s.rate = 700; s.perDay = 20;
   localStorage.setItem('kugoo.v2', JSON.stringify(s));
@@ -71,8 +117,18 @@ await sleep(1600);
 
 const VIEWS = ['dash', 'journal', 'calendar', 'orders', 'calc', 'settings'];
 const WIDTHS = [1440, 1280, 1024, 900, 768, 600, 430, 390, 360];
-
 const problems = [];
+
+function collect(w, v, res, tag) {
+  if (!res) return;
+  if (res.__error) { problems.push({ w, v: tag || v, type: 'ошибка', msg: res.__error.slice(0, 90) }); return; }
+  if (res.docOverflow) problems.push({ w, v: tag || v, type: 'скролл страницы' });
+  (res.overflow || []).slice(0, 4).forEach(o => problems.push({ w, v: tag || v, type: 'переполнение', ...o }));
+  (res.clipped || []).slice(0, 4).forEach(o => problems.push({ w, v: tag || v, type: 'обрезан текст', el: o.el + ' ' + o.sh + '>' + o.ch }));
+  (res.outside || []).slice(0, 4).forEach(o => problems.push({ w, v: tag || v, type: 'за экраном', ...o }));
+}
+
+let squareChecks = 0, squareFails = 0;
 
 for (const w of WIDTHS) {
   const h = w < 800 ? 844 : 980;
@@ -82,62 +138,63 @@ for (const w of WIDTHS) {
   for (const v of VIEWS) {
     await ev(`document.querySelector('[data-view="${v}"]').click(); return 1;`);
     await sleep(320);
+    collect(w, v, await ev(`const ROOTSEL = '#view'; ${AUDIT}`), v);
 
-    const res = await ev(`
-      const out = { overflow: [], clipped: [], outside: [], docOverflow: false };
-
-      // намеренное усечение — не баг
-      function intentional(el) {
-        const cs = getComputedStyle(el);
-        if (cs.textOverflow === 'ellipsis') return true;
-        if (cs.webkitLineClamp && cs.webkitLineClamp !== 'none') return true;
-        if (cs.overflowX === 'auto' || cs.overflowX === 'scroll') return true;
-        if (cs.overflowX === 'hidden' || cs.overflowX === 'clip') return true;
-        return false;
+    /* календарь: ячейки должны быть квадратными */
+    if (v === 'calendar') {
+      const sq = await ev(`
+        const cells = [...document.querySelectorAll('.cal-day:not(.blank)')];
+        if (!cells.length) return { n: 0 };
+        const bad = [];
+        cells.forEach(c => {
+          const r = c.getBoundingClientRect();
+          if (Math.abs(r.width - r.height) > 1.5) bad.push(Math.round(r.width) + 'x' + Math.round(r.height));
+        });
+        const r0 = cells[0].getBoundingClientRect();
+        const grid = document.querySelector('.cal-grid');
+        return { n: cells.length, bad: bad.slice(0, 3), w: Math.round(r0.width), h: Math.round(r0.height),
+          gridScroll: grid.scrollWidth, gridClient: grid.clientWidth };
+      `);
+      squareChecks++;
+      if (sq.n && (sq.bad.length || sq.gridScroll > sq.gridClient + 2)) {
+        squareFails++;
+        problems.push({ w, v: 'calendar', type: 'календарь не квадратный',
+          el: (sq.bad[0] || sq.gridScroll + '>' + sq.gridClient) + ' (ячеек ' + sq.n + ')' });
       }
-
-      out.docOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
-
-      const all = document.querySelectorAll('#view *, .sidebar *, .topbar *');
-      all.forEach(el => {
-        const cs = getComputedStyle(el);
-        if (cs.display === 'none' || cs.visibility === 'hidden') return;
-        if (el.clientWidth === 0) return;
-        // у SVG-элементов clientWidth/scrollWidth не отражают реальную геометрию
-        if (el.namespaceURI === 'http://www.w3.org/2000/svg') return;
-        if (intentional(el)) return;
-        if (el.scrollWidth > el.clientWidth + 2) {
-          const cls = typeof el.className === 'string' ? el.className : (el.getAttribute('class') || el.tagName);
-          out.overflow.push({ el: cls.split(' ').slice(0, 2).join('.'), sw: el.scrollWidth, cw: el.clientWidth });
-        }
-      });
-
-      const vw = window.innerWidth;
-      document.querySelectorAll('#view *').forEach(el => {
-        const cs = getComputedStyle(el);
-        if (cs.display === 'none' || cs.visibility === 'hidden') return;
-        const r = el.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0 && (r.right > vw + 2 || r.left < -2)) {
-          const cls = typeof el.className === 'string' ? el.className : (el.getAttribute('class') || el.tagName);
-          out.outside.push({ el: cls.split(' ').slice(0, 2).join('.'), left: Math.round(r.left), right: Math.round(r.right), vw });
-        }
-      });
-
-      return out;
-    `);
-
-    if (res && !res.__error) {
-      if (res.docOverflow) problems.push({ w, v, type: 'скролл страницы' });
-      (res.overflow || []).slice(0, 5).forEach(o => problems.push({ w, v, type: 'переполнение', ...o }));
-      (res.outside || []).slice(0, 5).forEach(o => problems.push({ w, v, type: 'за экраном', ...o }));
-    } else if (res && res.__error) {
-      problems.push({ w, v, type: 'ошибка', msg: res.__error.slice(0, 80) });
     }
   }
+
+  /* модалка заказа + OCR-блок */
+  await ev(`document.querySelector('[data-view="orders"]').click(); return 1;`);
+  await sleep(250);
+  await ev(`document.querySelector('[data-act="add-order"]').click(); return 1;`);
+  await sleep(450);
+  await ev(`
+    const box = document.querySelector('#ocrBox');
+    if (box) { box.hidden = false; }
+    const t = document.querySelector('#ocrText'); if (t) t.textContent = 'Распознаю текст накладной…';
+    const f = document.querySelector('#ocrFound');
+    if (f) f.innerHTML = '<b>Распознано:</b> номер A-1024 · адрес Москва, ул. Ленина, д. 5, кв. 12 · телефон +7 999 123-45-67 · сумма 4 200 ₽ · дата 15.03.2027';
+    const b = document.querySelector('#ocrBar'); if (b) b.style.width = '72%';
+    return 1;
+  `);
+  await sleep(350);
+  collect(w, 'modal', await ev(`const ROOTSEL = '.modal'; ${AUDIT}`), 'модалка заказа');
+  await ev(`document.querySelector('.modal [data-close]').click(); return 1;`);
+  await sleep(250);
+
+  /* панель уведомлений */
+  await ev(`document.querySelector('#bellBtn').click(); return 1;`);
+  await sleep(400);
+  collect(w, 'notif', await ev(`const ROOTSEL = '#notifDrawer'; ${AUDIT}`), 'уведомления');
+  await ev(`document.querySelector('#notifClose').click(); return 1;`);
+  await sleep(200);
 }
 
+console.log('Квадратность календаря: проверено ' + squareChecks + ' ширин, провалов ' + squareFails);
+
 if (!problems.length) {
-  console.log('ЧИСТО: переполнений нет на всех ширинах и экранах');
+  console.log('ЧИСТО: переполнений, обрезки и выхода за экран нет на всех ширинах и экранах');
 } else {
   console.log('Найдено проблем: ' + problems.length + '\n');
   const seen = new Set();
@@ -151,4 +208,4 @@ if (!problems.length) {
 
 ws.close(); chrome.kill(); await sleep(200);
 try { fs.rmSync(profile, { recursive: true, force: true }); } catch {}
-process.exit(0);
+process.exit(problems.length ? 1 : 0);

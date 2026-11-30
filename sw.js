@@ -1,11 +1,13 @@
 /* Kugoo · Накопления — service worker */
-const CACHE = 'kugoo-v2.4.1';
+const CACHE = 'kugoo-v2.5.0';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=2.4',
-  './app.js?v=2.4',
-  './photos.js?v=2.4',
+  './styles.css?v=2.5',
+  './app.js?v=2.5',
+  './photos.js?v=2.5',
+  './scan.js?v=2.5',
+  './ocr.js?v=2.5',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
@@ -43,6 +45,23 @@ self.addEventListener('fetch', (e) => {
           return res;
         })
         .catch(() => caches.match('./index.html').then((r) => r || caches.match('./')))
+    );
+    return;
+  }
+
+  // движок распознавания: сначала кэш — это 6 МБ, незачем тянуть каждый раз
+  if (url.pathname.indexOf('/vendor/tesseract/') > -1) {
+    e.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        });
+      })
     );
     return;
   }
