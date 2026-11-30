@@ -1,10 +1,11 @@
 /* Kugoo · Накопления — service worker */
-const CACHE = 'kugoo-v2.3.0';
+const CACHE = 'kugoo-v2.4.0';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=2.3',
-  './app.js?v=2.3',
+  './styles.css?v=2.4',
+  './app.js?v=2.4',
+  './photos.js?v=2.4',
   './manifest.json',
   './icon.svg',
   './icon-192.png',

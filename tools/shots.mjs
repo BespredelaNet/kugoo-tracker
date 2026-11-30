@@ -78,7 +78,7 @@ await ev(`
     });
     n++;
   }
-  s.goal = 120000; s.start = 8000; s.deadline = '2027-06-30'; s.shiftsPerWeek = 3;
+  s.goal = 120000; s.start = 8000; s.deadline = '2027-02-25'; s.shiftsPerWeek = 3;
   s.mode = 'duo'; s.cutType = 'first'; s.cut = 2000;
   localStorage.setItem('kugoo.v2', JSON.stringify(s));
   location.reload();

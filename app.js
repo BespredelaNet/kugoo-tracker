@@ -76,7 +76,7 @@
   /* ---------- состояние ---------- */
   var DEFAULTS = {
     goal: 120000,
-    deadline: '2027-10-20',
+    deadline: '2027-02-25',
     start: 0,
     mode: 'duo',
     cutType: 'first',
@@ -86,7 +86,8 @@
     rate: 700,
     perDay: 20,
     calcDate: '',
-    entries: []
+    entries: [],
+    orders: []
   };
 
   var state = load();
@@ -95,7 +96,9 @@
     calMonth: new Date(today().getFullYear(), today().getMonth(), 1),
     query: '',
     sort: 'new',
-    month: 'all'
+    month: 'all',
+    orderQuery: '',
+    orderFilter: 'all'
   };
 
   function load() {
@@ -111,6 +114,8 @@
         });
         if (!Array.isArray(s.entries)) s.entries = [];
         s.entries = s.entries.filter(function (e) { return e && e.date; }).map(normalizeEntry);
+        if (!Array.isArray(s.orders)) s.orders = [];
+        s.orders = s.orders.filter(function (o) { return o && o.id; }).map(normalizeOrder);
         return s;
       } catch (e) { /* битые данные — пробуем старый формат */ }
     }
@@ -150,6 +155,22 @@
       mode: mode,
       cut: cut,
       note: String(e.note || '').slice(0, 160)
+    };
+  }
+
+  function normalizeOrder(o) {
+    var phones = String(o.phone || '').replace(/[^\d+]/g, '');
+    return {
+      id: o.id || uid(),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : iso(today()),
+      customer: String(o.customer || '').slice(0, 80),
+      phone: phones.slice(0, 20),
+      address: String(o.address || '').slice(0, 240),
+      amount: Math.max(0, num(o.amount)),
+      note: String(o.note || '').slice(0, 240),
+      photos: Array.isArray(o.photos) ? o.photos.filter(function (p) { return typeof p === 'string'; }).slice(0, 12) : [],
+      done: !!o.done,
+      created: num(o.created) || Date.now()
     };
   }
 
@@ -438,6 +459,29 @@
     html += '<div class="stack">' + weekCard + duoCard + '</div>';
 
     html += '</div>';
+
+    /* АКТИВНЫЕ ЗАКАЗЫ — быстрый доступ с обзора */
+    var activeOrders = state.orders.filter(function (o) { return !o.done; });
+    if (state.orders.length) {
+      html += '<section class="card">' +
+        '<div class="card-head">' +
+          '<div><h2>Заказы в работе</h2><p>' +
+            (activeOrders.length ? activeOrders.length + ' ' + plural(activeOrders.length, 'заказ ждёт', 'заказа ждут', 'заказов ждут') : 'все выполнены') +
+          '</p></div>' +
+          '<div class="head-actions">' +
+            '<button class="btn sm" data-view="orders">Все заказы' + icon('arrow-right') + '</button>' +
+            '<button class="btn sm primary" data-act="add-order">' + icon('plus') + 'Заказ</button>' +
+          '</div>' +
+        '</div>' +
+        (activeOrders.length
+          ? '<div class="orders">' + activeOrders.slice(0, 4).map(orderCard).join('') + '</div>'
+          : '<div class="empty" style="padding:22px 12px">' +
+              '<span class="empty-ico">' + icon('check') + '</span>' +
+              '<b>Все заказы выполнены</b>' +
+              '<p>Красавчик. Новые появятся здесь.</p>' +
+            '</div>') +
+      '</section>';
+    }
 
     /* RECENT */
     var recent = s.list.slice(-5).reverse();
@@ -896,6 +940,173 @@
   }
 
   /* ============================================================
+     РЕНДЕР: ЗАКАЗЫ (адреса, телефоны, фото накладных)
+     ============================================================ */
+  function orderStats() {
+    var list = state.orders.slice().sort(function (a, b) {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+    });
+    var done = 0, sum = 0, photos = 0;
+    list.forEach(function (o) {
+      if (o.done) done++;
+      sum += num(o.amount);
+      photos += o.photos.length;
+    });
+    return { list: list, total: list.length, done: done, active: list.length - done, sum: sum, photos: photos };
+  }
+
+  function filteredOrders() {
+    var s = orderStats();
+    var q = ui.orderQuery.trim().toLowerCase();
+    var list = s.list.filter(function (o) {
+      if (ui.orderFilter === 'active' && o.done) return false;
+      if (ui.orderFilter === 'done' && !o.done) return false;
+      if (!q) return true;
+      var hay = [o.customer, o.address, o.phone, o.note, o.date].join(' ').toLowerCase();
+      return hay.indexOf(q) > -1;
+    });
+    return { s: s, list: list, q: q };
+  }
+
+  function viewOrders() {
+    var d = filteredOrders();
+    var s = d.s;
+
+    var html = '<section class="card">' +
+      '<div class="card-head">' +
+        '<div><h2>Заказы</h2><p>Адреса, телефоны и фото накладных</p></div>' +
+        '<div class="head-actions">' +
+          '<div class="search">' + icon('search') +
+            '<input type="search" id="oSearch" placeholder="Поиск: адрес, телефон, имя" value="' + esc(ui.orderQuery) + '">' +
+          '</div>' +
+          '<button class="btn primary" data-act="add-order">' + icon('plus') + 'Добавить</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="jsum">' +
+        '<span class="pill">' + icon('package') + 'всего <b>' + s.total + '</b></span>' +
+        '<span class="pill accent">' + icon('clock') + 'в работе <b>' + s.active + '</b></span>' +
+        '<span class="pill green">' + icon('check') + 'выполнено <b>' + s.done + '</b></span>' +
+        '<span class="pill">' + icon('camera') + 'фото <b>' + s.photos + '</b></span>' +
+        (s.sum > 0 ? '<span class="pill green">' + icon('wallet') + 'сумма <b>' + money(s.sum) + '</b></span>' : '') +
+      '</div>';
+
+    if (s.total > 0) {
+      html += '<div class="filters">' +
+        '<button class="chip' + (ui.orderFilter === 'all' ? ' on' : '') + '" data-ofilter="all">Все</button>' +
+        '<button class="chip' + (ui.orderFilter === 'active' ? ' on' : '') + '" data-ofilter="active">В работе</button>' +
+        '<button class="chip' + (ui.orderFilter === 'done' ? ' on' : '') + '" data-ofilter="done">Выполненные</button>' +
+        '<div class="filters-spacer"></div>' +
+        '<button class="btn sm" data-act="print-orders" title="Печать заказов">' + icon('printer') + '</button>' +
+        '<button class="btn sm" data-act="csv-orders" title="Скачать CSV">' + icon('table') + '</button>' +
+      '</div>';
+    }
+
+    html += '<div id="ordersList">' + ordersListHTML(d) + '</div>';
+    html += '</section>';
+    return html;
+  }
+
+  function ordersListHTML(d) {
+    if (!d.list.length) {
+      var searching = d.q || ui.orderFilter !== 'all';
+      return '<div class="empty">' +
+        '<span class="empty-ico">' + icon(searching ? 'search' : 'package') + '</span>' +
+        '<b>' + (searching ? 'Ничего не найдено' : 'Заказов пока нет') + '</b>' +
+        '<p>' + (searching
+          ? 'Попробуй другой запрос или сбрось фильтр.'
+          : 'Добавь заказ: адрес, телефон заказчика и фото накладной — всё будет под рукой.') + '</p>' +
+        (searching
+          ? '<button class="btn" data-ofilter="all">Сбросить фильтр</button>'
+          : '<button class="btn primary" data-act="add-order">' + icon('plus') + 'Первый заказ</button>') +
+      '</div>';
+    }
+    return '<div class="orders">' + d.list.map(orderCard).join('') + '</div>';
+  }
+
+  /* обновляем только список — поле поиска не теряет фокус */
+  function refreshOrdersList() {
+    var box = $('#ordersList');
+    if (!box) return;
+    var d = filteredOrders();
+    box.innerHTML = ordersListHTML(d);
+    hydrateThumbs();
+  }
+
+  function orderCard(o) {
+    var firstPhoto = o.photos[0];
+    var hasPhone = o.phone.replace(/\D/g, '').length >= 5;
+
+    return '<article class="order-card' + (o.done ? ' is-done' : '') + '" data-order="' + esc(o.id) + '">' +
+      '<div class="order-thumb' + (firstPhoto ? '' : ' no-photo') + '" data-thumb="' + esc(firstPhoto || '') + '">' +
+        (firstPhoto
+          ? '<span class="thumb-load">' + icon('camera') + '</span>'
+          : icon('package')) +
+        (o.photos.length > 1 ? '<span class="photo-count">' + icon('camera') + o.photos.length + '</span>' : '') +
+        (o.done ? '<span class="done-mark">' + icon('check') + '</span>' : '') +
+      '</div>' +
+      '<div class="order-body">' +
+        '<div class="order-top">' +
+          '<b class="order-name">' + (o.customer ? esc(o.customer) : 'Без имени') + '</b>' +
+          '<span class="order-amt">' + (o.amount > 0 ? money(o.amount) : '') + '</span>' +
+        '</div>' +
+        (o.address
+          ? '<div class="order-line">' + icon('pin') + '<span>' + esc(o.address) + '</span></div>'
+          : '') +
+        (o.phone
+          ? '<div class="order-line">' + icon('phone') + '<span>' + esc(formatPhone(o.phone)) + '</span></div>'
+          : '') +
+        (o.note
+          ? '<div class="order-line order-note">' + icon('journal') + '<span>' + esc(o.note) + '</span></div>'
+          : '') +
+        '<div class="order-meta">' +
+          '<span>' + humanDate(o.date) + '</span>' +
+          (o.done ? '<span class="tag done">выполнен</span>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="order-actions">' +
+        (hasPhone ? '<a class="icon-btn" href="tel:' + esc(o.phone) + '" aria-label="Позвонить" title="Позвонить">' + icon('phone') + '</a>' : '') +
+        (o.address ? '<a class="icon-btn" href="https://yandex.ru/maps/?text=' + encodeURIComponent(o.address) + '" target="_blank" rel="noopener" aria-label="Открыть на карте" title="Открыть на карте">' + icon('pin') + '</a>' : '') +
+        '<button class="icon-btn" data-ocopy="' + esc(o.id) + '" aria-label="Копировать адрес" title="Копировать адрес">' + icon('copy') + '</button>' +
+        '<button class="icon-btn" data-oedit="' + esc(o.id) + '" aria-label="Изменить" title="Изменить">' + icon('pencil') + '</button>' +
+        '<button class="icon-btn danger" data-odel="' + esc(o.id) + '" aria-label="Удалить" title="Удалить">' + icon('trash') + '</button>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function formatPhone(p) {
+    var d = String(p || '').replace(/\D/g, '');
+    if (d.length === 11 && (d[0] === '7' || d[0] === '8')) {
+      return '+7 (' + d.slice(1, 4) + ') ' + d.slice(4, 7) + '-' + d.slice(7, 9) + '-' + d.slice(9, 11);
+    }
+    if (d.length === 10) {
+      return '+7 (' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6, 8) + '-' + d.slice(8, 10);
+    }
+    return p;
+  }
+
+  /* подгружаем картинки из IndexedDB после рендера */
+  var thumbCache = {};
+  function hydrateThumbs() {
+    if (!window.KugooPhotos) return;
+    $$('[data-thumb]').forEach(function (el) {
+      var id = el.getAttribute('data-thumb');
+      if (!id) return;
+      if (thumbCache[id]) {
+        el.innerHTML = '<img src="' + thumbCache[id] + '" alt="Накладная">';
+        return;
+      }
+      window.KugooPhotos.get(id).then(function (rec) {
+        if (!rec || !rec.blob) { el.classList.add('no-photo'); return; }
+        var url = URL.createObjectURL(rec.blob);
+        thumbCache[id] = url;
+        el.innerHTML = '<img src="' + url + '" alt="Накладная">';
+        el.classList.remove('no-photo');
+      }).catch(function () { /* нет фото */ });
+    });
+  }
+
+  /* ============================================================
      РЕНДЕР: НАСТРОЙКИ
      ============================================================ */
   function viewSettings() {
@@ -999,6 +1210,7 @@
     dash: ['Обзор', 'Прогресс, смены и прогноз'],
     journal: ['Журнал', 'Все собранные средства'],
     calendar: ['Календарь', 'Смены по дням'],
+    orders: ['Заказы', 'Адреса, телефоны и накладные'],
     calc: ['Калькулятор', 'Сколько заказов и когда финиш'],
     settings: ['Настройки', 'Цель, суммы и доли']
   };
@@ -1015,12 +1227,15 @@
     });
 
     $('#navCount').textContent = s.n;
+    var navO = $('#navOrders');
+    if (navO) navO.textContent = state.orders.filter(function (o) { return !o.done; }).length;
     $('#sideLeft').textContent = money(s.left);
     $('#sidePct').textContent = Math.round(s.pct) + '%';
     $('#sideBar').style.width = s.pct.toFixed(1) + '%';
 
     if (ui.view === 'journal') view.innerHTML = viewJournal();
     else if (ui.view === 'calendar') view.innerHTML = viewCalendar();
+    else if (ui.view === 'orders') view.innerHTML = viewOrders();
     else if (ui.view === 'calc') view.innerHTML = viewCalc();
     else if (ui.view === 'settings') view.innerHTML = viewSettings();
     else view.innerHTML = viewDash();
@@ -1040,6 +1255,13 @@
           refreshJournalList();
         });
       }
+    }
+
+    if (ui.view === 'orders') {
+      hydrateThumbs();
+    }
+    if (ui.view === 'dash' && state.orders.length) {
+      hydrateThumbs();
     }
 
     bindEntries();
@@ -1226,6 +1448,309 @@
     return isFinite(n) ? n : 0;
   }
 
+  /* ============================================================
+     МОДАЛКА ЗАКАЗА
+     ============================================================ */
+  var orderEditing = null;
+  var orderPhotos = [];     // id фото, привязанных к форме
+  var newPhotoIds = [];     // добавленные в этой сессии — удаляем при отмене
+
+  function openOrder(id) {
+    var existing = id ? state.orders.filter(function (o) { return o.id === id; })[0] : null;
+    orderEditing = existing ? existing.id : null;
+    orderPhotos = existing ? existing.photos.slice() : [];
+    newPhotoIds = [];
+
+    var o = existing || normalizeOrder({ date: iso(today()) });
+    var d = fromISO(o.date);
+
+    modalRoot.innerHTML = '<div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="oTitle">' +
+      '<div class="modal-head">' +
+        '<div><h3 id="oTitle">' + (existing ? 'Заказ' : 'Новый заказ') + '</h3>' +
+        '<p>' + WEEKDAYS_FULL[d.getDay()] + ', ' + humanDate(o.date) + '</p></div>' +
+        '<button class="icon-btn" data-close aria-label="Закрыть">' + icon('x') + '</button>' +
+      '</div>' +
+
+      /* фото */
+      '<div class="field"><span>Фото накладной</span>' +
+        '<div class="dropzone" id="dropZone" tabindex="0">' +
+          '<span class="dz-ico">' + icon('camera') + '</span>' +
+          '<b>Нажми или перетащи фото</b>' +
+          '<small>Можно вставить из буфера (Ctrl+V). До 12 штук.</small>' +
+          '<input type="file" id="photoInput" accept="image/*" multiple hidden>' +
+        '</div>' +
+        '<div class="photo-grid" id="photoGrid"></div>' +
+      '</div>' +
+
+      '<div class="form-grid">' +
+        '<label class="field"><span>Заказчик</span>' +
+          '<input type="text" id="oCustomer" maxlength="80" placeholder="Имя" value="' + esc(o.customer) + '">' +
+        '</label>' +
+        '<label class="field"><span>Телефон</span>' +
+          '<input type="tel" id="oPhone" maxlength="20" inputmode="tel" placeholder="+7 999 123-45-67" value="' + esc(o.phone) + '">' +
+        '</label>' +
+      '</div>' +
+
+      '<label class="field"><span>Адрес</span>' +
+        '<input type="text" id="oAddress" maxlength="240" placeholder="улица, дом, квартира" value="' + esc(o.address) + '">' +
+      '</label>' +
+
+      '<div class="form-grid">' +
+        '<label class="field"><span>Сумма, ₽</span>' +
+          '<input type="text" id="oAmount" inputmode="numeric" placeholder="0" value="' + (o.amount ? nf.format(o.amount) : '') + '">' +
+        '</label>' +
+        '<label class="field"><span>Дата</span>' +
+          '<input type="date" id="oDate" value="' + esc(o.date) + '">' +
+        '</label>' +
+      '</div>' +
+
+      '<label class="field"><span>Заметка</span>' +
+        '<input type="text" id="oNote" maxlength="240" placeholder="что взять, этаж, домофон…" value="' + esc(o.note) + '">' +
+      '</label>' +
+
+      '<label class="check-row"><input type="checkbox" id="oDone"' + (o.done ? ' checked' : '') + '>' +
+        '<span>' + icon('check') + 'Заказ выполнен</span></label>' +
+
+      '<div class="modal-actions">' +
+        '<button class="btn primary" data-osave>' + icon('check') + 'Сохранить</button>' +
+        (existing ? '<button class="btn danger" data-oremove>' + icon('trash') + 'Удалить</button>' : '') +
+        '<button class="btn ghost" data-close>Отмена</button>' +
+      '</div>' +
+    '</div>';
+
+    modalRoot.classList.add('open');
+    document.body.style.overflow = 'hidden';
+
+    var dropZone = $('#dropZone');
+    var input = $('#photoInput');
+
+    function renderPhotos() {
+      var grid = $('#photoGrid');
+      if (!orderPhotos.length) { grid.innerHTML = ''; return; }
+      grid.innerHTML = orderPhotos.map(function (pid, i) {
+        return '<figure class="photo-item" data-pid="' + esc(pid) + '">' +
+          '<span class="photo-load">' + icon('image') + '</span>' +
+          '<button type="button" class="photo-del" data-pdel="' + esc(pid) + '" aria-label="Удалить фото">' + icon('x') + '</button>' +
+        '</figure>';
+      }).join('');
+      orderPhotos.forEach(function (pid) {
+        window.KugooPhotos.get(pid).then(function (rec) {
+          if (!rec || !rec.blob) return;
+          var fig = $('[data-pid="' + pid + '"]');
+          if (!fig) return;
+          var url = URL.createObjectURL(rec.blob);
+          fig.innerHTML = '<img src="' + url + '" alt="Накладная" data-open-photo="' + esc(pid) + '">' +
+            '<button type="button" class="photo-del" data-pdel="' + esc(pid) + '" aria-label="Удалить фото">' + icon('x') + '</button>';
+        }).catch(function () { /* ignore */ });
+      });
+    }
+
+    function addFiles(files) {
+      if (!files || !files.length) return;
+      if (!window.KugooPhotos || !window.KugooPhotos.available) {
+        toast('Браузер не поддерживает хранение фото');
+        return;
+      }
+      var room = 12 - orderPhotos.length;
+      if (room <= 0) { toast('Максимум 12 фото на заказ'); return; }
+      var list = Array.prototype.slice.call(files).filter(function (f) {
+        return /^image\//.test(f.type || '');
+      }).slice(0, room);
+
+      if (!list.length) { toast('Это не изображения'); return; }
+
+      var done = 0;
+      list.forEach(function (f) {
+        window.KugooPhotos.save(f, { order: orderEditing }).then(function (rec) {
+          orderPhotos.push(rec.id);
+          newPhotoIds.push(rec.id);
+          renderPhotos();
+        }).catch(function (e) {
+          toast('Не удалось добавить фото');
+        }).then(function () {
+          done++;
+          if (done === list.length) toast('Фото добавлено: ' + list.length);
+        });
+      });
+    }
+
+    dropZone.addEventListener('click', function () { input.click(); });
+    dropZone.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
+    });
+    input.addEventListener('change', function () {
+      addFiles(input.files);
+      input.value = '';
+    });
+
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      dropZone.addEventListener(ev, function (e) {
+        e.preventDefault(); e.stopPropagation();
+        dropZone.classList.add('over');
+      });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      dropZone.addEventListener(ev, function (e) {
+        e.preventDefault(); e.stopPropagation();
+        dropZone.classList.remove('over');
+      });
+    });
+    dropZone.addEventListener('drop', function (e) {
+      if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files);
+    });
+
+    function onPaste(e) {
+      if (!modalRoot.classList.contains('open')) return;
+      var items = (e.clipboardData && e.clipboardData.items) || [];
+      var files = [];
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.indexOf('image') === 0) {
+          var f = items[i].getAsFile();
+          if (f) files.push(f);
+        }
+      }
+      if (files.length) { e.preventDefault(); addFiles(files); }
+    }
+    document.addEventListener('paste', onPaste);
+    modalRoot._onPaste = onPaste;
+
+    modalRoot.addEventListener('click', function (e) {
+      var pd = e.target.closest('[data-pdel]');
+      if (pd) {
+        var pid = pd.getAttribute('data-pdel');
+        orderPhotos = orderPhotos.filter(function (x) { return x !== pid; });
+        var ni = newPhotoIds.indexOf(pid);
+        if (ni > -1) { newPhotoIds.splice(ni, 1); window.KugooPhotos.del(pid).catch(function () {}); }
+        renderPhotos();
+        return;
+      }
+      var op = e.target.closest('[data-open-photo]');
+      if (op) { openPhotoViewer(op.getAttribute('data-open-photo')); return; }
+    });
+
+    $$('[data-close]', modalRoot).forEach(function (b) {
+      b.addEventListener('click', function () { cancelOrder(); });
+    });
+    modalRoot.addEventListener('mousedown', function (ev) {
+      if (ev.target === modalRoot) cancelOrder();
+    });
+
+    $('[data-osave]', modalRoot).addEventListener('click', function () {
+      var amount = Math.max(0, Math.round(parseNum($('#oAmount').value)));
+      var data = normalizeOrder({
+        id: orderEditing || ('o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
+        date: $('#oDate').value || iso(today()),
+        customer: $('#oCustomer').value.trim(),
+        phone: $('#oPhone').value.trim(),
+        address: $('#oAddress').value.trim(),
+        amount: amount,
+        note: $('#oNote').value.trim(),
+        photos: orderPhotos,
+        done: $('#oDone').checked,
+        created: existing ? existing.created : Date.now()
+      });
+
+      if (!data.customer && !data.address && !data.phone && !orderPhotos.length) {
+        toast('Заполни хотя бы адрес или добавь фото');
+        return;
+      }
+
+      if (orderEditing) {
+        state.orders = state.orders.map(function (x) { return x.id === orderEditing ? data : x; });
+      } else {
+        state.orders.push(data);
+      }
+      save();
+      finishOrderModal();
+      render();
+      toast(orderEditing ? 'Заказ обновлён' : 'Заказ добавлен');
+    });
+
+    var rm = $('[data-oremove]', modalRoot);
+    if (rm) rm.addEventListener('click', function () {
+      removeOrder(orderEditing);
+      finishOrderModal();
+    });
+
+    renderPhotos();
+    setTimeout(function () { $('#oCustomer').focus(); }, 80);
+  }
+
+  function finishOrderModal() {
+    if (modalRoot._onPaste) {
+      document.removeEventListener('paste', modalRoot._onPaste);
+      modalRoot._onPaste = null;
+    }
+    closeModal();
+    orderEditing = null;
+    orderPhotos = [];
+    newPhotoIds = [];
+  }
+
+  function cancelOrder() {
+    // фото, добавленные в отменённой форме, не должны остаться мусором
+    newPhotoIds.forEach(function (pid) {
+      window.KugooPhotos.del(pid).catch(function () {});
+    });
+    newPhotoIds = [];
+    finishOrderModal();
+  }
+
+  function removeOrder(id) {
+    var idx = state.orders.findIndex(function (o) { return o.id === id; });
+    if (idx < 0) return;
+    var removed = state.orders[idx];
+    state.orders.splice(idx, 1);
+    save();
+    render();
+    toast('Заказ удалён', {
+      label: 'Отменить',
+      run: function () {
+        state.orders.push(removed);
+        save();
+        render();
+        toast('Восстановлено');
+      }
+    });
+  }
+
+  function copyOrderField(id) {
+    var o = state.orders.filter(function (x) { return x.id === id; })[0];
+    if (!o) return;
+    var text = [o.customer, o.address, o.phone].filter(Boolean).join(', ');
+    if (!text) { toast('Нечего копировать'); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast('Скопировано: ' + text.slice(0, 40));
+      }).catch(function () { toast('Не удалось скопировать'); });
+    } else {
+      toast('Копирование не поддерживается');
+    }
+  }
+
+  /* просмотр фото */
+  function openPhotoViewer(pid) {
+    if (!window.KugooPhotos) return;
+    window.KugooPhotos.get(pid).then(function (rec) {
+      if (!rec || !rec.blob) return;
+      var url = URL.createObjectURL(rec.blob);
+      var box = document.createElement('div');
+      box.className = 'lightbox';
+      box.innerHTML = '<img src="' + url + '" alt="Накладная"><button class="lightbox-close" aria-label="Закрыть">' + icon('x') + '</button>';
+      document.body.appendChild(box);
+      function shut() {
+        URL.revokeObjectURL(url);
+        box.remove();
+        document.removeEventListener('keydown', onKey);
+      }
+      function onKey(e) { if (e.key === 'Escape') shut(); }
+      box.addEventListener('click', function (e) {
+        if (e.target === box || e.target.closest('.lightbox-close')) shut();
+      });
+      document.addEventListener('keydown', onKey);
+    });
+  }
+
   function closeModal() {
     modalRoot.classList.remove('open');
     modalRoot.innerHTML = '';
@@ -1270,6 +1795,123 @@
   }
 
   /* ============================================================
+     КОМАНДНАЯ ПАЛИТРА (Ctrl+K)
+     ============================================================ */
+  var PALETTE_ITEMS = [
+    { id: 'v-dash', icon: 'dash', title: 'Обзор', hint: 'прогресс и прогноз', run: function () { setView('dash'); } },
+    { id: 'v-journal', icon: 'journal', title: 'Журнал', hint: 'все смены', run: function () { setView('journal'); } },
+    { id: 'v-calendar', icon: 'calendar', title: 'Календарь', hint: 'смены по дням', run: function () { setView('calendar'); } },
+    { id: 'v-orders', icon: 'package', title: 'Заказы', hint: 'адреса и накладные', run: function () { setView('orders'); } },
+    { id: 'v-calc', icon: 'calc', title: 'Калькулятор', hint: 'сколько заказов до цели', run: function () { setView('calc'); } },
+    { id: 'v-settings', icon: 'settings', title: 'Настройки', hint: 'цель и суммы', run: function () { setView('settings'); } },
+    { id: 'a-shift', icon: 'plus', title: 'Добавить смену', hint: 'новая запись в журнал', run: function () { openEntry(null); } },
+    { id: 'a-order', icon: 'package', title: 'Добавить заказ', hint: 'адрес, телефон, фото', run: function () { openOrder(null); } },
+    { id: 'a-csv', icon: 'table', title: 'Скачать CSV смен', hint: 'для Excel', run: exportCSV },
+    { id: 'a-csv-o', icon: 'table', title: 'Скачать CSV заказов', hint: 'для Excel', run: exportOrdersCSV },
+    { id: 'a-print', icon: 'printer', title: 'Печать отчёта', hint: 'накопления в PDF', run: printReport },
+    { id: 'a-print-o', icon: 'printer', title: 'Печать заказов', hint: 'список с адресами', run: printOrders },
+    { id: 'a-export', icon: 'download', title: 'Экспорт JSON', hint: 'резервная копия', run: exportJSON },
+    { id: 'a-theme', icon: 'moon', title: 'Сменить тему', hint: 'тёмная / светлая', run: function () {
+      var cur = document.documentElement.getAttribute('data-theme');
+      applyTheme(cur === 'dark' ? 'light' : 'dark');
+      var segs = $$('.seg[data-seg="theme"] button');
+      segs.forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-val') === (cur === 'dark' ? 'light' : 'dark')); });
+      toast('Тема: ' + (cur === 'dark' ? 'светлая' : 'тёмная'));
+    } }
+  ];
+
+  function openPalette() {
+    if ($('#palette')) return;
+    var box = document.createElement('div');
+    box.id = 'palette';
+    box.className = 'palette-root';
+    box.innerHTML = '<div class="palette" role="dialog" aria-modal="true" aria-label="Команды">' +
+      '<div class="palette-input">' + icon('search') +
+        '<input type="text" id="palInput" placeholder="Что сделать? Начни печатать…" autocomplete="off">' +
+        '<kbd>Esc</kbd>' +
+      '</div>' +
+      '<div class="palette-list" id="palList"></div>' +
+      '<div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> выбор</span><span><kbd>Enter</kbd> выполнить</span></div>' +
+    '</div>';
+    document.body.appendChild(box);
+    document.body.style.overflow = 'hidden';
+
+    var input = $('#palInput');
+    var listEl = $('#palList');
+    var active = 0;
+    var shown = PALETTE_ITEMS.slice();
+
+    function renderList() {
+      if (!shown.length) {
+        listEl.innerHTML = '<div class="palette-empty">Ничего не нашлось</div>';
+        return;
+      }
+      listEl.innerHTML = shown.map(function (it, i) {
+        return '<button type="button" class="palette-item' + (i === active ? ' on' : '') + '" data-pi="' + i + '">' +
+          '<span class="pi-ico">' + icon(it.icon) + '</span>' +
+          '<span class="pi-text"><b>' + esc(it.title) + '</b><small>' + esc(it.hint) + '</small></span>' +
+        '</button>';
+      }).join('');
+    }
+
+    function filter() {
+      var q = input.value.trim().toLowerCase();
+      shown = !q ? PALETTE_ITEMS.slice() : PALETTE_ITEMS.filter(function (it) {
+        return (it.title + ' ' + it.hint).toLowerCase().indexOf(q) > -1;
+      });
+      active = 0;
+      renderList();
+    }
+
+    function runAt(i) {
+      var it = shown[i];
+      if (!it) return;
+      closePalette();
+      setTimeout(function () { it.run(); }, 40);
+    }
+
+    function closePalette() {
+      document.body.style.overflow = '';
+      box.remove();
+      document.removeEventListener('keydown', onKey, true);
+    }
+    box._close = closePalette;
+
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); closePalette(); return; }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        active = Math.min(shown.length - 1, active + 1);
+        renderList();
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        active = Math.max(0, active - 1);
+        renderList();
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runAt(active);
+      }
+    }
+    document.addEventListener('keydown', onKey, true);
+    box.addEventListener('mousedown', function (e) {
+      if (e.target === box) closePalette();
+    });
+
+    input.addEventListener('input', filter);
+    listEl.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pi]');
+      if (b) runAt(+b.getAttribute('data-pi'));
+    });
+
+    renderList();
+    setTimeout(function () { input.focus(); }, 50);
+  }
+
+  /* ============================================================
      ТЕМА
      ============================================================ */
   function getTheme() {
@@ -1295,7 +1937,7 @@
   function exportJSON() {
     var payload = {
       app: 'kugoo-tracking',
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       goal: state.goal,
       deadline: state.deadline,
@@ -1305,17 +1947,20 @@
       cut: state.cut,
       cutPercent: state.cutPercent,
       shiftsPerWeek: state.shiftsPerWeek,
-      entries: state.entries
+      rate: state.rate,
+      perDay: state.perDay,
+      entries: state.entries,
+      orders: state.orders.map(function (o) {
+        return {
+          id: o.id, date: o.date, customer: o.customer, phone: o.phone,
+          address: o.address, amount: o.amount, note: o.note,
+          photos: o.photos.length, done: o.done
+        };
+      })
     };
-    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'kugoo-' + iso(today()) + '.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
-    toast('Файл выгружен');
+    download(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
+      'kugoo-' + iso(today()) + '.json');
+    toast('Файл выгружен · заказов: ' + state.orders.length);
   }
 
   /* CSV для Excel: BOM + точка с запятой */
@@ -1350,6 +1995,79 @@
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+  }
+
+  /* CSV заказов */
+  function exportOrdersCSV() {
+    var list = filteredOrders().list;
+    if (!list.length) { toast('Заказов нет'); return; }
+
+    var rows = [['Дата', 'Заказчик', 'Телефон', 'Адрес', 'Сумма', 'Статус', 'Фото', 'Заметка']];
+    list.forEach(function (o) {
+      rows.push([
+        o.date, o.customer, o.phone, o.address, num(o.amount),
+        o.done ? 'выполнен' : 'в работе', o.photos.length, o.note
+      ]);
+    });
+    rows.push([]);
+    rows.push(['Всего', list.length, '', '', list.reduce(function (a, o) { return a + num(o.amount); }, 0), '', '', '']);
+
+    var csv = '\uFEFF' + rows.map(function (r) {
+      return r.map(function (c) {
+        return '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"';
+      }).join(';');
+    }).join('\r\n');
+
+    download(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'kugoo-zakazy-' + iso(today()) + '.csv');
+    toast('CSV заказов · ' + list.length);
+  }
+
+  /* печать заказов (с фото) */
+  function printOrders() {
+    var list = filteredOrders().list;
+    if (!list.length) { toast('Заказов нет'); return; }
+
+    var box = $('#printReport');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'printReport';
+      box.className = 'print-only';
+      document.body.appendChild(box);
+    }
+
+    box.innerHTML =
+      '<h1>Kugoo · заказы</h1>' +
+      '<p class="pr-date">Сформирован ' + humanDate(iso(today())) + ' · всего ' + list.length + '</p>' +
+      '<table class="pr-table pr-orders">' +
+        '<thead><tr><th>Дата</th><th>Заказчик</th><th>Телефон</th><th>Адрес</th><th>Сумма</th><th>Статус</th><th>Фото</th></tr></thead>' +
+        '<tbody>' + list.map(function (o) {
+          return '<tr>' +
+            '<td>' + humanDate(o.date) + '</td>' +
+            '<td>' + esc(o.customer || '—') + '</td>' +
+            '<td>' + esc(formatPhone(o.phone) || '—') + '</td>' +
+            '<td>' + esc(o.address || '—') + (o.note ? '<br><i>' + esc(o.note) + '</i>' : '') + '</td>' +
+            '<td>' + (o.amount > 0 ? money(o.amount) : '—') + '</td>' +
+            '<td>' + (o.done ? 'выполнен' : 'в работе') + '</td>' +
+            '<td>' + (o.photos.length ? o.photos.length : '—') + '</td>' +
+          '</tr>';
+        }).join('') +
+        '</tbody>' +
+      '</table>';
+
+    showPrint();
+  }
+
+  function showPrint() {
+    document.body.classList.add('printing');
+    var cleanup = function () {
+      document.body.classList.remove('printing');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    setTimeout(function () {
+      window.print();
+      setTimeout(cleanup, 1500);
+    }, 60);
   }
 
   /* отчёт для печати / PDF */
@@ -1424,9 +2142,20 @@
         if (o.cut != null) state.cut = Math.max(0, num(o.cut));
         if (o.cutPercent != null) state.cutPercent = clamp(num(o.cutPercent), 0, 100);
         if (o.shiftsPerWeek != null) state.shiftsPerWeek = clamp(num(o.shiftsPerWeek) || 2, 1, 7);
+        if (o.rate != null) state.rate = Math.max(1, num(o.rate) || 700);
+        if (o.perDay != null) state.perDay = clamp(num(o.perDay) || 20, 1, 200);
+        if (Array.isArray(o.orders)) {
+          state.orders = o.orders.map(function (x) {
+            // фото в JSON не переносятся — только счётчик
+            var copy = Object.assign({}, x);
+            copy.photos = [];
+            return normalizeOrder(copy);
+          });
+        }
         save();
         render();
-        toast('Импортировано записей: ' + state.entries.length);
+        toast('Импортировано записей: ' + state.entries.length +
+          (state.orders.length ? ' · заказов: ' + state.orders.length : ''));
       } catch (e) {
         toast('Не получилось прочитать файл');
       }
@@ -1444,6 +2173,9 @@
     Object.keys(state).forEach(function (k) { if (!(k in fresh)) delete state[k]; });
     Object.keys(fresh).forEach(function (k) { state[k] = fresh[k]; });
     state.entries = [];
+    state.orders = [];
+    if (window.KugooPhotos) window.KugooPhotos.clear().catch(function () {});
+    thumbCache = {};
   }
 
   /* ============================================================
@@ -1492,6 +2224,35 @@
     var dup = t.closest('[data-dup]');
     if (dup) { duplicateEntry(dup.getAttribute('data-dup')); return; }
 
+    /* ---------- заказы ---------- */
+    if (t.closest('[data-act="add-order"]')) { openOrder(null); return; }
+
+    var oEdit = t.closest('[data-oedit]');
+    if (oEdit) { openOrder(oEdit.getAttribute('data-oedit')); return; }
+
+    var oDel = t.closest('[data-odel]');
+    if (oDel) { removeOrder(oDel.getAttribute('data-odel')); return; }
+
+    var oCopy = t.closest('[data-ocopy]');
+    if (oCopy) { copyOrderField(oCopy.getAttribute('data-ocopy')); return; }
+
+    var oFilter = t.closest('[data-ofilter]');
+    if (oFilter) {
+      ui.orderFilter = oFilter.getAttribute('data-ofilter');
+      $$('.filters [data-ofilter]').forEach(function (b) {
+        b.classList.toggle('on', b.getAttribute('data-ofilter') === ui.orderFilter);
+      });
+      refreshOrdersList();
+      return;
+    }
+
+    var oCard = t.closest('[data-order]');
+    if (oCard) {
+      if (t.closest('.order-actions') || t.closest('a')) return;
+      openOrder(oCard.getAttribute('data-order'));
+      return;
+    }
+
     var cal = t.closest('[data-cal]');
     if (cal) {
       var act = cal.getAttribute('data-cal');
@@ -1524,6 +2285,8 @@
       var a = actBtn.getAttribute('data-act');
       if (a === 'export') exportJSON();
       else if (a === 'csv') exportCSV();
+      else if (a === 'csv-orders') exportOrdersCSV();
+      else if (a === 'print-orders') printOrders();
       else if (a === 'print') printReport();
       else if (a === 'import') $('#importFile').click();
       else if (a === 'reset') {
@@ -1543,20 +2306,32 @@
   }
 
   document.addEventListener('keydown', function (ev) {
+    /* Ctrl+K / Cmd+K — командная палитра */
+    if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'k' || ev.key === 'K')) {
+      ev.preventDefault();
+      openPalette();
+      return;
+    }
     if (ev.key === 'Escape') {
-      if (modalRoot.classList.contains('open')) closeModal();
-      else closeSidebar();
+      if (modalRoot.classList.contains('open')) {
+        if (orderEditing !== null || $('#oCustomer')) cancelOrder();
+        else closeModal();
+      } else closeSidebar();
     }
     if (ev.key === 'Enter' && modalRoot.classList.contains('open')) {
       if (ev.target.tagName === 'INPUT') {
         ev.preventDefault();
-        var saveBtn = $('[data-save]', modalRoot);
+        var saveBtn = $('[data-save]', modalRoot) || $('[data-osave]', modalRoot);
         if (saveBtn) saveBtn.click();
       }
     }
     if (ev.key === 'n' && !ev.ctrlKey && !ev.metaKey && !modalRoot.classList.contains('open')) {
       var tag = (document.activeElement && document.activeElement.tagName) || '';
-      if (tag !== 'INPUT' && tag !== 'TEXTAREA') { ev.preventDefault(); openEntry(null); }
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        ev.preventDefault();
+        if (ui.view === 'orders') openOrder(null);
+        else openEntry(null);
+      }
     }
   });
 
@@ -1585,6 +2360,14 @@
   /* калькулятор — живой пересчёт без потери фокуса */
   document.addEventListener('input', function (ev) {
     var id = ev.target.id || '';
+
+    /* поиск по заказам: обновляем только список, поле не трогаем */
+    if (id === 'oSearch') {
+      ui.orderQuery = ev.target.value;
+      refreshOrdersList();
+      return;
+    }
+
     if (id !== 'f-rate' && id !== 'f-perDay' && id !== 'f-calcDate') return;
     var val = ev.target.value;
     if (id === 'f-rate') state.rate = Math.max(1, Math.round(parseNum(val)) || 700);
