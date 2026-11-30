@@ -83,6 +83,9 @@
     cut: 2500,
     cutPercent: 50,
     shiftsPerWeek: 2,
+    rate: 700,
+    perDay: 20,
+    calcDate: '',
     entries: []
   };
 
@@ -743,6 +746,156 @@
   }
 
   /* ============================================================
+     РЕНДЕР: КАЛЬКУЛЯТОР ЗАКАЗОВ
+     ============================================================ */
+  function calcData() {
+    var s = stats();
+    var rate = Math.max(1, Math.round(num(state.rate) || 700));
+    var perDay = Math.max(1, Math.round(num(state.perDay) || 20));
+    var perDaySum = rate * perDay;
+
+    /* сколько заказов и дней до цели */
+    var ordersNeeded = s.left > 0 ? Math.ceil(s.left / rate) : 0;
+    var daysNeeded = ordersNeeded > 0 ? Math.ceil(ordersNeeded / perDay) : 0;
+    var finish = daysNeeded > 0 ? new Date(today().getTime() + daysNeeded * 864e5) : today();
+
+    /* что будет к выбранной дате */
+    var dateStr = /^\d{4}-\d{2}-\d{2}$/.test(state.calcDate || '') ? state.calcDate : '';
+    var target = dateStr ? fromISO(dateStr) : new Date(today().getTime() + 30 * 864e5);
+    var days = Math.max(0, daysBetween(today(), target));
+    var ordersToDate = days * perDay;
+    var sumToDate = ordersToDate * rate;
+    var overGoal = sumToDate - s.left;
+    var dateOrdersForGoal = s.left > 0 ? Math.ceil(s.left / rate) : 0;
+
+    return {
+      s: s, rate: rate, perDay: perDay, perDaySum: perDaySum,
+      ordersNeeded: ordersNeeded, daysNeeded: daysNeeded, finish: finish,
+      dateStr: dateStr, target: target, days: days,
+      ordersToDate: ordersToDate, sumToDate: sumToDate, overGoal: overGoal,
+      dateOrdersForGoal: dateOrdersForGoal,
+      finshOk: finish <= s.deadline,
+      monthSum: days > 0 ? perDaySum * 30 : 0
+    };
+  }
+
+  function viewCalc() {
+    var c = calcData();
+    var s = c.s;
+
+    var html = '';
+
+    /* HERO: ставка и заказы в день */
+    html += '<section class="card calc-hero">' +
+      '<div class="calc-head">' +
+        '<span class="eyebrow">' + icon('calc') + 'Калькулятор заказов</span>' +
+        '<div class="calc-rate"><b id="calcRateVal">' + money(c.rate) + '</b><span>за заказ</span></div>' +
+      '</div>' +
+      '<div class="form-grid calc-inputs">' +
+        '<label class="field"><span>Ставка за заказ, ₽</span>' +
+          '<input type="number" id="f-rate" min="1" step="50" inputmode="numeric" value="' + c.rate + '">' +
+        '</label>' +
+        '<label class="field"><span>Заказов в день</span>' +
+          '<input type="number" id="f-perDay" min="1" max="200" step="1" inputmode="numeric" value="' + c.perDay + '">' +
+        '</label>' +
+      '</div>' +
+      '<div class="pills">' +
+        '<span class="pill green">' + icon('coins') + 'в день <b>' + money(c.perDaySum) + '</b></span>' +
+        '<span class="pill">' + icon('trend') + 'в месяц <b>' + money(c.perDaySum * 30) + '</b></span>' +
+        '<span class="pill accent">' + icon('target') + 'цель <b>' + money(s.goal) + '</b></span>' +
+      '</div>' +
+    '</section>';
+
+    /* KPI по цели */
+    html += '<section class="kpis" id="calcKpis">' + calcKpisHTML(c) + '</section>';
+
+    /* Что будет к дате */
+    html += '<section class="card">' +
+      '<div class="card-head">' +
+        '<div><h2>Сколько заработаю к дате</h2><p>Поставь день — покажу сумму и заказы</p></div>' +
+      '</div>' +
+      '<div class="form-grid" style="max-width:420px">' +
+        '<label class="field"><span>Работаю до</span>' +
+          '<input type="date" id="f-calcDate" value="' + iso(c.target) + '">' +
+        '</label>' +
+      '</div>' +
+      '<div class="calc-out" id="calcOut">' + calcOutHTML(c) + '</div>' +
+    '</section>';
+
+    /* Пример */
+    html += '<section class="card">' +
+      '<div class="card-head"><div><h2>Как это посчитано</h2><p>Простая арифметика</p></div></div>' +
+      '<div class="set-note calc-note">' +
+        'Один заказ — <b>' + money(c.rate) + '</b>. За день выходит <b>' + c.perDay + ' × ' +
+        money(c.rate) + ' = ' + money(c.perDaySum) + '</b>.<br>' +
+        'До цели <b>' + money(s.left) + '</b> нужно <b>' + c.ordersNeeded + '</b> ' +
+        plural(c.ordersNeeded, 'заказ', 'заказа', 'заказов') + ' — это <b>' + c.daysNeeded + '</b> ' +
+        plural(c.daysNeeded, 'день', 'дня', 'дней') + ' работы.<br>' +
+        'Если работать в дуо, друг забирает <b>' + money(state.cut) + '</b> за смену — ' +
+        'тогда в день тебе останется примерно <b>' +
+        money(Math.max(0, c.perDaySum - (state.mode === 'duo' ? num(state.cut) : 0))) + '</b>.' +
+      '</div>' +
+    '</section>';
+
+    return html;
+  }
+
+  function calcKpisHTML(c) {
+    return kpiCard('package', 't-orange', 'Заказов до цели',
+        String(c.ordersNeeded), 'по ' + money(c.rate) + ' за штуку') +
+      kpiCard('clock', 't-cyan', 'Дней работы',
+        String(c.daysNeeded), 'по ' + c.perDay + ' ' + plural(c.perDay, 'заказу', 'заказа', 'заказов') + ' в день') +
+      kpiCard('calendar', 't-green', 'Дата финиша',
+        c.daysNeeded > 0 ? humanDate(iso(c.finish)) : 'Готово',
+        c.daysNeeded > 0
+          ? (c.finshOk ? 'успеваешь к дедлайну' : 'позже дедлайна ' + humanDate(state.deadline))
+          : 'цель уже закрыта', true) +
+      kpiCard('wallet', 't-violet', 'Заработаешь за день',
+        money(c.perDaySum), c.perDay + ' ' + plural(c.perDay, 'заказ', 'заказа', 'заказов') + ' × ' + money(c.rate), true);
+  }
+
+  function calcOutHTML(c) {
+    var rows = [
+      { icon: 'package', label: 'Заказов за ' + c.days + ' ' + plural(c.days, 'день', 'дня', 'дней'), val: String(c.ordersToDate) },
+      { icon: 'wallet', label: 'Заработаешь', val: money(c.sumToDate), tone: 'ok' },
+      { icon: 'target', label: c.overGoal >= 0 ? 'Сверх цели' : 'Не хватит до цели',
+        val: money(Math.abs(c.overGoal)), tone: c.overGoal >= 0 ? 'ok' : 'bad' }
+    ];
+
+    var status = c.overGoal >= 0
+      ? 'Цель закрыта и ещё ' + money(c.overGoal) + ' сверху'
+      : 'До цели не хватает ' + money(-c.overGoal);
+
+    return '<div class="calc-rows">' + rows.map(function (r) {
+      return '<div class="calc-row">' +
+        '<span class="calc-row-ico">' + icon(r.icon) + '</span>' +
+        '<span class="calc-row-label">' + r.label + '</span>' +
+        '<b class="' + (r.tone === 'ok' ? 'ok-t' : r.tone === 'bad' ? 'bad-t' : '') + '">' + r.val + '</b>' +
+      '</div>';
+    }).join('') + '</div>' +
+    '<div class="calc-status ' + (c.overGoal >= 0 ? 'good' : 'warn') + '">' + status + '</div>';
+  }
+
+  function kpiCard(ico, tone, label, val, sub, small) {
+    return '<article class="kpi">' +
+      '<div class="kpi-top"><span class="kpi-ico ' + tone + '">' + icon(ico) + '</span></div>' +
+      '<div class="kpi-label">' + esc(label) + '</div>' +
+      '<div class="kpi-val' + (small ? ' small' : '') + '">' + val + '</div>' +
+      '<div class="kpi-sub">' + sub + '</div>' +
+    '</article>';
+  }
+
+  function refreshCalc() {
+    var c = calcData();
+    var out = $('#calcOut');
+    if (out) out.innerHTML = calcOutHTML(c);
+    var kp = $('#calcKpis');
+    if (kp) kp.innerHTML = calcKpisHTML(c);
+    var rateEl = $('#calcRateVal');
+    if (rateEl) rateEl.textContent = money(c.rate);
+  }
+
+  /* ============================================================
      РЕНДЕР: НАСТРОЙКИ
      ============================================================ */
   function viewSettings() {
@@ -846,6 +999,7 @@
     dash: ['Обзор', 'Прогресс, смены и прогноз'],
     journal: ['Журнал', 'Все собранные средства'],
     calendar: ['Календарь', 'Смены по дням'],
+    calc: ['Калькулятор', 'Сколько заказов и когда финиш'],
     settings: ['Настройки', 'Цель, суммы и доли']
   };
 
@@ -867,6 +1021,7 @@
 
     if (ui.view === 'journal') view.innerHTML = viewJournal();
     else if (ui.view === 'calendar') view.innerHTML = viewCalendar();
+    else if (ui.view === 'calc') view.innerHTML = viewCalc();
     else if (ui.view === 'settings') view.innerHTML = viewSettings();
     else view.innerHTML = viewDash();
 
@@ -1418,10 +1573,25 @@
     else if (key === 'cut') state.cut = Math.max(0, Math.round(parseNum(val)));
     else if (key === 'cutPercent') state.cutPercent = clamp(parseNum(val), 0, 100);
     else if (key === 'shiftsPerWeek') state.shiftsPerWeek = clamp(Math.round(parseNum(val)) || 2, 1, 7);
+    else if (key === 'rate') state.rate = Math.max(1, Math.round(parseNum(val)) || 700);
+    else if (key === 'perDay') state.perDay = clamp(Math.round(parseNum(val)) || 20, 1, 200);
+    else if (key === 'calcDate') state.calcDate = /^\d{4}-\d{2}-\d{2}$/.test(val) ? val : '';
     else return;
 
     save();
     render();
+  });
+
+  /* калькулятор — живой пересчёт без потери фокуса */
+  document.addEventListener('input', function (ev) {
+    var id = ev.target.id || '';
+    if (id !== 'f-rate' && id !== 'f-perDay' && id !== 'f-calcDate') return;
+    var val = ev.target.value;
+    if (id === 'f-rate') state.rate = Math.max(1, Math.round(parseNum(val)) || 700);
+    else if (id === 'f-perDay') state.perDay = clamp(Math.round(parseNum(val)) || 1, 1, 200);
+    else state.calcDate = /^\d{4}-\d{2}-\d{2}$/.test(val) ? val : '';
+    refreshCalc();
+    save();
   });
 
   /* импорт */

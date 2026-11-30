@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="styles.css?v=2.2">
+<link rel="stylesheet" href="styles.css?v=2.3">
 </head>
 <body>
 
@@ -200,6 +200,17 @@
     <circle cx="16.6" cy="16.6" r="2.6"/>
   </symbol>
 
+  <symbol id="i-calc" viewBox="0 0 24 24">
+    <rect x="4" y="2.5" width="16" height="19" rx="3"/>
+    <path d="M8 6.5h8"/>
+    <path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01M8 15h.01M12 15h.01M16 15h.01M8 18.5h.01M12 18.5h.01M16 18.5h.01"/>
+  </symbol>
+
+  <symbol id="i-package" viewBox="0 0 24 24">
+    <path d="M20.5 8.2v7.6a2 2 0 0 1-1 1.74l-6.5 3.5a2 2 0 0 1-2 0l-6.5-3.5a2 2 0 0 1-1-1.74V8.2a2 2 0 0 1 1-1.74l6.5-3.5a2 2 0 0 1 2 0l6.5 3.5a2 2 0 0 1 1 1.74z"/>
+    <path d="M3.8 7.4L12 12l8.2-4.6M12 12v8.7"/>
+  </symbol>
+
   <symbol id="i-flame" viewBox="0 0 24 24">
     <path d="M12 3.5c3.2 3.6 5.5 6.4 5.5 10a5.5 5.5 0 0 1-11 0c0-2.4 1.1-4.5 2.7-6.3"/>
     <path d="M12 20.5a2.6 2.6 0 0 1-2.6-2.6c0-1.6 1.3-2.6 2.6-4 1.3 1.4 2.6 2.4 2.6 4a2.6 2.6 0 0 1-2.6 2.6z"/>
@@ -246,6 +257,9 @@
       <button class="nav-item" data-view="calendar">
         <svg class="ic"><use href="#i-calendar"/></svg><span>Календарь</span>
       </button>
+      <button class="nav-item" data-view="calc">
+        <svg class="ic"><use href="#i-calc"/></svg><span>Калькулятор</span>
+      </button>
       <button class="nav-item" data-view="settings">
         <svg class="ic"><use href="#i-settings"/></svg><span>Настройки</span>
       </button>
@@ -267,7 +281,7 @@
       <button class="btn ghost sm" id="installBtn" hidden>
         <svg class="ic"><use href="#i-install"/></svg><span>Установить</span>
       </button>
-      <span class="ver">v2.2</span>
+      <span class="ver">v2.3</span>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -303,6 +317,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 
-<script src="app.js?v=2.2"></script>
+<script src="app.js?v=2.3"></script>
 </body>
 </html>
