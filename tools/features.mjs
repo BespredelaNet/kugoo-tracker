@@ -137,6 +137,32 @@ await sleep(1500);
 await ev(`document.querySelector('[data-view="journal"]').click(); return 1;`);
 await sleep(500);
 
+/* до общего числа записей: одна запись — панель есть, чипов месяцев нет */
+const oneEntry = await ev(`
+  const rows = [...document.querySelectorAll('.entry')];
+  // оставляем одну запись
+  const btn = document.querySelector('.entry [data-del]');
+  const keep = window.__kugoo.state.entries[0];
+  window.__kugoo.state.entries = [keep];
+  window.__kugoo.render();
+  await new Promise(r => setTimeout(r, 300));
+  return {
+    rows: document.querySelectorAll('.entry').length,
+    chips: document.querySelectorAll('.filters .chip').length,
+    hasSort: !!document.querySelector('#jSort'),
+    hasCsv: !!document.querySelector('[data-act="csv"]'),
+    hasPrint: !!document.querySelector('[data-act="print"]')
+  };
+`);
+check('одна запись: панель инструментов видна', oneEntry.hasSort && oneEntry.hasCsv && oneEntry.hasPrint,
+  JSON.stringify(oneEntry));
+check('одна запись: чипы месяцев скрыты', oneEntry.chips === 0, String(oneEntry.chips));
+
+/* возвращаем полный набор */
+await send('Page.reload'); await sleep(1500);
+await ev(`document.querySelector('[data-view="journal"]').click(); return 1;`);
+await sleep(400);
+
 const filters = await ev(`
   const chips = [...document.querySelectorAll('.filters .chip')];
   return {

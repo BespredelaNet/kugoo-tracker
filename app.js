@@ -585,7 +585,7 @@
 
   function viewJournal() {
     var d = journalData();
-    var s = d.s, months = d.months, q = d.q, list = d.list;
+    var s = d.s, months = d.months, q = d.q, list = d.list, all = d.all;
 
     var html = '<section class="card">' +
       '<div class="card-head">' +
@@ -604,15 +604,17 @@
         '<span class="pill">' + icon('journal') + '<b>' + s.n + '</b>&nbsp;' + plural(s.n, 'запись', 'записи', 'записей') + '</span>' +
       '</div>';
 
-    /* фильтры */
-    if (months.length > 1 || q) {
+    /* панель инструментов: месяцы показываем, только когда есть из чего выбирать */
+    if (all.length) {
       html += '<div class="filters">' +
-        '<button class="chip' + (ui.month === 'all' ? ' on' : '') + '" data-month="all">Все</button>' +
-        months.map(function (k) {
-          var y = +k.slice(0, 4), m = +k.slice(5, 7) - 1;
-          return '<button class="chip' + (ui.month === k ? ' on' : '') + '" data-month="' + k + '">' +
-            MONTHS_SHORT[m] + ' ' + String(y).slice(2) + '</button>';
-        }).join('') +
+        (months.length > 1
+          ? '<button class="chip' + (ui.month === 'all' ? ' on' : '') + '" data-month="all">Все</button>' +
+            months.map(function (k) {
+              var y = +k.slice(0, 4), m = +k.slice(5, 7) - 1;
+              return '<button class="chip' + (ui.month === k ? ' on' : '') + '" data-month="' + k + '">' +
+                MONTHS_SHORT[m] + ' ' + String(y).slice(2) + '</button>';
+            }).join('')
+          : '') +
         '<div class="filters-spacer"></div>' +
         '<label class="sort">' + icon('sort') +
           '<select id="jSort">' +
@@ -622,7 +624,7 @@
           '</select>' +
         '</label>' +
         '<button class="btn sm" data-act="csv" title="Скачать CSV">' + icon('table') + '</button>' +
-        '<button class="btn sm" data-act="print" title="Печать">' + icon('printer') + '</button>' +
+        '<button class="btn sm" data-act="print" title="Печать отчёта">' + icon('printer') + '</button>' +
       '</div>';
     }
 
