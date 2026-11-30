@@ -1441,6 +1441,7 @@ body.has-dock .toast{bottom:auto;top:16px;transform:translate(-50%,0)}
 .key-row .btn{flex:none;padding:0 10px}
 
 .side-shift{margin-top:8px;font-size:11.5px}
+.side-shift[hidden]{display:none!important}
 
 @media (max-width:900px){
   .sync-bar{left:14px;bottom:auto;top:calc(58px + env(safe-area-inset-top));max-width:calc(100% - 28px)}
