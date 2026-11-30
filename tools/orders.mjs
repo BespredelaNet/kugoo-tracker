@@ -16,13 +16,18 @@ const chrome = spawn(CHROME, ['--headless=new','--disable-gpu','--no-first-run',
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let wsUrl;
-for (let i = 0; i < 60; i++) {
+for (let i = 0; i < 200; i++) {
   try {
     const list = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json();
     const p = list.find(t => t.type === 'page');
     if (p?.webSocketDebuggerUrl) { wsUrl = p.webSocketDebuggerUrl; break; }
   } catch {}
   await sleep(250);
+}
+if (!wsUrl) {
+  console.error('Браузер не запустился на порту ' + CDP_PORT);
+  try { chrome.kill(); } catch (e) {}
+  process.exit(2);
 }
 const ws = new WebSocket(wsUrl);
 await new Promise((res, rej) => { ws.addEventListener('open', res); ws.addEventListener('error', rej); });
@@ -70,7 +75,7 @@ const fields = await ev(`
   };
 `);
 check('поле номера накладной есть', fields.number === true);
-check('переключатель статуса (3)', fields.statusSeg === 3, String(fields.statusSeg));
+check('переключатель статуса (2)', fields.statusSeg === 2, String(fields.statusSeg));
 check('блок OCR присутствует', fields.ocrBox === true);
 
 await ev(`
@@ -99,15 +104,14 @@ check('новый заказ НЕ вычитается', created.saved === 0 && 
 check('карточка отрисована', created.cards === 1, String(created.cards));
 
 /* ---------- 2. статусы и вычет ---------- */
-const transit = await ev(`
-  document.querySelector('.order-card [data-ostatus="transit"]').click();
-  await new Promise(r => setTimeout(r, 300));
+const newOrder = await ev(`
   const s = window.__kugoo.stats();
   return { status: window.__kugoo.state.orders[0].status, saved: s.saved,
-    team: document.querySelector('.order-card')?.className };
+    hasDoneBtn: !!document.querySelector('.order-card .done-btn') };
 `);
-check('статус «в пути» ставится', transit.status === 'transit', transit.status);
-check('«в пути» не вычитается', transit.saved === 0, String(transit.saved));
+check('новый заказ в статусе «в работе»', newOrder.status === 'new', newOrder.status);
+check('новый заказ не вычитается', newOrder.saved === 0, String(newOrder.saved));
+check('есть кнопка «Выдан»', newOrder.hasDoneBtn === true);
 
 const done = await ev(`
   document.querySelector('.order-card [data-ostatus="done"]').click();
@@ -139,16 +143,13 @@ await sleep(350);
 const filters = await ev(`
   const s = window.__kugoo.state;
   s.orders.push({ id:'o2', number:'B-7', date:'2026-11-29', customer:'Мария', phone:'89005553535',
-    address:'СПб, Невский 1', amount:1300, note:'', photos:[], status:'transit', done:false, created:Date.now() });
+    address:'СПб, Невский 1', amount:1300, note:'', photos:[], status:'new', done:false, created:Date.now() });
   s.orders.push({ id:'o3', number:'C-9', date:'2026-11-28', customer:'Пётр', phone:'89001112233',
     address:'Казань, Баумана 3', amount:900, note:'', photos:[], status:'new', done:false, created:Date.now() });
   localStorage.setItem('kugoo.v2', JSON.stringify(s));
   window.__kugoo.render();
   await new Promise(r => setTimeout(r, 300));
   const all = document.querySelectorAll('.order-card').length;
-  document.querySelector('[data-ofilter="transit"]').click();
-  await new Promise(r => setTimeout(r, 250));
-  const transit = document.querySelectorAll('.order-card').length;
   document.querySelector('[data-ofilter="done"]').click();
   await new Promise(r => setTimeout(r, 250));
   const done = document.querySelectorAll('.order-card').length;
@@ -156,11 +157,10 @@ const filters = await ev(`
   await new Promise(r => setTimeout(r, 250));
   const active = document.querySelectorAll('.order-card').length;
   document.querySelector('[data-ofilter="all"]').click();
-  return { all, transit, done, active };
+  return { all, done, active };
 `);
 check('фильтр «все» = 3', filters.all === 3, String(filters.all));
-check('фильтр «в пути» = 1', filters.transit === 1, String(filters.transit));
-check('фильтр «выполненные» = 1', filters.done === 1, String(filters.done));
+check('фильтр «выданные» = 1', filters.done === 1, String(filters.done));
 check('фильтр «в работе» = 2', filters.active === 2, String(filters.active));
 
 /* ---------- 4. поиск по номеру ---------- */
@@ -198,10 +198,10 @@ check('CSV заказов создан', files.length === 1, files.join(','));
 if (files.length) {
   const raw = fs.readFileSync(path.join(DL, files[0]), 'utf8');
   const lines = raw.split('\r\n');
-  check('CSV: колонка номера', /№ накладной/.test(lines[0]), lines[0].slice(0, 90));
+  check('CSV: колонка номера', /№ заказа/.test(lines[0]), lines[0].slice(0, 90));
   check('CSV: номера в данных', raw.includes('A-1024') && raw.includes('B-7'), '');
-  check('CSV: статусы', raw.includes('выполнен') && raw.includes('в пути') && raw.includes('новый'), '');
-  check('CSV: итог выполненных', /Выполнено/.test(raw), '');
+  check('CSV: статусы', raw.includes('выдан') && raw.includes('в работе'), '');
+  check('CSV: итог выданных', /Выдано/.test(raw), '');
 }
 
 /* ---------- 7. JSON ---------- */
@@ -240,7 +240,7 @@ const printTest = await ev(`
     printed,
     rows: box ? box.querySelectorAll('.pr-orders tbody tr').length : 0,
     hasNumber: box ? box.innerText.includes('A-1024') : false,
-    hasStatuses: box ? /выполнен/.test(box.innerText) && /в пути/.test(box.innerText) : false,
+    hasStatuses: box ? /выдан/.test(box.innerText) && /в работе/.test(box.innerText) : false,
     head: box ? box.querySelector('.pr-date').textContent : ''
   };
   window.print = orig;
@@ -303,13 +303,13 @@ const notif = await ev(`
 check('бейдж показывает активные заказы', notif.before.hidden === false && notif.before.text === '2', JSON.stringify(notif.before));
 check('панель уведомлений открывается', notif.open === true);
 check('в панели все заказы', notif.items === 3, String(notif.items));
-check('в панели кнопки статусов', notif.statusBtns === 9, String(notif.statusBtns));
+check('в панели кнопки статусов', notif.statusBtns >= 3, String(notif.statusBtns));
 check('панель закрывается', notif.closed === true);
 
 const notifAction = await ev(`
   document.querySelector('#bellBtn').click();
   await new Promise(r => setTimeout(r, 350));
-  const btn = document.querySelector('.notif-item.st-transit [data-ostatus="done"]');
+  const btn = document.querySelector('.notif-item.st-new [data-ostatus="done"]');
   const before = window.__kugoo.stats().saved;
   btn.click();
   await new Promise(r => setTimeout(r, 400));

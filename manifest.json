@@ -1,27 +1,52 @@
 {
   "name": "Kugoo · Накопления",
   "short_name": "Kugoo",
-  "description": "Трекер накоплений: журнал смен, доля друга в дуо, цель и прогноз.",
+  "description": "Трекер накоплений: журнал смен, заказы с фото накладных, доля друга в дуо, цель и прогноз.",
   "lang": "ru",
   "dir": "ltr",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
   "orientation": "portrait-primary",
   "background_color": "#07080b",
   "theme_color": "#07080b",
   "categories": ["finance", "productivity", "utilities"],
+  "prefer_related_applications": false,
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
     {
       "name": "Добавить смену",
-      "short_name": "Добавить",
-      "url": "./index.html?add=1",
+      "short_name": "Смена",
+      "description": "Записать новую смену",
+      "url": "./index.html?go=journal&add=entry",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Заказы",
+      "short_name": "Заказы",
+      "description": "Список заказов и фото накладных",
+      "url": "./index.html?go=orders",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Новый заказ",
+      "short_name": "Заказ",
+      "description": "Сфотографировать накладную",
+      "url": "./index.html?go=orders&add=order",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Калькулятор",
+      "short_name": "Расчёт",
+      "description": "Сколько заказов до цели",
+      "url": "./index.html?go=calc",
       "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
     }
   ]

@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="styles.css?v=2.5">
+<link rel="stylesheet" href="styles.css?v=2.7">
 </head>
 <body>
 
@@ -236,6 +236,19 @@
     <path d="M10.2 18.5a2 2 0 0 0 3.6 0"/>
   </symbol>
 
+  <symbol id="i-chevron-down" viewBox="0 0 24 24">
+    <path d="M6 9.5l6 6 6-6"/>
+  </symbol>
+
+  <symbol id="i-metro" viewBox="0 0 24 24">
+    <path d="M3.5 18.5V7l8.5 7 8.5-7v11.5"/>
+    <path d="M3.5 18.5h17"/>
+  </symbol>
+
+  <symbol id="i-cloud" viewBox="0 0 24 24">
+    <path d="M17.5 18.5a4 4 0 0 0 .3-8 5.5 5.5 0 0 0-10.6-1.2A4.2 4.2 0 0 0 7 18.5z"/>
+  </symbol>
+
   <symbol id="i-truck" viewBox="0 0 24 24">
     <path d="M2.5 6.5h10.5v9H2.5z"/>
     <path d="M13 9.5h3.6l3.4 3.2v2.8H13z"/>
@@ -307,6 +320,9 @@
       <button class="btn primary block" data-act="add">
         <svg class="ic"><use href="#i-plus"/></svg><span>Добавить</span>
       </button>
+      <button class="btn ghost block side-shift" data-act="close-shift" id="sideShiftBtn" hidden>
+        <svg class="ic"><use href="#i-check"/></svg><span>Закрыть смену</span>
+      </button>
     </div>
 
     <div class="side-foot">
@@ -320,7 +336,7 @@
       <button class="btn ghost sm" id="installBtn" hidden>
         <svg class="ic"><use href="#i-install"/></svg><span>Установить</span>
       </button>
-      <span class="ver">v2.5</span>
+      <span class="ver">v2.7</span>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -354,11 +370,14 @@
 
 <div class="modal-root" id="modalRoot"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="dock" id="dock" hidden></div>
+<div class="sync-bar" id="syncBar" hidden></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 
-<script src="photos.js?v=2.5"></script>
-<script src="scan.js?v=2.5"></script>
-<script src="ocr.js?v=2.5"></script>
-<script src="app.js?v=2.5"></script>
+<script src="photos.js?v=2.7"></script>
+<script src="scan.js?v=2.7"></script>
+<script src="ocr.js?v=2.7"></script>
+<script src="sync.js?v=2.7"></script>
+<script src="app.js?v=2.7"></script>
 </body>
 </html>

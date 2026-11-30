@@ -16,13 +16,18 @@ const chrome = spawn(CHROME, ['--headless=new','--disable-gpu','--hide-scrollbar
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let wsUrl;
-for (let i = 0; i < 60; i++) {
+for (let i = 0; i < 200; i++) {
   try {
     const list = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json();
     const p = list.find(t => t.type === 'page');
     if (p?.webSocketDebuggerUrl) { wsUrl = p.webSocketDebuggerUrl; break; }
   } catch {}
   await sleep(250);
+}
+if (!wsUrl) {
+  console.error('Браузер не запустился на порту ' + CDP_PORT);
+  try { chrome.kill(); } catch (e) {}
+  process.exit(2);
 }
 const ws = new WebSocket(wsUrl);
 await new Promise((res, rej) => { ws.addEventListener('open', res); ws.addEventListener('error', rej); });
@@ -189,6 +194,27 @@ for (const w of WIDTHS) {
   collect(w, 'notif', await ev(`const ROOTSEL = '#notifDrawer'; ${AUDIT}`), 'уведомления');
   await ev(`document.querySelector('#notifClose').click(); return 1;`);
   await sleep(200);
+
+  /* плавающий док */
+  const dockCheck = await ev(`
+    const d = document.querySelector('#dock');
+    if (!d || d.hidden) return { skip: true };
+    const r = d.getBoundingClientRect();
+    const vw = window.innerWidth, vh = window.innerHeight;
+    return {
+      skip: false,
+      left: Math.round(r.left), right: Math.round(r.right),
+      top: Math.round(r.top), bottom: Math.round(r.bottom),
+      vw, vh,
+      outside: r.left < -2 || r.right > vw + 2 || r.top < -2 || r.bottom > vh + 2,
+      width: Math.round(r.width)
+    };
+  `);
+  if (dockCheck && !dockCheck.skip && dockCheck.outside) {
+    problems.push({ w, v: 'dock', type: 'док за экраном',
+      el: 'left=' + dockCheck.left + ' right=' + dockCheck.right + ' bottom=' + dockCheck.bottom + ' vw=' + dockCheck.vw });
+  }
+  collect(w, 'dock', await ev(`const ROOTSEL = '#dock'; ${AUDIT}`), 'плавающий док');
 }
 
 console.log('Квадратность календаря: проверено ' + squareChecks + ' ширин, провалов ' + squareFails);

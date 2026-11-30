@@ -16,13 +16,18 @@ const chrome = spawn(CHROME, ['--headless=new','--disable-gpu','--no-first-run',
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let wsUrl;
-for (let i = 0; i < 60; i++) {
+for (let i = 0; i < 200; i++) {
   try {
     const list = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json();
     const p = list.find(t => t.type === 'page');
     if (p?.webSocketDebuggerUrl) { wsUrl = p.webSocketDebuggerUrl; break; }
   } catch {}
   await sleep(250);
+}
+if (!wsUrl) {
+  console.error('Браузер не запустился на порту ' + CDP_PORT);
+  try { chrome.kill(); } catch (e) {}
+  process.exit(2);
 }
 const ws = new WebSocket(wsUrl);
 await new Promise((res, rej) => { ws.addEventListener('open', res); ws.addEventListener('error', rej); });
@@ -78,7 +83,7 @@ const seed = await ev(`
     { id:'o1', number:'A-1', date:'2026-11-21', customer:'Иван', phone:'+79991234567',
       address:'Москва, Ленина 5', amount:700, note:'', photos:[r1.id], status:'done', done:true, created:Date.now() },
     { id:'o2', number:'B-2', date:'2026-11-23', customer:'Мария', phone:'+79005553535',
-      address:'СПб, Невский 1', amount:1300, note:'', photos:[r2.id], status:'transit', done:false, created:Date.now() }
+      address:'СПб, Невский 1', amount:1300, note:'', photos:[r2.id], status:'new', done:false, created:Date.now() }
   ];
   localStorage.setItem('kugoo.v2', JSON.stringify(s));
   return { photos: (await window.KugooPhotos.count()), ids: [r1.id, r2.id] };
@@ -187,7 +192,7 @@ check('перед восстановлением было пусто', restored.
 check('смены восстановлены', restored.entries === 2, String(restored.entries));
 check('заказы восстановлены', restored.orders === 2, String(restored.orders));
 check('номера накладных сохранены', restored.numbers.join(',') === 'A-1,B-2', restored.numbers.join(','));
-check('статусы сохранены', restored.statuses.join(',') === 'done,transit', restored.statuses.join(','));
+check('статусы сохранены', restored.statuses.join(',') === 'done,new', restored.statuses.join(','));
 check('фото привязаны к заказам', restored.photosOnOrders === 2, String(restored.photosOnOrders));
 check('фото реально читаются из базы', restored.photosReal === 2, String(restored.photosReal));
 check('настройки восстановлены', restored.goal === 100000, String(restored.goal));

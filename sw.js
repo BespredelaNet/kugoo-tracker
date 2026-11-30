@@ -1,13 +1,14 @@
 /* Kugoo · Накопления — service worker */
-const CACHE = 'kugoo-v2.5.0';
+const CACHE = 'kugoo-v2.7.0';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=2.5',
-  './app.js?v=2.5',
-  './photos.js?v=2.5',
-  './scan.js?v=2.5',
-  './ocr.js?v=2.5',
+  './styles.css?v=2.7',
+  './app.js?v=2.7',
+  './photos.js?v=2.7',
+  './scan.js?v=2.7',
+  './ocr.js?v=2.7',
+  './sync.js?v=2.7',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
@@ -27,6 +28,105 @@ self.addEventListener('activate', (e) => {
       .then(() => self.clients.claim())
   );
 });
+
+/* ============================================================
+   УВЕДОМЛЕНИЯ В ШТОРКЕ (Android / iOS / десктоп)
+   Одно постоянное уведомление, которое обновляется на месте,
+   с кнопкой «Выдан» прямо в шторке.
+   ============================================================ */
+
+const NOTIF_TAG = 'kugoo-orders';
+
+/* приходит из приложения: { type: 'notif', orders, total, sum } */
+self.addEventListener('message', (e) => {
+  const data = e.data || {};
+
+  if (data.type === 'notif-show') {
+    e.waitUntil(showOrders(data));
+  } else if (data.type === 'notif-hide') {
+    e.waitUntil(self.registration.getNotifications({ tag: NOTIF_TAG })
+      .then((list) => Promise.all(list.map((n) => { n.close(); return null; }))));
+  }
+});
+
+function showOrders(data) {
+  const orders = Array.isArray(data.orders) ? data.orders : [];
+
+  /* нечего показывать — убираем уведомление из шторки */
+  if (!orders.length) {
+    return self.registration.getNotifications({ tag: NOTIF_TAG })
+      .then((list) => Promise.all(list.map((n) => { n.close(); return null; })));
+  }
+
+  const n = orders.length;
+  const first = orders[0];
+
+  const title = n === 1
+    ? 'Заказ ' + (first.number || 'без номера') + ' · ' + first.amount
+    : n + ' заказа в работе · ' + data.sum;
+
+  const parts = [];
+  orders.slice(0, 6).forEach((o) => {
+    const bits = [(o.number ? '№' + o.number : 'без №')];
+    if (o.metro) bits.push('м. ' + o.metro);
+    if (o.address) bits.push(o.address);
+    bits.push(o.amount);
+    parts.push(bits.join(' · '));
+  });
+  if (n > 6) parts.push('и ещё ' + (n - 6));
+
+  const options = {
+    tag: NOTIF_TAG,
+    renotify: true,
+    body: parts.join('\n'),
+    icon: './icon-192.png',
+    badge: './icon-192.png',
+    vibrate: [90, 40, 90],
+    silent: false,
+    requireInteraction: true,
+    data: { url: './index.html', orders: orders.map((o) => o.id) },
+    actions: [
+      { action: 'done-first', title: 'Выдан' + (n === 1 ? '' : ': ' + (first.number || '1-й')) },
+      { action: 'open', title: 'Открыть' }
+    ]
+  };
+
+  return self.registration.showNotification(title, options);
+}
+
+/* нажали на уведомление или на кнопку в нём */
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+
+  const action = e.action || 'open';
+  const data = e.notification.data || {};
+
+  /* кнопка «Выдан» — закрываем первый заказ.
+     Передаём id в приложение: через сообщение, либо через адрес. */
+  let targetId = null;
+  if (action === 'done-first' && Array.isArray(data.orders) && data.orders.length) {
+    targetId = data.orders[0];
+  }
+
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+      const target = wins.filter((w) => w.url.indexOf(self.registration.scope) === 0)[0];
+
+      if (target) {
+        if (targetId) target.postMessage({ type: 'order-done', id: targetId });
+        return target.focus();
+      }
+
+      const url = targetId
+        ? './index.html?done=' + encodeURIComponent(targetId)
+        : './index.html?from=notif';
+      return self.clients.openWindow(url);
+    })
+  );
+});
+
+/* уведомление закрыли свайпом — ничего не делаем, приложение само обновится */
+self.addEventListener('notificationclose', () => {});
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
