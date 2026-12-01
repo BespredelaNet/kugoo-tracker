@@ -123,7 +123,7 @@ check('док прижат к правому нижнему углу', dock.righ
 check('в доке все 3 заказа', dock.items === 3, String(dock.items));
 check('в доке номера заказов', dock.nums.join(',') === '№ 111,№ 222,№ 333', dock.nums.join(','));
 check('в доке метро', dock.metros.join(',') === 'Лубянка,Тверская,Арбатская', dock.metros.join(','));
-check('в доке кнопка «Выдан» на каждый', dock.doneBtns === 3, String(dock.doneBtns));
+check('в доке кнопка «Закрыть заказ» на каждый', dock.doneBtns === 3, String(dock.doneBtns));
 check('в доке кнопка «Позвонить»', dock.callBtns === 2, String(dock.callBtns));
 check('в доке сумма', /2.900/.test(String(dock.sum || '').replace(/\u00a0/g, ' ')), dock.sum);
 
@@ -142,25 +142,34 @@ const doneOne = await ev(`
     sideLeft: document.querySelector('#sideLeft').textContent.trim()
   };
 `);
-check('«Выдан» закрывает заказ', doneOne.status === 'done', doneOne.status);
+check('«Закрыть заказ» закрывает заказ', doneOne.status === 'done', doneOne.status);
 check('сумма вычтена из остатка', doneOne.left === 119300, String(doneOne.left));
 check('заказ исчез из дока', doneOne.dockItems === 2, String(doneOne.dockItems));
 check('док пересчитал количество', /2 заказ/.test(doneOne.dockTitle || ''), doneOne.dockTitle);
 check('появилась кнопка «Закрыть смену»', doneOne.shiftBtn === true);
 
-/* ---------- 4. «Выдать все» ---------- */
+/* ---------- 4. закрываем остальные по одному ---------- */
 const doneAll = await ev(`
-  document.querySelector('[data-dockall]').click();
-  await new Promise(r => setTimeout(r, 700));
+  /* кнопки «все выдать» больше нет — закрываем каждый заказ своей кнопкой */
+  const noBulk = !document.querySelector('[data-dockall]');
+
+  let guard = 0;
+  while (document.querySelectorAll('.dock-item .close-order').length && guard++ < 10) {
+    document.querySelector('.dock-item .close-order').click();
+    await new Promise(r => setTimeout(r, 450));
+  }
+
   const s = window.__kugoo.stats();
   return {
+    noBulk,
     saved: s.saved, left: s.left,
     dockItems: document.querySelectorAll('.dock-item').length,
     dockText: document.querySelector('.dock-title b')?.textContent,
     active: s.ordersActiveCount
   };
 `);
-check('«Все выдать» закрывает все', doneAll.active === 0, String(doneAll.active));
+check('кнопки «выдать всё» больше нет', doneAll.noBulk === true);
+check('каждый заказ закрывается своей кнопкой', doneAll.active === 0, String(doneAll.active));
 check('в накоплениях вся сумма', doneAll.saved === 2900, String(doneAll.saved));
 check('остаток уменьшен', doneAll.left === 117100, String(doneAll.left));
 check('док показывает «все выданы»', /Все заказы выданы/.test(doneAll.dockText || ''), doneAll.dockText);
@@ -297,8 +306,8 @@ const card = await ev(`
     hasDoneBtn: !!c.querySelector('.done-btn')
   };
 `);
-check('в карточке одна кнопка статуса', card.statusBtns === 1, String(card.statusBtns));
-check('это кнопка «Выдан»', /Выдан/.test(card.labels[0] || ''), card.labels.join(','));
+check('в карточке одна кнопка закрытия', card.statusBtns === 1, String(card.statusBtns));
+check('это кнопка «Закрыть заказ»', /Закрыть заказ/.test(card.labels[0] || ''), card.labels.join(','));
 check('кнопки «в пути» нет', card.hasTransit === false);
 check('кнопка «Выдан» оформлена отдельно', card.hasDoneBtn === true);
 

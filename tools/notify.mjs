@@ -184,7 +184,7 @@ const mobile = await ev(`
   const d = document.querySelector('#dock');
   const r = d.getBoundingClientRect();
   const btns = [...d.querySelectorAll('.dock-btn')];
-  const doneBtn = d.querySelector('.dock-btn.done');
+  const doneBtn = d.querySelector('.dock-btn.close-order');
   const doneRect = doneBtn ? doneBtn.getBoundingClientRect() : null;
   const vw = window.innerWidth, vh = window.innerHeight;
 
@@ -205,7 +205,7 @@ const mobile = await ev(`
 check('док на всю ширину телефона', mobile.fullWidth === true, mobile.width + ' / ' + mobile.vw);
 check('док в пределах экрана', mobile.insideX && mobile.insideY, JSON.stringify({ x: mobile.insideX, y: mobile.insideY }));
 check('кнопки не меньше 42px (палец)', mobile.btnHeights.every(h => h >= 42), mobile.btnHeights.join(','));
-check('«Выдан» — главная кнопка', mobile.doneWidth > 100, String(mobile.doneWidth));
+check('«Закрыть заказ» — главная кнопка', mobile.doneWidth > 100, String(mobile.doneWidth));
 check('скругление как у шторки', /1[0-9]px/.test(mobile.radiusTop), mobile.radiusTop);
 check('нет горизонтального скролла', mobile.docScroll === false);
 

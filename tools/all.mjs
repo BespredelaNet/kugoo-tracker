@@ -24,6 +24,8 @@ const SUITES = [
   { name: 'notify', label: 'уведомление в шторке, мобильный вид', count: 37 },
   { name: 'links', label: 'переходы из уведомления и ссылок', count: 14 },
   { name: 'zone', label: 'зона загрузки фото на мобильном', count: 14 },
+  { name: 'v3', label: 'выбор при плюсе, палитра, план, окна', count: 39 },
+  { name: 'metrolist', label: 'выбор станции метро', count: 9 },
   { name: 'ocr', label: 'скан и распознавание накладных', count: 41 },
   { name: 'backup', label: 'бэкап с фото, автоснимки', count: 30 },
   { name: 'palette', label: 'командная палитра', count: 13 },

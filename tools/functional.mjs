@@ -74,7 +74,9 @@ check('пустое состояние показывает заглушку', e
 check('прогресс 0%', empty.ringPct === '0%', empty.ringPct);
 
 // ---------- 2. добавление через модалку ----------
-await ev(`document.querySelector('.top-actions [data-act="add"]').click(); return 1;`);
+await ev(`document.querySelector('.top-actions [data-act="add"]').click();
+  await new Promise(r => setTimeout(r, 400));
+  document.querySelector('[data-create="shift"]').click(); return 1;`);
 await sleep(300);
 await ev(`
   const t = document.querySelector('#mTotal');
@@ -124,7 +126,9 @@ check('накоплено пересчитано (5500 = 8000 − 2500)', edited
 // ---------- 4. режим соло ----------
 await ev(`document.querySelector('[data-view="dash"]').click(); return 1;`);
 await sleep(200);
-await ev(`document.querySelector('.top-actions [data-act="add"]').click(); return 1;`);
+await ev(`document.querySelector('.top-actions [data-act="add"]').click();
+  await new Promise(r => setTimeout(r, 400));
+  document.querySelector('[data-create="shift"]').click(); return 1;`);
 await sleep(300);
 await ev(`
   const t = document.querySelector('#mTotal');
@@ -168,10 +172,18 @@ const dayClick = await ev(`
   const target = days[days.length - 3];
   const key = target.getAttribute('data-day');
   target.click();
-  await new Promise(r => setTimeout(r, 250));
+  await new Promise(r => setTimeout(r, 350));
+
+  /* сначала появляется выбор: смена или заказ */
+  const chooser = document.querySelector('#createRoot.on');
+  const chooserOpen = !!chooser;
+  if (chooser) document.querySelector('[data-create="shift"]').click();
+  await new Promise(r => setTimeout(r, 400));
+
   const m = document.querySelector('.modal-root.open');
-  return { key, open: !!m, date: m ? document.querySelector('#mDate').value : null };
+  return { key, chooserOpen, open: !!m, date: m ? document.querySelector('#mDate').value : null };
 `);
+check('клик по дню открывает выбор', dayClick.chooserOpen === true);
 check('клик по дню открывает модалку', dayClick.open === true);
 check('дата подставлена из календаря', dayClick.date === dayClick.key, dayClick.date + ' vs ' + dayClick.key);
 await ev(`document.querySelector('.modal [data-close]').click(); return 1;`);
@@ -193,7 +205,9 @@ await ev(`
   return 1;
 `);
 await sleep(350);
-await ev(`document.querySelector('.top-actions [data-act="add"]').click(); return 1;`);
+await ev(`document.querySelector('.top-actions [data-act="add"]').click();
+  await new Promise(r => setTimeout(r, 400));
+  document.querySelector('[data-create="shift"]').click(); return 1;`);
 await sleep(300);
 await ev(`
   const t = document.querySelector('#mTotal');
@@ -281,7 +295,17 @@ await ev(`
 `);
 await sleep(350);
 await ev(`document.querySelector('[data-act="reset"]').click(); return 1;`);
-await sleep(450);
+await sleep(400);
+
+/* подтверждаем в нашем кастомном окне, а не в браузерном */
+const resetAsk = await ev(`
+  const ask = document.querySelector('#askRoot.on');
+  const open = !!ask;
+  if (ask) ask.querySelector('[data-ask="yes"]').click();
+  await new Promise(r => setTimeout(r, 450));
+  return { open };
+`);
+check('сброс спрашивает подтверждение в своём окне', resetAsk.open === true);
 const reset = await ev(`return { n: window.__kugoo.state.entries.length, goal: window.__kugoo.state.goal, saved: window.__kugoo.stats().saved };`);
 check('сброс очищает данные', reset.n === 0 && reset.goal === 120000 && reset.saved === 0, JSON.stringify(reset));
 

@@ -984,6 +984,23 @@ svg{display:block}
 /* кнопка «Выдан» — оформление ниже, в блоке карточки заказа */
 .undo-btn{margin-top:8px;font-size:10.5px;align-self:flex-start}
 
+/* красная кнопка «Закрыть заказ» */
+.close-order,
+.done-btn.close-order{
+  margin-top:9px;width:100%;min-height:42px;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border-radius:11px;
+  border:1px solid rgba(255,92,108,.42);
+  background:rgba(255,92,108,.13);
+  color:var(--red);
+  font-size:12.5px;font-weight:800;cursor:pointer;
+  transition:background .14s,border-color .14s,transform .1s;
+}
+.close-order:hover,
+.done-btn.close-order:hover{background:rgba(255,92,108,.24);border-color:var(--red)}
+.close-order:active{transform:scale(.985)}
+.close-order .ic{width:14px;height:14px;stroke-width:2.8}
+
 /* переключатель статуса */
 .status-row{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
 .st-btn{
@@ -1273,6 +1290,11 @@ kbd{
   padding:9px 10px;border-radius:10px;
   background:var(--panel-2);border:1px solid var(--line);
 }
+.dock-open{
+  display:block;width:100%;text-align:left;background:transparent;
+  border:0;padding:0;margin:0;color:inherit;cursor:pointer;
+}
+.dock-open:hover .dock-num{text-decoration:underline}
 .dock-line{display:flex;align-items:baseline;gap:8px;min-width:0}
 .dock-num{
   flex:1;min-width:0;font-size:12px;font-weight:800;color:var(--accent);
@@ -1289,6 +1311,11 @@ kbd{
 .dock-who{
   min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
+.dock-addr{
+  display:block;width:100%;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:10px;color:var(--mu);
+}
 .dock-btns{display:flex;gap:5px;margin-top:7px}
 .dock-btn{
   flex:1;display:inline-flex;align-items:center;justify-content:center;gap:4px;
@@ -1301,6 +1328,13 @@ kbd{
 .dock-btn .ic{width:12px;height:12px;flex:none}
 .dock-btn.call{color:var(--cyan);border-color:rgba(56,214,232,.3)}
 .dock-btn.call:hover{background:var(--cyan-soft)}
+.dock-btn.close-order{
+  color:var(--red);border-color:rgba(255,92,108,.42);
+  background:rgba(255,92,108,.12);flex:1.4;
+  margin-top:0;border-radius:7px;font-size:10.5px;
+}
+.dock-btn.close-order:hover{background:rgba(255,92,108,.24)}
+.dock-btn.close-order .ic{stroke-width:2.8}
 .dock-btn.done{
   color:var(--green);border-color:rgba(61,220,132,.42);
   background:rgba(61,220,132,.13);flex:1.3;
@@ -1351,6 +1385,10 @@ body.has-dock .toast{bottom:auto;top:16px;transform:translate(-50%,0)}
   }
   .dock-btn .ic{width:15px;height:15px}
   .dock-btn.done{flex:1.6;background:rgba(61,220,132,.18);border-color:rgba(61,220,132,.55)}
+  .dock-btn.close-order{
+    flex:1.6;min-height:42px;
+    background:rgba(255,92,108,.18);border-color:rgba(255,92,108,.55);
+  }
   .dock-shift{min-height:46px;font-size:12.5px}
 
   .dock-mini{min-height:32px;padding:6px 10px;font-size:10.5px}
@@ -1408,6 +1446,249 @@ body.has-dock .toast{bottom:auto;top:16px;transform:translate(-50%,0)}
 }
 @media print{
   .sync-bar{display:none!important}
+}
+
+/* ============================================================
+   КАСТОМНОЕ ПОДТВЕРЖДЕНИЕ (вместо окна браузера)
+   ============================================================ */
+
+.ask-root{
+  position:fixed;inset:0;z-index:400;
+  display:grid;place-items:center;
+  padding:20px;
+  background:rgba(3,4,7,0);
+  transition:background .2s;
+}
+.ask-root.on{background:rgba(3,4,7,.7)}
+.ask-card{
+  width:min(360px,100%);
+  padding:22px 20px 18px;
+  border-radius:20px;
+  background:linear-gradient(180deg,#151a24,#0c0f15);
+  border:1px solid var(--tint-3);
+  box-shadow:0 30px 80px -30px rgba(0,0,0,.95);
+  text-align:center;
+  transform:scale(.94) translateY(8px);
+  opacity:0;
+  transition:transform .2s cubic-bezier(.2,.9,.3,1),opacity .2s;
+}
+[data-theme="light"] .ask-card{
+  background:linear-gradient(180deg,#fff,#faf8f4);
+  box-shadow:0 30px 80px -30px rgba(60,45,20,.4);
+}
+.ask-root.on .ask-card{transform:none;opacity:1}
+
+.ask-ico{
+  width:52px;height:52px;margin:0 auto 14px;
+  border-radius:15px;display:grid;place-items:center;
+  background:var(--accent-soft);color:var(--accent);
+}
+.ask-ico .ic{width:24px;height:24px}
+.ask-ico.danger{background:var(--red-soft);color:var(--red)}
+
+.ask-card h3{font-size:16px;font-weight:800;margin-bottom:6px;line-height:1.3}
+.ask-card p{font-size:12.5px;color:var(--fa);line-height:1.5;margin-bottom:18px}
+
+.ask-actions{display:flex;gap:8px}
+.ask-actions .btn{flex:1;justify-content:center;min-height:42px}
+
+/* ============================================================
+   ВЫБОР: СМЕНА ИЛИ ЗАКАЗ
+   ============================================================ */
+
+.create-card{padding:22px 18px 16px;text-align:left}
+.create-head{text-align:center;margin-bottom:18px}
+.create-ico{
+  width:50px;height:50px;margin:0 auto 12px;
+  border-radius:15px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));
+  color:var(--accent-ink);
+  box-shadow:0 10px 26px -12px var(--accent);
+}
+.create-ico .ic{width:24px;height:24px;stroke-width:2.6}
+.create-head h3{font-size:17px;font-weight:800;margin-bottom:3px}
+.create-head p{font-size:11.5px;color:var(--fa);margin:0}
+
+.create-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.create-item{
+  display:flex;align-items:center;gap:12px;width:100%;
+  padding:13px 12px;border-radius:14px;
+  border:1px solid var(--line);background:var(--panel-2);
+  cursor:pointer;text-align:left;color:var(--tx);
+  transition:border-color .14s,background .14s,transform .1s;
+}
+.create-item:hover,.create-item:active{
+  border-color:var(--accent);
+  background:var(--accent-soft);
+  transform:translateY(-1px);
+}
+.ci-ico{
+  flex:none;width:40px;height:40px;border-radius:12px;
+  display:grid;place-items:center;
+}
+.ci-ico .ic{width:19px;height:19px}
+.ci-ico.shift{background:var(--green-soft);color:var(--green)}
+.ci-ico.order{background:var(--cyan-soft);color:var(--cyan)}
+.ci-text{flex:1;min-width:0}
+.ci-text b{display:block;font-size:13.5px;font-weight:800;line-height:1.3}
+.ci-text small{display:block;font-size:11px;color:var(--fa);line-height:1.35;margin-top:1px}
+.ci-go{flex:none;color:var(--fa);display:grid;place-items:center}
+.ci-go .ic{width:15px;height:15px}
+
+/* ============================================================
+   ВЫБОР СТАНЦИИ МЕТРО
+   ============================================================ */
+
+.metro-card{
+  width:min(420px,100%);padding:14px;text-align:left;
+  max-height:min(78vh,620px);display:flex;flex-direction:column;
+}
+.metro-head{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex:none}
+.metro-head .search{flex:1;min-width:0}
+.metro-head .search input{width:100%;height:38px}
+.metro-list{
+  overflow-y:auto;min-height:0;flex:1;
+  display:flex;flex-direction:column;gap:3px;
+  -webkit-overflow-scrolling:touch;
+}
+.metro-row{
+  display:flex;align-items:center;gap:9px;width:100%;
+  padding:9px 10px;border-radius:9px;
+  border:1px solid transparent;background:transparent;
+  cursor:pointer;text-align:left;color:var(--tx);
+  transition:background .12s,border-color .12s;
+}
+.metro-row:hover,.metro-row:active{background:var(--tint-1);border-color:var(--line)}
+.mr-ico{flex:none;display:grid;place-items:center;width:20px;height:20px;color:var(--cyan)}
+.mr-ico .ic{width:13px;height:13px}
+.mr-name{flex:1;min-width:0;font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mr-line{flex:none;font-size:9px;color:var(--fa);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.metro-empty{text-align:center;padding:24px 10px;font-size:12px;color:var(--fa)}
+
+/* поле метро с кнопкой выбора */
+.metro-wrap{display:flex;gap:6px;align-items:center}
+.metro-wrap input{flex:1;min-width:0}
+.metro-pick{
+  flex:none;width:38px;height:38px;border-radius:10px;
+  border:1px solid var(--line);background:var(--panel-2);
+  color:var(--fa);cursor:pointer;display:grid;place-items:center;
+  transition:border-color .14s,color .14s,background .14s;
+}
+.metro-pick:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.metro-pick .ic{width:15px;height:15px}
+.metro-wrap input.searching{border-color:var(--accent)}
+
+/* метка «само» рядом с названием поля */
+.auto-mark{
+  font-style:normal;font-size:8.5px;font-weight:800;
+  color:var(--accent);background:var(--accent-soft);
+  padding:1px 5px 2px;border-radius:5px;margin-left:5px;
+  text-transform:uppercase;letter-spacing:.06em;vertical-align:middle;
+}
+
+/* ============================================================
+   ПЛАН ПО ДНЯМ НЕДЕЛИ
+   ============================================================ */
+
+.plan-grid{
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:6px;
+  margin-bottom:14px;
+}
+.plan-day{
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  padding:9px 4px 8px;border-radius:12px;
+  border:1px solid var(--line);background:var(--panel-2);
+  cursor:text;
+  transition:border-color .14s,background .14s;
+}
+.plan-day.on{border-color:var(--accent);background:var(--accent-soft)}
+.pd-name{
+  font-size:10px;font-weight:800;color:var(--fa);
+  text-transform:uppercase;letter-spacing:.04em;
+}
+.plan-day.on .pd-name{color:var(--accent)}
+.pd-input{
+  width:100%;min-width:0;height:32px;padding:0 2px;
+  border:0;background:transparent;
+  color:var(--tx);font-size:15px;font-weight:800;
+  text-align:center;font-variant-numeric:tabular-nums;
+  -moz-appearance:textfield;appearance:textfield;
+}
+.pd-input::-webkit-outer-spin-button,
+.pd-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pd-input:focus{outline:0}
+.pd-sum{
+  font-size:9px;font-weight:700;color:var(--fa);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
+}
+.plan-day.on .pd-sum{color:var(--green)}
+
+.plan-total{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:11px 13px;border-radius:11px;
+  background:var(--tint-1);border:1px solid var(--line-soft);
+  font-size:11.5px;color:var(--fa);
+}
+.plan-total .ic{width:13px;height:13px;color:var(--accent)}
+.plan-total b{font-size:12px;font-weight:800;color:var(--tx)}
+.plan-total b.hl{color:var(--green);margin-left:auto;font-size:14px}
+
+/* ============================================================
+   ПАЛИТРА АКЦЕНТА
+   ============================================================ */
+
+.accent-pick{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ap-swatch{
+  position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;
+  cursor:pointer;
+}
+.ap-swatch input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
+.ap-dot{
+  width:44px;height:44px;border-radius:13px;
+  background:var(--sw);
+  border:2px solid var(--tint-3);
+  box-shadow:0 6px 16px -8px var(--sw);
+  transition:transform .14s,border-color .14s;
+}
+.ap-swatch:hover .ap-dot{transform:scale(1.06);border-color:var(--tx)}
+.ap-swatch small{font-size:9.5px;color:var(--fa);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+
+.ap-preview{
+  flex:1;min-width:90px;height:44px;border-radius:13px;
+  background:linear-gradient(135deg,var(--pa,var(--accent)),var(--pb,var(--accent-2)));
+  display:grid;place-items:center;
+  border:1px solid var(--tint-3);
+}
+.ap-preview span{font-size:9.5px;font-weight:800;color:rgba(0,0,0,.55);text-transform:uppercase;letter-spacing:.08em}
+
+.accent-presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.ap-preset{
+  width:32px;height:32px;border-radius:10px;padding:0;
+  border:2px solid transparent;background:transparent;cursor:pointer;
+  display:grid;place-items:center;
+  transition:transform .12s,border-color .12s;
+}
+.ap-preset span{
+  display:block;width:100%;height:100%;border-radius:7px;
+  background:linear-gradient(135deg,var(--pa),var(--pb));
+}
+.ap-preset:hover{transform:scale(1.1);border-color:var(--tint-3)}
+.ap-preset.reset{color:var(--fa);border:1px dashed var(--line)}
+.ap-preset.reset .ic{width:14px;height:14px}
+
+.accent-code{display:flex;gap:8px;margin-top:12px}
+.accent-code label{
+  flex:1;display:flex;flex-direction:column;gap:3px;
+  font-size:9.5px;color:var(--fa);font-weight:700;
+  text-transform:uppercase;letter-spacing:.06em;
+}
+.accent-code input{
+  height:32px;padding:0 10px;border-radius:8px;
+  border:1px solid var(--line);background:var(--panel-2);
+  color:var(--tx);font-size:11.5px;font-family:ui-monospace,monospace;
+  letter-spacing:.04em;
 }
 
 /* ============================================================
@@ -1558,7 +1839,7 @@ body.has-dock .toast{bottom:auto;top:16px;transform:translate(-50%,0)}
    ============================================================ */
 
 .src-sheet{
-  position:fixed;inset:0;z-index:90;
+  position:fixed;inset:0;z-index:150;
   display:flex;align-items:flex-end;justify-content:center;
   background:rgba(3,4,7,0);transition:background .2s;
   padding:0;

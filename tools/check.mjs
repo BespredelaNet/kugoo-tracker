@@ -197,7 +197,14 @@ check('нет горизонтального скролла', layout.overflowX =
 
 // 2. добавление записи через кнопку "+"
 await cdp.eval(`document.querySelector('[data-act="add"]').click(); return 1;`);
-await sleep(350);
+await sleep(400);
+
+/* сначала появляется выбор: смена или заказ */
+const chooser = await cdp.eval(`return !!document.querySelector('#createRoot.on');`);
+check('плюс открывает выбор «смена или заказ»', chooser === true);
+
+await cdp.eval(`document.querySelector('[data-create="shift"]').click(); return 1;`);
+await sleep(400);
 const modalOpen = await cdp.eval(`return !!document.querySelector('.modal-root.open .modal');`);
 check('модалка добавления открывается', modalOpen === true);
 await shot('02-modal');
