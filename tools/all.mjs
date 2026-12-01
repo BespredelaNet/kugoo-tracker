@@ -23,7 +23,7 @@ const SUITES = [
   { name: 'dock', label: 'плавающий док, смена, адрес', count: 47 },
   { name: 'notify', label: 'уведомление в шторке, мобильный вид', count: 37 },
   { name: 'links', label: 'переходы из уведомления и ссылок', count: 14 },
-  { name: 'ocr', label: 'скан и распознавание накладных', count: 32 },
+  { name: 'ocr', label: 'скан и распознавание накладных', count: 41 },
   { name: 'backup', label: 'бэкап с фото, автоснимки', count: 30 },
   { name: 'palette', label: 'командная палитра', count: 13 },
   { name: 'print', label: 'печать и PDF', count: 15 },

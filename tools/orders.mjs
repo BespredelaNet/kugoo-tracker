@@ -70,12 +70,16 @@ const fields = await ev(`
   return {
     number: !!document.querySelector('#oNumber'),
     statusSeg: document.querySelectorAll('[data-seg="oStatus"] button').length,
+    statusNote: !!document.querySelector('.new-order-status'),
     ocrBox: !!document.querySelector('#ocrBox'),
-    drop: !!document.querySelector('#dropZone')
+    drop: !!document.querySelector('#dropZone'),
+    metro: !!document.querySelector('#oMetro')
   };
 `);
-check('поле номера накладной есть', fields.number === true);
-check('переключатель статуса (2)', fields.statusSeg === 2, String(fields.statusSeg));
+check('поле номера заказа есть', fields.number === true);
+check('новый заказ всегда «в работе»', fields.statusNote === true);
+check('нет переключателя на создании', fields.statusSeg === 0, String(fields.statusSeg));
+check('поле метро есть', fields.metro === true);
 check('блок OCR присутствует', fields.ocrBox === true);
 
 await ev(`

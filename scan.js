@@ -317,5 +317,72 @@
     });
   }
 
-  window.KugooScan = { enhance: enhance, thumbnail: thumbnail, loadImage: loadImage };
+  /* ---------- подготовка под распознавание ----------
+     Tesseract любит крупный контрастный текст, а не красивый скан.
+     Поэтому для OCR делаем отдельную картинку: серое, резкое, растянутое
+     до нормальной ширины, без шума. */
+  function ocrPrep(blob, minWidth) {
+    minWidth = minWidth || 1200;
+
+    return loadImage(blob).then(function (img) {
+      var w = img.naturalWidth, h = img.naturalHeight;
+      /* мелкие фото увеличиваем — иначе буквы слишком маленькие */
+      var scale = Math.min(2.2, Math.max(1, minWidth / Math.max(1, w)));
+      var tw = Math.round(w * scale);
+      var th = Math.round(h * scale);
+
+      /* не раздуваем сверх разумного */
+      var cap = 2600;
+      if (Math.max(tw, th) > cap) {
+        var k2 = cap / Math.max(tw, th);
+        tw = Math.round(tw * k2);
+        th = Math.round(th * k2);
+      }
+
+      var canvas = document.createElement('canvas');
+      canvas.width = tw;
+      canvas.height = th;
+      var ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, tw, th);
+
+      var imgData = ctx.getImageData(0, 0, tw, th);
+      var d = imgData.data;
+
+      /* серое + растяжка контраста */
+      var hist = new Uint32Array(256);
+      var lum = new Uint8ClampedArray(tw * th);
+      for (var i = 0, n = tw * th; i < n; i++) {
+        var v = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+        lum[i] = v;
+        hist[Math.round(v)]++;
+      }
+
+      var lo = 0, hi = 255, acc = 0, total = tw * th;
+      for (var a = 0; a < 256; a++) { acc += hist[a]; if (acc >= total * 0.03) { lo = a; break; } }
+      acc = 0;
+      for (var b = 255; b >= 0; b--) { acc += hist[b]; if (acc >= total * 0.03) { hi = b; break; } }
+      if (hi - lo < 30) { lo = 0; hi = 255; }
+      var span = Math.max(1, hi - lo);
+
+      for (var j = 0; j < tw * th; j++) {
+        var val = (lum[j] - lo) / span * 255;
+        val = Math.max(0, Math.min(255, val));
+        d[j * 4] = val; d[j * 4 + 1] = val; d[j * 4 + 2] = val;
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+
+      return new Promise(function (resolve) {
+        canvas.toBlob(function (out) { resolve(out || blob); }, 'image/png');
+      });
+    }).catch(function () { return blob; });
+  }
+
+  window.KugooScan = {
+    enhance: enhance,
+    thumbnail: thumbnail,
+    ocrPrep: ocrPrep,
+    loadImage: loadImage
+  };
 })();

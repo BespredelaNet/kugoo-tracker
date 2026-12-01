@@ -62,13 +62,13 @@ const form = await ev(`
   const btns = [...document.querySelectorAll('[data-seg="oStatus"] button')].map(b => b.textContent.trim());
   return {
     statuses: btns,
+    statusNote: document.querySelector('.new-order-status') ? document.querySelector('.new-order-status').textContent.trim() : null,
     metro: !!document.querySelector('#oMetro'),
     numberLabel: [...document.querySelectorAll('.modal .field span')].map(s => s.textContent).filter(s => /Номер/.test(s))
   };
 `);
-check('статусов ровно два', form.statuses.length === 2, form.statuses.join(' / '));
-check('статусы: в работе и выдан', form.statuses.join('|') === 'в работе|выдан', form.statuses.join('|'));
-check('нет статуса «в пути»', !form.statuses.some(s => /пути/.test(s)), form.statuses.join(','));
+check('на создании нет выбора статуса', form.statuses.length === 0, form.statuses.join(' / '));
+check('написано «всегда в работе»', /в работе/.test(form.statusNote || ''), form.statusNote);
 check('поле «Метро» есть', form.metro === true);
 check('поле называется «Номер заказа»', form.numberLabel.some(s => /Номер заказа/.test(s)), form.numberLabel.join(','));
 
@@ -165,22 +165,38 @@ check('в накоплениях вся сумма', doneAll.saved === 2900, Str
 check('остаток уменьшен', doneAll.left === 117100, String(doneAll.left));
 check('док показывает «все выданы»', /Все заказы выданы/.test(doneAll.dockText || ''), doneAll.dockText);
 
-/* ---------- 5. закрытие смены ---------- */
+/* ---------- 5. закрытие смены (через раздел «Смены») ---------- */
 const shift = await ev(`
   const before = window.__kugoo.state.entries.length;
-  document.querySelector('.dock-shift').click();
-  await new Promise(r => setTimeout(r, 800));
+  document.querySelector('[data-view="journal"]').click();
+  await new Promise(r => setTimeout(r, 500));
+
+  const panel = document.querySelector('#shiftPanel');
+  const panelInfo = {
+    exists: !!panel,
+    ready: panel ? panel.classList.contains('ready') : false,
+    orders: panel ? panel.querySelectorAll('.sp-order').length : 0,
+    btn: panel ? panel.querySelector('[data-act="shift-close"]').textContent.trim() : null
+  };
+
+  panel.querySelector('[data-act="shift-close"]').click();
+  await new Promise(r => setTimeout(r, 900));
   const s = window.__kugoo.stats();
   const e = window.__kugoo.state.entries[0];
   return {
+    panelInfo,
     before, after: window.__kugoo.state.entries.length,
     entryTotal: e ? e.total : 0,
     entryNote: e ? e.note : '',
     logged: window.__kugoo.state.orders.filter(o => o.logged).length,
     saved: s.saved, left: s.left,
-    shiftSum: s.shiftSum
+    shiftSum: s.shiftSum,
+    panelGone: !document.querySelector('#shiftPanel')
   };
 `);
+check('панель смены появилась', shift.panelInfo.exists === true);
+check('панель готова (3 заказа)', shift.panelInfo.ready === true);
+check('в панели 3 заказа', shift.panelInfo.orders === 3, String(shift.panelInfo.orders));
 check('смена создалась в журнале', shift.after === shift.before + 1, shift.before + ' → ' + shift.after);
 check('в смене вся сумма 2900', shift.entryTotal === 2900, String(shift.entryTotal));
 check('в смене перечислены заказы', /111/.test(shift.entryNote || ''), (shift.entryNote || '').slice(0, 60));
@@ -188,33 +204,54 @@ check('заказы помечены «в смене»', shift.logged === 3, Str
 check('накопления не удвоились', shift.saved === 2900, String(shift.saved));
 check('остаток прежний', shift.left === 117100, String(shift.left));
 check('незакрытых больше нет', shift.shiftSum === 0, String(shift.shiftSum));
+check('панель смены исчезла', shift.panelGone === true);
 
-/* ---------- 6. адрес-аккордеон ---------- */
-const acc = await ev(`
-  const btn = document.querySelector('.order-addr');
-  if (!btn) return { ok: false };
-  const id = btn.getAttribute('data-oacc');
-  const body = document.querySelector('[data-accbody="' + id + '"]');
-  const short = btn.querySelector('.oa-short').textContent;
-  const before = { hidden: body.hidden, expanded: btn.getAttribute('aria-expanded'), short };
-  btn.click();
-  await new Promise(r => setTimeout(r, 300));
-  const opened = {
-    hidden: body.hidden,
-    expanded: btn.getAttribute('aria-expanded'),
-    full: body.querySelector('.oa-text')?.textContent,
-    actions: body.querySelectorAll('.oa-btn').length
+/* ---------- 6. карточка: всё на виду, клик — просмотр ---------- */
+const cardView = await ev(`
+  document.querySelector('[data-view="orders"]').click();
+  await new Promise(r => setTimeout(r, 500));
+
+  const card = document.querySelector('.order-card');
+  const fullAddr = card.querySelector('.order-addr-line') ? card.querySelector('.order-addr-line span').textContent : '';
+  const actions = [...card.querySelectorAll('.order-actions .oa-btn')].map(b => b.textContent.trim());
+
+  /* клик по карточке открывает просмотр, а не редактирование */
+  card.querySelector('[data-odetail]').click();
+  await new Promise(r => setTimeout(r, 500));
+
+  const modal = document.querySelector('.modal-view');
+  const out = {
+    fullAddr,
+    actions,
+    hiddenInAccordion: !!card.querySelector('.order-addr-full, [hidden] .oa-btn'),
+    viewOpened: !!modal,
+    viewRows: modal ? modal.querySelectorAll('.ov-row').length : 0,
+    viewHasEdit: modal ? !!modal.querySelector('[data-oedit]') : false,
+    viewTitle: modal ? modal.querySelector('h3').textContent : null
   };
-  btn.click();
-  await new Promise(r => setTimeout(r, 250));
-  return { ok: true, before, opened, closedAgain: body.hidden };
+  if (modal) modal.querySelector('[data-close]').click();
+  await new Promise(r => setTimeout(r, 300));
+  out.closedByClose = !document.querySelector('.modal-view');
+  return out;
 `);
-check('адрес свёрнут по умолчанию', acc.ok && acc.before.hidden === true && acc.before.expanded === 'false', JSON.stringify(acc.before));
-check('короткий адрес с многоточием', /…/.test(acc.before.short || ''), acc.before.short);
-check('клик раскрывает адрес', acc.opened.hidden === false && acc.opened.expanded === 'true');
-check('внутри полный адрес', /квартира 112/.test(acc.opened.full || ''), (acc.opened.full || '').slice(0, 70));
-check('внутри кнопки действий', acc.opened.actions >= 2, String(acc.opened.actions));
-check('повторный клик сворачивает', acc.closedAgain === true);
+check('адрес виден целиком в карточке', /квартира 112/.test(cardView.fullAddr || ''), (cardView.fullAddr || '').slice(0, 60));
+check('кнопки не спрятаны в аккордеоне', cardView.hiddenInAccordion === false);
+check('в карточке есть звонок', cardView.actions.some(a => /Позвонить/.test(a)), cardView.actions.join(','));
+check('в карточке есть маршрут', cardView.actions.some(a => /Маршрут/.test(a)), cardView.actions.join(','));
+check('в карточке есть копирование', cardView.actions.some(a => /Адрес/.test(a)), cardView.actions.join(','));
+check('клик по карточке открывает просмотр', cardView.viewOpened === true, cardView.viewTitle);
+check('в просмотре все поля', cardView.viewRows >= 4, String(cardView.viewRows));
+check('в просмотре есть карандашик', cardView.viewHasEdit === true);
+check('просмотр закрывается', cardView.closedByClose === true);
+
+/* ---------- 6. маршрут от текущего местоположения ---------- */
+const route = await ev(`
+  const link = document.querySelector('.order-card a[href*="yandex.ru/maps"]');
+  return { href: link ? link.getAttribute('href') : null, text: link ? link.textContent.trim() : null };
+`);
+check('маршрут строится от меня (rtext=~)', /rtext=~/.test(route.href || ''), (route.href || '').slice(0, 60));
+check('маршрут на автомобиле (rtt=auto)', /rtt=auto/.test(route.href || ''));
+check('кнопка называется «Маршрут»', /Маршрут/.test(route.text || ''), route.text);
 
 /* ---------- 7. звонок ---------- */
 const call = await ev(`

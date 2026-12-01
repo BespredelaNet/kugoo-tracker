@@ -1,14 +1,14 @@
 /* Kugoo · Накопления — service worker */
-const CACHE = 'kugoo-v2.7.2.0';
+const CACHE = 'kugoo-v2.9.1.0';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=2.7.2',
-  './app.js?v=2.7.2',
-  './photos.js?v=2.7.2',
-  './scan.js?v=2.7.2',
-  './ocr.js?v=2.7.2',
-  './sync.js?v=2.7.2',
+  './styles.css?v=2.9.1',
+  './app.js?v=2.9.1',
+  './photos.js?v=2.9.1',
+  './scan.js?v=2.9.1',
+  './ocr.js?v=2.9.1',
+  './sync.js?v=2.9.1',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
@@ -37,15 +37,25 @@ self.addEventListener('activate', (e) => {
 
 const NOTIF_TAG = 'kugoo-orders';
 
+/* последнее показанное состояние и защита от случайного свайпа */
+let lastPayload = null;
+let hidingSelf = false;
+let resurfaced = 0;
+
 /* приходит из приложения: { type: 'notif', orders, total, sum } */
 self.addEventListener('message', (e) => {
   const data = e.data || {};
 
   if (data.type === 'notif-show') {
+    lastPayload = data;
+    resurfaced = 0;
     e.waitUntil(showOrders(data));
   } else if (data.type === 'notif-hide') {
+    hidingSelf = true;
+    lastPayload = null;
     e.waitUntil(self.registration.getNotifications({ tag: NOTIF_TAG })
-      .then((list) => Promise.all(list.map((n) => { n.close(); return null; }))));
+      .then((list) => Promise.all(list.map((n) => { n.close(); return null; })))
+      .then(() => { hidingSelf = false; }));
   }
 });
 
@@ -81,9 +91,13 @@ function showOrders(data) {
     body: parts.join('\n'),
     icon: './icon-192.png',
     badge: './icon-192.png',
-    vibrate: [90, 40, 90],
+    image: './icon-512.png',
+    vibrate: [120, 60, 120],
     silent: false,
+    /* на Android «закреплённого» уведомления нет, зато оно не сворачивается
+       в группу и возвращается, когда приложение открывают снова */
     requireInteraction: true,
+    timestamp: Date.now(),
     data: { url: './index.html', orders: orders.map((o) => o.id) },
     actions: [
       { action: 'done-first', title: 'Выдан' + (n === 1 ? '' : ': ' + (first.number || '1-й')) },
@@ -96,6 +110,8 @@ function showOrders(data) {
 
 /* нажали на уведомление или на кнопку в нём */
 self.addEventListener('notificationclick', (e) => {
+  /* нажатие — это осознанное действие: воскрешать уведомление не нужно */
+  resurfaced = 2;
   e.notification.close();
 
   const action = e.action || 'open';
@@ -125,8 +141,24 @@ self.addEventListener('notificationclick', (e) => {
   );
 });
 
-/* уведомление закрыли свайпом — ничего не делаем, приложение само обновится */
-self.addEventListener('notificationclose', () => {});
+/* уведомление закрыли свайпом — возвращаем его обратно,
+   чтобы активные заказы не потерялись случайно.
+   Возвращаем не больше двух раз, чтобы не превратиться в спам. */
+self.addEventListener('notificationclose', (e) => {
+  if (hidingSelf) return;
+  if (!lastPayload || !Array.isArray(lastPayload.orders) || !lastPayload.orders.length) return;
+  if (resurfaced >= 2) return;
+
+  /* кнопка «Выдан» тоже закрывает уведомление — не воскрешаем его
+     в тот же миг, приложение пришлёт свежее состояние само */
+  const data = e.notification && e.notification.data;
+  if (data && data.reason === 'done') return;
+
+  resurfaced += 1;
+  e.waitUntil(new Promise((resolve) => {
+    setTimeout(() => { resolve(showOrders(lastPayload)); }, 2500);
+  }));
+});
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;

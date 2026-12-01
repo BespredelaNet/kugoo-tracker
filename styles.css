@@ -919,13 +919,13 @@ svg{display:block}
 .orders{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;margin-top:6px}
 
 .order-card{
-  display:grid;grid-template-columns:74px minmax(0,1fr);
-  gap:13px;padding:13px;border-radius:16px;
+  display:flex;flex-direction:column;gap:0;
+  padding:13px;border-radius:16px;
   background:var(--panel-2);border:1px solid var(--line);
-  transition:border-color .16s,transform .16s;
-  cursor:pointer;position:relative;min-width:0;
+  transition:border-color .16s,transform .16s,box-shadow .16s;
+  position:relative;min-width:0;
 }
-.order-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.order-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 12px 30px -18px rgba(0,0,0,.7)}
 .order-card.is-done{opacity:.72;border-color:rgba(61,220,132,.25)}
 .order-thumb{
   position:relative;width:74px;height:74px;border-radius:11px;
@@ -981,51 +981,7 @@ svg{display:block}
 .order-metro span{color:var(--cyan)}
 .order-metro .ic{color:var(--cyan)}
 
-/* адрес-аккордеон: клик → подробности ниже */
-.order-addr{
-  display:flex;align-items:center;gap:6px;width:100%;
-  padding:5px 7px;border-radius:8px;
-  border:1px solid transparent;background:var(--tint-1);
-  color:var(--mu);font-size:11.5px;text-align:left;
-  cursor:pointer;transition:background .14s,border-color .14s,color .14s;
-  min-width:0;
-}
-.order-addr:hover{background:var(--tint-2);color:var(--tx)}
-.order-addr.open{background:var(--accent-soft);border-color:rgba(255,138,61,.3);color:var(--tx)}
-.oa-short{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.oa-chev{flex:none;display:grid;place-items:center;transition:transform .2s}
-.oa-chev .ic{width:13px;height:13px}
-.order-addr.open .oa-chev{transform:rotate(180deg)}
-
-.order-addr-full{
-  margin-top:6px;padding:10px;border-radius:10px;
-  background:var(--tint-1);border:1px solid var(--line-soft);
-  animation:accIn .18s ease;
-}
-@keyframes accIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
-.oa-text{
-  font-size:11.5px;color:var(--tx);line-height:1.5;margin:0 0 8px;
-  word-break:break-word;
-}
-.oa-actions{display:flex;gap:5px;flex-wrap:wrap}
-.oa-btn{
-  display:inline-flex;align-items:center;gap:4px;
-  padding:5px 9px;border-radius:7px;
-  border:1px solid var(--line);background:var(--panel-2);
-  font-size:10.5px;font-weight:700;color:var(--tx);
-  cursor:pointer;text-decoration:none;line-height:1.3;white-space:nowrap;
-}
-.oa-btn:hover{border-color:var(--accent);color:var(--accent)}
-.oa-btn .ic{width:12px;height:12px}
-
-/* кнопка «Выдан» */
-.done-btn{
-  margin-top:8px;width:100%;justify-content:center;
-  background:linear-gradient(135deg,rgba(61,220,132,.16),rgba(61,220,132,.07));
-  border-color:rgba(61,220,132,.35);color:var(--green);
-  padding:8px 12px;font-size:11.5px;
-}
-.done-btn:hover{border-color:var(--green);background:rgba(61,220,132,.22)}
+/* кнопка «Выдан» — оформление ниже, в блоке карточки заказа */
 .undo-btn{margin-top:8px;font-size:10.5px;align-self:flex-start}
 
 /* переключатель статуса */
@@ -1050,15 +1006,19 @@ svg{display:block}
 }
 .status-mark .ic{width:12px;height:12px;stroke-width:3}
 
-.order-actions{
-  position:absolute;right:9px;bottom:9px;
-  display:flex;gap:1px;opacity:0;transition:opacity .15s;
-  background:var(--panel);border-radius:9px;padding:1px;
-  box-shadow:0 6px 18px -8px rgba(0,0,0,.8);
+/* маленькая кнопка действия в карточке и просмотре */
+.oa-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  padding:6px 10px;border-radius:8px;min-height:30px;
+  border:1px solid var(--line);background:var(--panel-2);
+  font-size:10.5px;font-weight:800;color:var(--tx);
+  cursor:pointer;text-decoration:none;line-height:1.2;white-space:nowrap;
+  transition:background .14s,border-color .14s,color .14s;
 }
-.order-card:hover .order-actions,.order-card:focus-within .order-actions{opacity:1}
-.order-actions .icon-btn{width:28px;height:28px;border-radius:7px}
-.order-actions .icon-btn .ic{width:14px;height:14px}
+.oa-btn:hover{border-color:var(--accent);color:var(--accent)}
+.oa-btn .ic{width:12px;height:12px;flex:none}
+.oa-btn.call{color:var(--cyan);border-color:rgba(56,214,232,.32);background:rgba(56,214,232,.08)}
+.oa-btn.call:hover{background:var(--cyan-soft);border-color:var(--cyan)}
 
 /* ---------- загрузка фото ---------- */
 .dropzone{
@@ -1448,6 +1408,221 @@ body.has-dock .toast{bottom:auto;top:16px;transform:translate(-50%,0)}
 }
 @media print{
   .sync-bar{display:none!important}
+}
+
+/* ============================================================
+   КАРТОЧКА ЗАКАЗА · все действия на виду
+   ============================================================ */
+
+.order-main{display:flex;gap:13px;align-items:flex-start;min-width:0;cursor:pointer;border-radius:10px;transition:background .14s;padding:2px;margin:-2px}
+.order-main:hover{background:var(--tint-1)}
+.order-main .order-body{flex:1;min-width:0}
+
+.order-addr-line span{-webkit-line-clamp:3}
+.order-metro{color:var(--cyan)}
+.order-metro .ic{color:var(--cyan)}
+.order-metro span{color:var(--cyan);font-weight:600}
+
+/* ряд действий под карточкой */
+.order-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:9px}
+.oa-spacer{flex:1;min-width:0}
+.order-actions .icon-btn{width:30px;height:30px;flex:none}
+
+/* компактная шапка карточки: только поиск и кнопка */
+.card-head.compact{align-items:center;gap:10px;margin-bottom:0}
+.card-head.compact .search.grow{flex:1;min-width:0;max-width:none}
+.card-head.compact .search.grow input{width:100%}
+
+/* счётчик доставок в заказе */
+.tag-count{
+  background:var(--cyan-soft);color:var(--cyan);
+  border-color:rgba(56,214,232,.3);
+}
+.tag-tips{
+  background:rgba(255,176,32,.14);color:var(--accent);
+  border-color:rgba(255,176,32,.34);
+}
+
+/* подсказка под полем */
+.field .hint{
+  display:block;margin-top:4px;
+  font-size:10px;font-weight:600;color:var(--fa);
+  letter-spacing:.01em;line-height:1.35;
+}
+
+/* кнопка «Выдан» / «Вернуть» */
+.done-btn{
+  margin-top:8px;width:100%;min-height:40px;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border-radius:10px;border:1px solid rgba(61,220,132,.45);
+  background:rgba(61,220,132,.15);color:var(--green);
+  font-size:12px;font-weight:800;cursor:pointer;
+  transition:background .14s,border-color .14s,transform .1s;
+}
+.done-btn:hover{background:rgba(61,220,132,.26);border-color:var(--green)}
+.done-btn:active{transform:scale(.985)}
+.done-btn .ic{width:14px;height:14px;stroke-width:2.6}
+
+.undo-btn{
+  margin-top:8px;width:100%;min-height:36px;
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  border-radius:10px;border:1px solid var(--line);background:transparent;
+  color:var(--fa);font-size:11.5px;font-weight:700;cursor:pointer;
+}
+.undo-btn:hover{border-color:var(--tint-3);color:var(--tx)}
+.undo-btn .ic{width:13px;height:13px}
+
+.new-order-status{
+  display:flex;align-items:center;gap:6px;
+  padding:10px 12px;border-radius:9px;
+  background:var(--tint-1);border:1px solid var(--line-soft);
+  font-size:11.5px;color:var(--fa);
+}
+.new-order-status .ic{width:13px;height:13px;color:var(--accent)}
+
+/* ============================================================
+   ПРОСМОТР ЗАКАЗА (только чтение)
+   ============================================================ */
+
+.modal-view{max-width:520px}
+
+.ov-amount{
+  display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+  padding:14px 16px;border-radius:12px;margin-bottom:14px;
+  background:linear-gradient(135deg,rgba(61,220,132,.14),rgba(61,220,132,.05));
+  border:1px solid rgba(61,220,132,.25);
+}
+.ov-amount span{font-size:11px;color:var(--fa);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.ov-amount b{font-size:22px;font-weight:800;color:var(--green);font-variant-numeric:tabular-nums}
+
+.ov-list{display:flex;flex-direction:column;gap:2px}
+.ov-row{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:10px 4px;border-bottom:1px solid var(--line-soft);
+}
+.ov-row:last-child{border-bottom:0}
+.ov-ico{flex:none;display:grid;place-items:center;width:22px;height:22px;color:var(--fa)}
+.ov-ico .ic{width:14px;height:14px}
+.ov-label{
+  flex:none;width:88px;font-size:11px;font-weight:700;color:var(--fa);
+  letter-spacing:.02em;padding-top:2px;
+}
+.ov-value{
+  flex:1;min-width:0;font-size:12.5px;color:var(--tx);line-height:1.45;
+  word-break:break-word;
+}
+
+.ov-photos{display:flex;gap:7px;flex-wrap:wrap;margin-top:6px}
+.ov-photo{
+  width:74px;height:74px;border-radius:10px;overflow:hidden;
+  border:1px solid var(--line);background:var(--tint-1);
+  display:grid;place-items:center;cursor:zoom-in;margin:0;
+}
+.ov-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.ov-photo .photo-load{color:var(--fa);display:grid;place-items:center}
+.ov-photo .photo-load .ic{width:16px;height:16px}
+
+.ov-actions{display:flex;gap:7px;flex-wrap:wrap;margin:16px 0 4px}
+.ov-actions .btn{flex:1;min-width:120px;justify-content:center}
+
+/* ============================================================
+   ВЫБОР ИСТОЧНИКА ФОТО
+   ============================================================ */
+
+.src-sheet{
+  position:fixed;inset:0;z-index:90;
+  display:flex;align-items:flex-end;justify-content:center;
+  background:rgba(3,4,7,0);transition:background .2s;
+  padding:0;
+}
+.src-sheet.on{background:rgba(3,4,7,.62)}
+.src-card{
+  width:min(460px,100%);
+  background:linear-gradient(180deg,#141821,#0b0d12);
+  border:1px solid var(--tint-3);border-bottom:0;
+  border-radius:18px 18px 0 0;
+  padding:16px 14px calc(14px + env(safe-area-inset-bottom));
+  transform:translateY(100%);transition:transform .24s cubic-bezier(.2,.9,.3,1);
+  box-shadow:0 -20px 60px -20px rgba(0,0,0,.9);
+}
+.src-sheet.on .src-card{transform:none}
+[data-theme="light"] .src-card{
+  background:linear-gradient(180deg,#fff,#faf8f4);
+  box-shadow:0 -20px 60px -25px rgba(60,45,20,.4);
+}
+.src-head{
+  font-size:12px;font-weight:800;color:var(--fa);
+  text-transform:uppercase;letter-spacing:.08em;
+  padding:2px 6px 12px;
+}
+.src-item{
+  display:flex;align-items:center;gap:12px;width:100%;
+  padding:13px 12px;border-radius:12px;margin-bottom:6px;
+  border:1px solid var(--line);background:var(--panel-2);
+  cursor:pointer;text-align:left;color:var(--tx);
+  transition:border-color .14s,background .14s;
+}
+.src-item:hover,.src-item:active{border-color:var(--accent);background:var(--accent-soft)}
+.src-ico{
+  flex:none;width:38px;height:38px;border-radius:11px;
+  display:grid;place-items:center;
+  background:var(--accent-soft);color:var(--accent);
+}
+.src-ico .ic{width:18px;height:18px}
+.src-item b{display:block;font-size:13px;font-weight:700;line-height:1.3}
+.src-item small{display:block;font-size:11px;color:var(--fa);line-height:1.3;margin-top:1px}
+.src-cancel{
+  width:100%;padding:12px;margin-top:4px;border-radius:12px;
+  border:1px solid var(--line);background:transparent;
+  color:var(--mu);font-size:12.5px;font-weight:700;cursor:pointer;
+}
+.src-cancel:hover{color:var(--tx);border-color:var(--tint-3)}
+
+/* ============================================================
+   ПАНЕЛЬ СМЕНЫ В ЖУРНАЛЕ
+   ============================================================ */
+
+.shift-panel{
+  margin-top:14px;padding:14px;border-radius:14px;
+  background:var(--tint-1);border:1px dashed var(--tint-3);
+}
+.shift-panel.ready{
+  background:linear-gradient(135deg,rgba(61,220,132,.1),rgba(61,220,132,.03));
+  border:1px solid rgba(61,220,132,.3);
+}
+.sp-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.sp-ico{
+  flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+  background:var(--accent-soft);color:var(--accent);
+}
+.shift-panel.ready .sp-ico{background:var(--green-soft);color:var(--green)}
+.sp-ico .ic{width:16px;height:16px}
+.sp-title{min-width:0}
+.sp-title b{display:block;font-size:13px;font-weight:800;line-height:1.25}
+.sp-title span{display:block;font-size:11.5px;color:var(--fa);margin-top:1px}
+
+.sp-orders{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}
+.sp-order{
+  font-size:10.5px;font-weight:700;padding:4px 8px;border-radius:7px;
+  background:var(--panel-2);border:1px solid var(--line);color:var(--mu);
+  font-variant-numeric:tabular-nums;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.sp-order.more{color:var(--fa);border-style:dashed}
+
+.sp-foot .btn{justify-content:center}
+.sp-note{
+  display:flex;align-items:flex-start;gap:5px;
+  font-size:10.5px;color:var(--green);margin-top:8px;line-height:1.45;
+}
+.sp-note.warn{color:var(--accent)}
+.sp-note .ic{width:12px;height:12px;flex:none;margin-top:1px}
+
+/* мигающая подсказка при автозаполнении метро */
+input.autofilled{animation:autoFill .9s ease}
+@keyframes autoFill{
+  0%{background:var(--accent-soft);border-color:var(--accent)}
+  100%{background:transparent}
 }
 
 /* ============================================================

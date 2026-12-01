@@ -50,7 +50,15 @@ await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 980, dev
 await send('Page.navigate', { url: URL_BASE });
 await sleep(3200);
 await ev(`localStorage.clear(); return 1;`);
-await send('Page.reload'); await sleep(3200);
+await send('Page.reload');
+await sleep(3200);
+
+/* ждём, пока все модули действительно поднимутся */
+for (let i = 0; i < 40; i++) {
+  const ready = await ev(`return !!(window.KugooScan && window.KugooScan.enhance && window.KugooOcr && window.KugooOcr.parse && window.KugooPhotos);`);
+  if (ready === true) break;
+  await sleep(400);
+}
 
 /* ---------- 1. модули на месте ---------- */
 check('сканер загружен', (await ev(`return !!window.KugooScan;`)) === true);
@@ -89,8 +97,35 @@ const messy = await ev(`
 `);
 check('грязный: номер', /451/.test(messy.number || ''), messy.number);
 check('грязный: телефон', (messy.phone || '').replace(/\D/g, '') === '79005553535', messy.phone);
-check('грязный: сумма 1351', messy.amount === 1351 || messy.amount === 1350, String(messy.amount));
+check('грязный: сумма как в накладной', messy.amount === 1351 || messy.amount === 1350, String(messy.amount));
 check('грязный: адрес', /Невский|Санкт/.test(messy.address || ''), (messy.address || '').slice(0, 50));
+
+/* ---------- сумма доставки: ставка + чаевые ---------- */
+const delivery = await ev(`
+  const P = window.KugooOcr.parse;
+  return {
+    three: P('Итого 2100 руб.', 700),
+    one: P('Доставка 700 рублей', 700),
+    two: P('всего 1400 р.', 700),
+    count: P('3 доставки, сумма 2100', 700),
+    tips: P('Итого 2450 руб.', 700),
+    odd: P('итого 1350,50 рублей', 700),
+    none: P('нет тут чисел', 700)
+  };
+`);
+check('2100 = 3 доставки без чаевых', delivery.three.amount === 2100 && delivery.three.deliveries === 3 && delivery.three.tips === 0,
+  delivery.three.amount + ' / ' + delivery.three.deliveries + ' / чаевые ' + delivery.three.tips);
+check('700 = 1 доставка', delivery.one.amount === 700 && delivery.one.deliveries === 1);
+check('1400 = 2 доставки', delivery.two.amount === 1400 && delivery.two.deliveries === 2);
+check('количество взято из текста', delivery.count.amount === 2100 && delivery.count.deliveries === 3);
+check('2450 = 3 доставки + 350 чаевых', delivery.tips.deliveries === 3 && delivery.tips.tips === 350,
+  delivery.tips.deliveries + ' / ' + delivery.tips.tips);
+check('1350 = 1 доставка + 650 чаевых', delivery.odd.deliveries === 1 && delivery.odd.tips === 650,
+  delivery.odd.deliveries + ' / ' + delivery.odd.tips);
+check('без чисел сумма 0', delivery.none.amount === 0);
+check('сумма не подменяется — как в накладной',
+  [delivery.three, delivery.one, delivery.two, delivery.count, delivery.tips, delivery.odd]
+    .every((x) => x.base + x.tips === x.amount));
 
 /* ---------- 4. скан: обрезка и осветление ---------- */
 const scanTest = await ev(`
@@ -108,7 +143,7 @@ const scanTest = await ev(`
   x.fillText('778899', 320, 310);
   x.fillText('Адрес: Москва, ул. Мира 12', 150, 400);
   x.fillText('Тел: +7 999 111-22-33', 150, 460);
-  x.fillText('Итого: 2 500 руб.', 150, 540);
+  x.fillText('Итого: 2 100 руб.', 150, 540);
 
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
   const before = { w: W, h: H, size: blob.size };
@@ -134,10 +169,15 @@ const scanTest = await ev(`
 
   return { before, after, lumBefore, lumAfter };
 `);
-check('скан: обрезка уменьшила кадр', scanTest.after.w < scanTest.before.w && scanTest.after.h < scanTest.before.h,
-  scanTest.before.w + '×' + scanTest.before.h + ' → ' + scanTest.after.w + '×' + scanTest.after.h);
-check('скан: обрезка сработала', scanTest.after.trimmed === true, String(scanTest.after.trimmed));
-check('скан: бумага стала белой', scanTest.lumAfter >= 235,
+check('скан: обрезка уменьшила кадр',
+  !!(scanTest && scanTest.after && scanTest.before) &&
+  scanTest.after.w < scanTest.before.w && scanTest.after.h < scanTest.before.h,
+  scanTest && scanTest.after
+    ? scanTest.before.w + '×' + scanTest.before.h + ' → ' + scanTest.after.w + '×' + scanTest.after.h
+    : JSON.stringify(scanTest).slice(0, 160));
+check('скан: обрезка сработала', !!(scanTest && scanTest.after) && scanTest.after.trimmed === true,
+  scanTest && scanTest.after ? String(scanTest.after.trimmed) : 'нет данных');
+check('скан: бумага стала белой', !!(scanTest && scanTest.lumAfter) && scanTest.lumAfter >= 235,
   Math.round(scanTest.lumBefore) + ' → ' + Math.round(scanTest.lumAfter));
 
 /* ---------- 5. OCR на реальной картинке ---------- */
@@ -153,7 +193,7 @@ const ocrTest = await ev(`
   x.font = '40px Arial';
   x.fillText('Адрес: Москва, улица Мира 12', 60, 210);
   x.fillText('Телефон: +7 999 111-22-33', 60, 300);
-  x.fillText('Итого: 2500', 60, 390);
+  x.fillText('Итого: 2100', 60, 390);
 
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
   const t0 = Date.now();
@@ -165,7 +205,8 @@ const ocrTest = await ev(`
 check('OCR вернул текст', typeof ocrTest.text === 'string' && ocrTest.text.length > 5, (ocrTest.text || '').replace(/\n/g, ' | ').slice(0, 120));
 check('OCR распознал адрес', /Мир|Москв/.test(ocrTest.text || ''), (ocrTest.text || '').slice(0, 80));
 check('OCR распознал телефон', (ocrTest.parsed.phone || '').replace(/\D/g, '') === '79991112233', ocrTest.parsed.phone);
-check('OCR распознал сумму', ocrTest.parsed.amount === 2500, String(ocrTest.parsed.amount));
+check('OCR распознал сумму доставки', ocrTest.parsed.amount === 2100, String(ocrTest.parsed.amount));
+check('OCR понял, что доставок 3', ocrTest.parsed.deliveries === 3, String(ocrTest.parsed.deliveries));
 check('OCR распознал номер', /778899/.test(ocrTest.parsed.number || ''), ocrTest.parsed.number);
 console.log('      (распознавание заняло ' + ocrTest.ms + ' мс, уверенность ' + Math.round(ocrTest.conf) + '%)');
 
@@ -186,7 +227,7 @@ const fullFlow = await ev(`
   x.font = '38px Arial';
   x.fillText('Адрес: Казань, улица Баумана 9', 60, 210);
   x.fillText('Телефон: +7 900 222-33-44', 60, 300);
-  x.fillText('Сумма: 1750', 60, 390);
+  x.fillText('Сумма: 1400', 60, 390);
 
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
   const file = new File([blob], 'nakladnaya.jpg', { type: 'image/jpeg' });
@@ -220,7 +261,8 @@ check('фото добавлено в форму', fullFlow.photos === 1, String
 check('автозаполнение: номер', /556677/.test(fullFlow.number || ''), fullFlow.number);
 check('автозаполнение: адрес', /Казан|Бауман/.test(fullFlow.address || ''), fullFlow.address);
 check('автозаполнение: телефон', (fullFlow.phone || '').replace(/\D/g, '') === '79002223344', fullFlow.phone);
-check('автозаполнение: сумма', String(fullFlow.amount).replace(/\D/g, '') === '1750', fullFlow.amount);
+check('автозаполнение: сумма доставки 1400', String(fullFlow.amount).replace(/\D/g, '') === '1400',
+  fullFlow.amount + ' → ' + String(fullFlow.amount).replace(/\D/g, ''));
 check('статус OCR показан', /Готово|проверь|Распознано/.test(fullFlow.status || ''), fullFlow.status);
 
 /* ---------- 7. сохранение с распознанными данными ---------- */
@@ -242,8 +284,8 @@ const deduct = await ev(`
   const s = window.__kugoo.stats();
   return { saved: s.saved, left: s.left, ordersDoneSum: s.ordersDoneSum };
 `);
-check('выполненный заказ с фото вычитается', deduct.saved === 1750, String(deduct.saved));
-check('остаток 118 250', deduct.left === 118250, String(deduct.left));
+check('выданный заказ вычитается из остатка', deduct.saved === 1400, String(deduct.saved));
+check('остаток 118 600', deduct.left === 118600, String(deduct.left));
 
 /* ---------- 9. ошибки ---------- */
 const realErrs = errs.filter(e => !/favicon|Failed to load resource/i.test(e));

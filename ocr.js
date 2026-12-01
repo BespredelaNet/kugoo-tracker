@@ -254,14 +254,88 @@
     return '';
   }
 
-  function parse(text) {
+  /* ---------- стоимость доставки ----------
+     Ставка за доставку фиксированная (по умолчанию 700 ₽) — это то, что идёт
+     мне. Но сумму можно увеличить, как чаевые. Поэтому сумма в накладной
+     НЕ обязана быть кратной ставке: она складывается из
+        ставка × количество доставок + чаевые.
+     Если сумма кратна — чаевых нет. Если нет — остаток считаем чаевыми. */
+  function findDelivery(text, rate) {
+    rate = Math.round(rate) || 700;
+
+    /* сколько доставок написано словами */
+    var countWords = 0;
+    var cm = text.match(/(\d{1,2})\s*(?:доставк|заказ|шт\.?|посылк)/i);
+    if (cm) countWords = parseInt(cm[1], 10);
+
+    /* все числа в тексте: с деньгами и без */
+    var nums = [];
+    var m;
+    var re1 = /([\d][\d\s]{0,9})\s*(?:₽|руб\.?|р\.|rub)/gi;
+    while ((m = re1.exec(text))) {
+      var v = parseInt(String(m[1]).replace(/\s/g, ''), 10);
+      if (v > 0) nums.push(v);
+    }
+
+    var re2 = /(?:итого|всего|к\s+оплате|сумма|стоимость|доставка|оплата)\s*[:.]?\s*([\d][\d\s]{0,9})/gi;
+    while ((m = re2.exec(text))) {
+      var v2 = parseInt(String(m[1]).replace(/\s/g, ''), 10);
+      if (v2 > 0) nums.push(v2);
+    }
+
+    var picked = 0;
+
+    if (nums.length) {
+      /* если известно количество доставок — ищем число, близкое к нему */
+      if (countWords) {
+        var want = countWords * rate;
+        var near = nums.filter(function (x) {
+          return x >= want && x < want + rate * 2;
+        });
+        if (near.length) picked = Math.max.apply(null, near);
+      }
+      if (!picked) picked = Math.max.apply(null, nums);
+    } else if (countWords) {
+      picked = countWords * rate;
+    }
+
+    /* разбираем сумму на доставки и чаевые */
+    var deliveries = 0, tips = 0;
+
+    if (picked > 0) {
+      deliveries = Math.floor(picked / rate);
+      if (deliveries < 1) {
+        /* сумма меньше одной ставки — считаем, что это одна доставка
+           со скидкой, чаевых нет */
+        deliveries = 1;
+        tips = 0;
+      } else {
+        tips = picked - deliveries * rate;
+      }
+    }
+
+    return {
+      amount: picked,
+      deliveries: deliveries,
+      tips: tips,
+      base: deliveries * rate,
+      exact: picked > 0 && tips === 0
+    };
+  }
+
+  function parse(text, rate) {
     var norm = normalize(text);
+    var del = findDelivery(norm, rate);
     return {
       number: findNumber(norm),
       date: findDate(norm),
       phone: findPhone(norm),
       address: findAddress(norm),
-      amount: findAmount(norm),
+      amount: del.amount,
+      deliveries: del.deliveries,
+      tips: del.tips,
+      base: del.base,
+      amountExact: del.exact,
       customer: findCustomer(norm),
       text: norm
     };
