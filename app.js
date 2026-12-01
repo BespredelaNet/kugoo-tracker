@@ -1134,7 +1134,24 @@
           : '<button class="btn primary" data-act="add-order">' + icon('plus') + 'Первый заказ</button>') +
       '</div>';
     }
-    return '<div class="orders">' + d.list.map(orderCard).join('') + '</div>';
+
+    /* группировка по датам */
+    var byDate = {};
+    d.list.forEach(function (o) {
+      var dateKey = humanDate(o.date);
+      if (!byDate[dateKey]) byDate[dateKey] = [];
+      byDate[dateKey].push(o);
+    });
+
+    var html = '';
+    Object.keys(byDate).sort().reverse().forEach(function (dateKey) {
+      var dayOrders = byDate[dateKey];
+      html += '<div class="orders-day">' +
+        '<h3 class="day-title">' + dateKey + '<span class="day-count">' + dayOrders.length + '</span></h3>' +
+        '<div class="orders">' + dayOrders.map(orderCard).join('') + '</div>' +
+      '</div>';
+    });
+    return html;
   }
 
   /* обновляем только список — поле поиска не теряет фокус */
@@ -1184,8 +1201,6 @@
           '<div class="order-meta">' +
             '<span>' + humanDate(o.date) + '</span>' +
             '<span class="tag st-' + st + '">' + STATUS_LABEL[st] + '</span>' +
-            (deliveryInfo(o).count > 1 ? '<span class="tag tag-count">' + deliveryInfo(o).count + ' доставки</span>' : '') +
-            (deliveryInfo(o).tips > 0 ? '<span class="tag tag-tips">+' + money(deliveryInfo(o).tips) + ' чаевые</span>' : '') +
             (o.logged ? '<span class="tag st-log">в смене</span>' : '') +
           '</div>' +
         '</div>' +
@@ -1217,17 +1232,7 @@
     '</article>';
   }
 
-  /* сколько доставок в заказе и сколько чаевых */
-  function deliveryInfo(o) {
-    var rate = num(state.rate) || 700;
-    var a = num(o.amount);
-    if (a <= 0) return { count: 0, tips: 0, rate: rate };
-    var count = Math.floor(a / rate);
-    if (count < 1) return { count: 1, tips: 0, rate: rate };
-    return { count: count, tips: a - count * rate, rate: rate };
-  }
-
-  /* маршрут от текущего местоположения до адреса */
+  
   function routeUrl(address) {
     return 'https://yandex.ru/maps/?rtext=~' + encodeURIComponent(address) + '&rtt=auto&z=16';
   }
@@ -1920,9 +1925,8 @@
         '<div class="dropzone" id="dropZone" tabindex="0" role="button">' +
           '<span class="dz-ico">' + icon('camera') + '</span>' +
           '<b>Добавить накладную</b>' +
-          '<small>Камера, галерея или файл. Обрежется и осветлится, текст распознается сам.</small>' +
-          '<input type="file" id="photoInput" accept="image/*" multiple hidden>' +
-          '<input type="file" id="photoCamera" accept="image/*" capture="environment" hidden>' +
+          '<small>Камера, галерея или файл</small>' +
+          '<input type="file" id="photoInput" accept="image/*" capture="environment" multiple hidden>' +
         '</div>' +
         '<div class="photo-grid" id="photoGrid"></div>' +
         '<div class="ocr-box" id="ocrBox" hidden>' +
@@ -1963,10 +1967,8 @@
       '</div>' +
 
       '<div class="form-grid">' +
-        '<label class="field"><span>Сумма доставки, ₽</span>' +
+                  '<label class="field"><span>Сумма, ₽</span>' +
           '<input type="text" id="oAmount" inputmode="numeric" placeholder="0" value="' + (o.amount ? nf.format(o.amount) : '') + '">' +
-          '<small class="hint" id="oAmountHint">ставка ' + money(num(state.rate) || 700) +
-            ' за доставку · можно добавить чаевые</small>' +
         '</label>' +
         /* новый заказ всегда «в работе» — статус меняется только кнопкой «Выдан» */
         (existing
@@ -2055,15 +2057,9 @@
       if (p.phone && setField('#oPhone', p.phone)) found.push('телефон');
       if (p.customer && setField('#oCustomer', p.customer)) found.push('заказчик');
 
-      /* сумма — это стоимость доставки; лишнее сверх ставки считаем чаевыми */
-      var rate = num(state.rate) || 700;
+      /* сумма — просто сумма заказа */
       if (p.amount && setField('#oAmount', nf.format(p.amount))) {
-        var d = deliveryInfo({ amount: p.amount });
-        var bits = 'доставка ' + money(p.amount);
-        if (d.count > 1) bits += ' · ' + d.count + ' ' + plural(d.count, 'заказ', 'заказа', 'заказов');
-        if (d.tips > 0) bits += ' · чаевые ' + money(d.tips);
-        found.push(bits);
-        if (p.amount < rate) found.push('меньше ставки ' + money(rate));
+        found.push('сумма ' + money(p.amount));
       }
       if (p.date && setField('#oDate', p.date)) found.push('дата');
 
@@ -2168,12 +2164,19 @@
     }
 
     /* выбор источника: камера, галерея или файлы */
-    var camInput = $('#photoCamera');
+    var input = $('#photoInput');
 
     function pickPhoto() {
       openPhotoSource(function (how) {
-        if (how === 'camera' && camInput) camInput.click();
-        else input.click();
+        /* на мобильном capture работает только если input уже есть на странице */
+        if (how === 'camera') {
+          input.setAttribute('capture', 'environment');
+          input.removeAttribute('multiple');
+        } else {
+          input.removeAttribute('capture');
+          input.setAttribute('multiple', '');
+        }
+        input.click();
       });
     }
 
@@ -2184,10 +2187,9 @@
     input.addEventListener('change', function () {
       addFiles(input.files);
       input.value = '';
-    });
-    if (camInput) camInput.addEventListener('change', function () {
-      addFiles(camInput.files);
-      camInput.value = '';
+      /* сбрасываем атрибуты, чтобы следующий выбор был с дефолтными */
+      input.removeAttribute('capture');
+      input.setAttribute('multiple', '');
     });
 
     ['dragenter', 'dragover'].forEach(function (ev) {
@@ -2252,22 +2254,7 @@
         var rate = num(state.rate) || 700;
         var v = num(amountEl.value.replace(/\s/g, '').replace(',', '.'));
 
-        if (!v) {
-          hintEl.innerHTML = 'ставка ' + money(rate) + ' за доставку · можно добавить чаевые';
-          return;
-        }
-        if (v < rate) {
-          hintEl.innerHTML = '<b>меньше ставки</b> — доставка стоит от ' + money(rate);
-          return;
-        }
-
-        var n = Math.floor(v / rate);
-        var tips = v - n * rate;
-
-        hintEl.innerHTML = n + ' × ' + money(rate) + ' = ' + money(n * rate) +
-          (tips > 0
-            ? ' <b>+ ' + money(tips) + ' чаевые</b>'
-            : ' · без чаевых');
+        hintEl.innerHTML = 'сумма заказа';
       }
 
       amountEl.addEventListener('input', refreshAmountHint);

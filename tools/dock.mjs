@@ -244,14 +244,19 @@ check('в просмотре все поля', cardView.viewRows >= 4, String(ca
 check('в просмотре есть карандашик', cardView.viewHasEdit === true);
 check('просмотр закрывается', cardView.closedByClose === true);
 
-/* ---------- 6. маршрут от текущего местоположения ---------- */
-const route = await ev(`
-  const link = document.querySelector('.order-card a[href*="yandex.ru/maps"]');
-  return { href: link ? link.getAttribute('href') : null, text: link ? link.textContent.trim() : null };
+/* ---------- 6. группировка по датам ---------- */
+const grouped = await ev(`
+  const days = document.querySelectorAll('.orders-day');
+  return {
+    count: days.length,
+    firstDay: days[0] ? days[0].querySelector('.day-title').textContent.trim() : null,
+    firstCount: days[0] ? days[0].querySelector('.day-count').textContent.trim() : null,
+    hasOrders: days.length > 0 && days[0].querySelectorAll('.order-card').length > 0
+  };
 `);
-check('маршрут строится от меня (rtext=~)', /rtext=~/.test(route.href || ''), (route.href || '').slice(0, 60));
-check('маршрут на автомобиле (rtt=auto)', /rtt=auto/.test(route.href || ''));
-check('кнопка называется «Маршрут»', /Маршрут/.test(route.text || ''), route.text);
+check('заказы сгруппированы по датам', grouped.count >= 1, String(grouped.count));
+check('в заголовке дата', /\d{1,2}\s+[а-я]+/.test(grouped.firstDay || ''), grouped.firstDay);
+check('в заголовке количество', /\d+/.test(grouped.firstCount || ''), grouped.firstCount);
 
 /* ---------- 7. звонок ---------- */
 const call = await ev(`

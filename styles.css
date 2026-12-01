@@ -1428,10 +1428,38 @@ body.has-dock .toast{bottom:auto;top:16px;transform:translate(-50%,0)}
 .oa-spacer{flex:1;min-width:0}
 .order-actions .icon-btn{width:30px;height:30px;flex:none}
 
-/* компактная шапка карточки: только поиск и кнопка */
-.card-head.compact{align-items:center;gap:10px;margin-bottom:0}
-.card-head.compact .search.grow{flex:1;min-width:0;max-width:none}
-.card-head.compact .search.grow input{width:100%}
+/* группировка заказов по датам */
+.orders-day{margin-bottom:18px}
+.day-title{
+  display:flex;align-items:center;gap:8px;
+  font-size:12px;font-weight:800;color:var(--fa);
+  text-transform:uppercase;letter-spacing:.08em;
+  margin-bottom:10px;
+  padding:0 6px;
+}
+.day-title .ic{width:14px;height:14px;color:var(--accent)}
+.day-count{
+  font-size:11px;font-weight:800;color:var(--tx);
+  background:var(--tint-2);border-radius:7px;
+  padding:1px 8px 2px;
+}
+
+/* счётчик доставок в заказе */
+.tag-count{
+  background:var(--cyan-soft);color:var(--cyan);
+  border-color:rgba(56,214,232,.3);
+}
+.tag-tips{
+  background:rgba(255,176,32,.14);color:var(--accent);
+  border-color:rgba(255,176,32,.34);
+}
+
+/* подсказка под полем */
+.field .hint{
+  display:block;margin-top:4px;
+  font-size:10px;font-weight:600;color:var(--fa);
+  letter-spacing:.01em;line-height:1.35;
+}
 
 /* счётчик доставок в заказе */
 .tag-count{
