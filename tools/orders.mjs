@@ -89,7 +89,6 @@ await ev(`
   set('#oPhone','+79991234567');
   set('#oAddress','Москва, ул. Ленина, д. 5, кв. 12');
   set('#oAmount','700');
-  set('#oNote','3 этаж');
   document.querySelector('[data-osave]').click();
   return 1;
 `);

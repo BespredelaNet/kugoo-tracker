@@ -1129,8 +1129,8 @@
     html += '<section class="card" id="planCard">' +
       '<div class="card-head">' +
         '<div><h2>План по дням</h2><p>Сколько заказов в какой день недели</p></div>' +
-        '<button class="btn sm' + (state.planOn ? ' primary' : '') + '" data-act="plan-toggle">' +
-          icon(state.planOn ? 'check' : 'plus') + (state.planOn ? 'Включён' : 'Включить') +
+        '<button class="btn sm primary" data-act="plan-recalc">' +
+          icon('refresh') + 'Пересчитать' +
         '</button>' +
       '</div>' +
       '<div class="plan-grid">' +
@@ -1143,19 +1143,8 @@
           '</label>';
         }).join('') +
       '</div>' +
-      '<div class="plan-total">' +
-        '<span>' + icon('calendar') + 'за неделю</span>' +
-        '<b>' + planWeekOrders() + ' ' + plural(planWeekOrders(), 'заказ', 'заказа', 'заказов') + '</b>' +
-        '<b class="hl">' + money(planWeekOrders() * c.rate) + '</b>' +
-      '</div>' +
-      (state.planOn
-        ? '<div class="set-note">' +
-            'При таком плане цель ' + money(s.left) + ' закроется за <b>' +
-            Math.ceil(s.left / Math.max(1, planWeekOrders() * c.rate)) + '</b> ' +
-            plural(Math.ceil(s.left / Math.max(1, planWeekOrders() * c.rate)), 'неделя', 'недели', 'недель') +
-            ' — это примерно <b>' + planFinishDate(c.rate) + '</b>.' +
-          '</div>'
-        : '') +
+      '<div class="plan-total" id="planTotal">' + planTotalHTML(c.rate) + '</div>' +
+      '<div id="planNote">' + planNoteHTML(c.rate) + '</div>' +
     '</section>';
 
     /* KPI по цели */
@@ -1195,6 +1184,33 @@
   /* ---------- план по дням недели ---------- */
   function planWeekOrders() {
     return (state.plan || []).reduce(function (a, n) { return a + num(n); }, 0);
+  }
+
+  function planTotalHTML(rate) {
+    var n = planWeekOrders();
+    var sum = n * (num(rate) || 700);
+    return '<span>' + icon('calendar') + 'за неделю</span>' +
+      '<b>' + n + ' ' + plural(n, 'заказ', 'заказа', 'заказов') + '</b>' +
+      '<b class="hl">' + money(sum) + '</b>';
+  }
+
+  function planNoteHTML(rate) {
+    var n = planWeekOrders();
+    var perWeek = n * (num(rate) || 700);
+    var left = stats().left;
+
+    if (!n) return '<div class="set-note warn">Поставь хотя бы один заказ в неделю</div>';
+    if (left <= 0) return '<div class="set-note">Цель уже закрыта — можно ставить новую</div>';
+
+    var weeks = Math.ceil(left / perWeek);
+    var perDay = Math.round(perWeek / 7);
+    return '<div class="set-note">' +
+      'При таком плане выходит <b>' + money(perDay) + '</b> в день, ' +
+      '<b>' + money(perWeek) + '</b> в неделю.<br>' +
+      'Цель ' + money(left) + ' закроется за <b>' + weeks + '</b> ' +
+      plural(weeks, 'неделю', 'недели', 'недель') +
+      ' — это примерно <b>' + planFinishDate(rate) + '</b>.' +
+    '</div>';
   }
 
   /* когда закроется цель при текущем плане */
@@ -1277,13 +1293,11 @@
       if (sumEl) sumEl.textContent = n ? money(n * c.rate) : '—';
     });
 
-    var total = $('.plan-total');
-    if (total) {
-      var n = planWeekOrders();
-      total.innerHTML = '<span>' + icon('calendar') + 'за неделю</span>' +
-        '<b>' + n + ' ' + plural(n, 'заказ', 'заказа', 'заказов') + '</b>' +
-        '<b class="hl">' + money(n * c.rate) + '</b>';
-    }
+    var total = $('#planTotal');
+    if (total) total.innerHTML = planTotalHTML(c.rate);
+
+    var note = $('#planNote');
+    if (note) note.innerHTML = planNoteHTML(c.rate);
   }
 
   /* ============================================================
@@ -1325,6 +1339,46 @@
     return { s: s, list: list, q: q };
   }
 
+  /* ---------- маршрут дня: все активные заказы одной ссылкой ----------
+     Яндекс.Карты принимают цепочку точек: rtext=A~B~C.
+     Пустая точка до первой «~» = я здесь, дальше — адреса заказов. */
+  function dayRoutePoints() {
+    var todayKey = iso(today());
+    var active = state.orders.filter(function (o) {
+      return o.status !== 'done' && o.address;
+    });
+
+    /* сначала сегодняшние, потом остальные */
+    return active.sort(function (a, b) {
+      var at = a.date === todayKey ? 0 : 1;
+      var bt = b.date === todayKey ? 0 : 1;
+      if (at !== bt) return at - bt;
+      return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+    });
+  }
+
+  function dayRouteUrl(orders) {
+    var pts = orders.map(function (o) { return encodeURIComponent(o.address); }).join('~');
+    return 'https://yandex.ru/maps/?rtext=~' + pts + '&rtt=mt&z=12';
+  }
+
+  function routeBarHTML() {
+    var pts = dayRoutePoints();
+    if (pts.length < 2) return '';
+
+    var sum = pts.reduce(function (a, o) { return a + num(o.amount); }, 0);
+    return '<div class="route-bar">' +
+      '<span class="rb-ico">' + icon('route') + '</span>' +
+      '<div class="rb-text">' +
+        '<b>Маршрут дня</b>' +
+        '<span>' + pts.length + ' ' + plural(pts.length, 'адрес', 'адреса', 'адресов') + ' · ' + money(sum) + '</span>' +
+      '</div>' +
+      '<a class="btn sm primary" href="' + esc(dayRouteUrl(pts)) + '" target="_blank" rel="noopener">' +
+        icon('map') + 'Открыть' +
+      '</a>' +
+    '</div>';
+  }
+
   function viewOrders() {
     var d = filteredOrders();
     var s = d.s;
@@ -1356,7 +1410,9 @@
           : '') +
         '<button class="btn sm" data-act="print-orders" title="Печать заказов">' + icon('printer') + '</button>' +
         '<button class="btn sm" data-act="csv-orders" title="Скачать CSV">' + icon('table') + '</button>' +
-      '</div>';
+      '</div>' +
+      routeBarHTML() +
+      '';
     }
 
     html += '<div id="ordersList">' + ordersListHTML(d) + '</div>';
@@ -1456,7 +1512,10 @@
           ? '<a class="oa-btn call" href="tel:' + esc(telHref(o.phone)) + '">' + icon('phone') + 'Позвонить</a>'
           : '') +
         (o.address
-          ? '<a class="oa-btn" href="' + esc(routeUrl(o.address)) + '" target="_blank" rel="noopener" title="Маршрут от меня">' + icon('pin') + 'Маршрут</a>'
+          ? '<a class="oa-btn" href="' + esc(mapUrl(o.address)) + '" target="_blank" rel="noopener" title="Открыть адрес на карте">' + icon('pin') + 'Карта</a>'
+          : '') +
+        (o.address
+          ? '<a class="oa-btn" href="' + esc(routeUrl(o.address)) + '" target="_blank" rel="noopener" title="Маршрут на транспорте от меня">' + icon('route') + 'Маршрут</a>'
           : '') +
         (o.address
           ? '<button type="button" class="oa-btn" data-ocopy="' + esc(o.id) + '" title="Копировать адрес">' + icon('copy') + 'Адрес</button>'
@@ -1477,10 +1536,16 @@
   }
 
   
-  /* маршрут на общественном транспорте от текущего местоположения.
-     rtt=mt — метро и наземный транспорт; пустая точка до «~» = я здесь. */
+  /* ---------- ссылки на карты ----------
+     Яндекс.Карты: rtext=~адрес&rtt=mt — маршрут от «я здесь»
+     до адреса на общественном транспорте (метро + наземный).
+     Плюс обычный поиск по адресу — если маршрут не построится. */
   function routeUrl(address) {
     return 'https://yandex.ru/maps/?rtext=~' + encodeURIComponent(address) + '&rtt=mt&z=15';
+  }
+
+  function mapUrl(address) {
+    return 'https://yandex.ru/maps/?text=' + encodeURIComponent(address) + '&z=16';
   }
 
   /* нижняя шторка выбора источника фото */
@@ -1926,7 +1991,8 @@
     $$('[data-entry]').forEach(function (row) {
       row.addEventListener('click', function (ev) {
         if (ev.target.closest('[data-edit],[data-del],[data-dup]')) return;
-        openEntry(row.getAttribute('data-entry'));
+        /* клик по записи — просмотр; правка через карандашик */
+        openEntryView(row.getAttribute('data-entry'));
       });
     });
   }
@@ -1936,6 +2002,14 @@
      ============================================================ */
   var modalRoot = $('#modalRoot');
   var editing = null;
+
+  /* быстрые суммы: кратные ставке из настроек (700 → 700, 1400, 2100…) */
+  function quickAmounts() {
+    var rate = Math.max(1, Math.round(num(state.rate) || 700));
+    var out = [];
+    for (var i = 1; i <= 5; i++) out.push(rate * i);
+    return out;
+  }
 
   function openEntry(idOrDate) {
     var existing = null;
@@ -1960,7 +2034,7 @@
 
       '<div class="field"><span>Заработано</span>' +
         '<div class="amount-input"><input type="text" inputmode="decimal" id="mTotal" placeholder="0" value="' + (total === '' ? '' : nf.format(total)) + '"><em>₽</em></div>' +
-        '<div class="quick">' + [1500, 2000, 2500, 3000, 3500, 4000, 5000].map(function (v) {
+        '<div class="quick">' + quickAmounts().map(function (v) {
           return '<button type="button" data-quick="' + v + '">' + nf.format(v) + '</button>';
         }).join('') + '</div>' +
       '</div>' +
@@ -1980,10 +2054,6 @@
         '<input type="text" inputmode="numeric" id="mCut" value="' + (cut === '' ? '' : nf.format(cut)) + '" placeholder="' + nf.format(state.cut) + '">' +
       '</div>' +
 
-      '<div class="field"><span>Комментарий</span>' +
-        '<input type="text" id="mNote" maxlength="160" placeholder="район, часы, погода…" value="' + esc(existing ? existing.note : '') + '">' +
-      '</div>' +
-
       '<div class="preview" id="mPreview"></div>' +
 
       '<div class="modal-actions">' +
@@ -1996,7 +2066,7 @@
     modalRoot.classList.add('open');
     document.body.style.overflow = 'hidden';
 
-    var totalEl = $('#mTotal'), cutEl = $('#mCut'), noteEl = $('#mNote'), dateEl = $('#mDate');
+    var totalEl = $('#mTotal'), cutEl = $('#mCut'), dateEl = $('#mDate');
 
     function readTotal() { return Math.max(0, Math.round(parseNum(totalEl.value))); }
     function readCut() {
@@ -2037,7 +2107,6 @@
       cutEl.value = v ? nf.format(v) : '';
       preview();
     });
-    noteEl.addEventListener('input', preview);
     dateEl.addEventListener('change', preview);
 
     $$('[data-quick]', modalRoot).forEach(function (b) {
@@ -2073,7 +2142,7 @@
         total: t,
         mode: mode,
         cut: c,
-        note: noteEl.value.trim()
+        note: existing ? existing.note : ''
       });
 
       if (editing) {
@@ -2157,8 +2226,9 @@
 
       '<div class="ov-actions">' +
         (hasPhone ? '<a class="btn primary" href="tel:' + esc(telHref(o.phone)) + '">' + icon('phone') + 'Позвонить</a>' : '') +
-        (o.address ? '<a class="btn" href="' + esc(routeUrl(o.address)) + '" target="_blank" rel="noopener">' + icon('pin') + 'Маршрут</a>' : '') +
-        (o.address ? '<button class="btn" data-ocopy="' + esc(o.id) + '">' + icon('copy') + 'Копировать</button>' : '') +
+        (o.address ? '<a class="btn" href="' + esc(mapUrl(o.address)) + '" target="_blank" rel="noopener">' + icon('map') + 'На карте</a>' : '') +
+        (o.address ? '<a class="btn" href="' + esc(routeUrl(o.address)) + '" target="_blank" rel="noopener">' + icon('route') + 'Маршрут</a>' : '') +
+        (o.address ? '<button class="btn" data-ocopy="' + esc(o.id) + '">' + icon('copy') + 'Адрес</button>' : '') +
       '</div>' +
 
       '<div class="modal-actions">' +
@@ -2217,6 +2287,10 @@
         '<button class="icon-btn" data-close aria-label="Закрыть">' + icon('x') + '</button>' +
       '</div>' +
 
+      (existing
+        ? ''
+        : '<div class="new-order-status">' + icon('clock') + 'Новый заказ всегда «в работе»</div>') +
+
       /* фото */
       '<div class="field"><span>Фото накладной</span>' +
         '<div class="dropzone" id="dropZone" tabindex="0" role="button">' +
@@ -2268,31 +2342,22 @@
 
       '<div class="form-grid">' +
         '<label class="field"><span>Доставка, ₽</span>' +
-          '<input type="text" id="oAmount" inputmode="numeric" placeholder="' + (num(state.rate) || 700) + '" value="' + (o.amount ? nf.format(o.amount) : '') + '">' +
-          '<small class="hint">сколько платят за доставку</small>' +
+          '<input type="text" id="oAmount" inputmode="numeric" placeholder="0" value="' +
+            (o.amount ? nf.format(o.amount) : nf.format(Math.round(num(state.rate) || 700))) + '">' +
         '</label>' +
         '<label class="field"><span>Итого по накладной, ₽</span>' +
           '<input type="text" id="oTotal" inputmode="numeric" placeholder="из накладной" value="' + (o.total ? nf.format(o.total) : '') + '">' +
-          '<small class="hint">товары + доставка</small>' +
         '</label>' +
       '</div>' +
 
-      '<div class="form-grid">' +
-        /* новый заказ всегда «в работе» — статус меняется только кнопкой «Закрыть заказ» */
-        (existing
-          ? '<div class="field"><span>Статус</span>' +
-              '<div class="seg" data-seg="oStatus">' +
-                '<button type="button" data-val="new"' + (o.status !== 'done' ? ' class="on"' : '') + '>в работе</button>' +
-                '<button type="button" data-val="done"' + (o.status === 'done' ? ' class="on"' : '') + '>выдан</button>' +
-              '</div>' +
-            '</div>'
-          : '<div class="field"><span>Статус</span>' +
-              '<div class="new-order-status">' + icon('clock') + 'Новый заказ всегда «в работе»</div>' +
-            '</div>') +
-        '<label class="field"><span>Заметка</span>' +
-          '<input type="text" id="oNote" maxlength="240" placeholder="этаж, домофон…" value="' + esc(o.note) + '">' +
-        '</label>' +
-      '</div>' +
+      (existing
+        ? '<div class="field"><span>Статус</span>' +
+            '<div class="seg" data-seg="oStatus">' +
+              '<button type="button" data-val="new"' + (o.status !== 'done' ? ' class="on"' : '') + '>в работе</button>' +
+              '<button type="button" data-val="done"' + (o.status === 'done' ? ' class="on"' : '') + '>выдан</button>' +
+            '</div>' +
+          '</div>'
+        : '') +
 
       '<div class="modal-actions">' +
         '<button class="btn primary" data-osave>' + icon('check') + 'Сохранить</button>' +
@@ -2345,7 +2410,65 @@
       if (bar) bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
     }
 
-    function setField(sel, value, force) {
+    /* ---------- очистка распознанных полей ----------
+     Из накладной часто «залипает» лишнее: в имени — адрес,
+     в адресе — телефон или имя. Чистим, чтобы в поле было
+     ровно то, что должно быть. */
+  var ADDR_WORDS = /(ул\.|улиц|просп|пр-т|проспект|пер\.|переул|шоссе|ш\.|наб\.|набережн|бульвар|б-р|проезд|пл\.|площад|мкр|микрорайон|д\.\s*\d|дом\s*\d|кв\.|квартир|офис|корп\.|корпус|стр\.|строен|г\.\s*[А-ЯЁ]|город|пос\.|посёлок|дер\.|деревн|обл\.|област|р-н|район|метро|\bм\.\s)/i;
+
+  function cleanPersonName(v) {
+    var s = String(v || '').trim();
+    if (!s) return '';
+
+    /* выбрасываем всё, что похоже на адрес */
+    if (ADDR_WORDS.test(s)) {
+      /* оставляем только часть до первого адресного слова */
+      var cut = s.search(ADDR_WORDS);
+      if (cut > 2) s = s.slice(0, cut);
+      else return '';
+    }
+
+    /* выбрасываем телефон, цифры, e-mail */
+    s = s.replace(/\+?\d[\d\s()\-]{5,}/g, ' ')
+         .replace(/\S+@\S+/g, ' ')
+         .replace(/^\s*(?:фио|заказчик|клиент|получатель|получатель:)\s*[:.\-]?\s*/i, '')
+         .replace(/[«»"'`]/g, '')
+         .replace(/[,;:]+/g, ' ')
+         .replace(/\s+/g, ' ')
+         .trim();
+
+    if (s.length < 2 || s.length > 80) return '';
+
+    /* в имени не должно быть больше 4 слов */
+    var words = s.split(' ').filter(Boolean);
+    if (words.length > 4) return words.slice(0, 3).join(' ');
+
+    return s;
+  }
+
+  function cleanAddress(v) {
+    var s = String(v || '').trim();
+    if (!s) return '';
+
+    /* убираем имя заказчика в начале */
+    s = s.replace(/^\s*(?:фио|заказчик|клиент|получатель|кому)\s*[:.\-]\s*/i, '');
+
+    /* убираем телефон из адреса */
+    s = s.replace(/\+?\d[\d\s()\-]{9,}/g, ' ');
+
+    /* убираем подписи «адрес:», «доставка:» */
+    s = s.replace(/^\s*(?:адрес(?:\s+доставки)?|доставка|куда|пункт\s+назначения)\s*[:.\-]\s*/i, '');
+
+    s = s.replace(/\s+/g, ' ').trim();
+    s = s.replace(/[,;]+$/, '');
+
+    if (s.length < 5) return '';
+
+    /* должен содержать хоть один адресный признак или быть похож на адрес */
+    return s.slice(0, 240);
+  }
+
+  function setField(sel, value, force) {
       var el = $(sel);
       if (!el || value === '' || value === 0 || value === null || value === undefined) return false;
       var str = String(value);
@@ -2359,15 +2482,31 @@
 
     function applyParsed(p) {
       var found = [];
-      if (p.number && setField('#oNumber', p.number)) found.push('номер ' + p.number);
-      if (p.address && setField('#oAddress', p.address)) found.push('адрес');
-      if (p.phone && setField('#oPhone', p.phone)) found.push('телефон');
-      if (p.customer && setField('#oCustomer', p.customer)) found.push('заказчик');
 
-      /* сумма — просто сумма заказа */
-      if (p.amount && setField('#oAmount', nf.format(p.amount))) {
-        found.push('сумма ' + money(p.amount));
+      /* заказчик — только имя, без адреса и мусора */
+      var cleanName = cleanPersonName(p.customer);
+      if (cleanName && setField('#oCustomer', cleanName)) found.push('заказчик ' + cleanName);
+      if (p.number && setField('#oNumber', p.number)) found.push('номер ' + p.number);
+      if (p.phone && setField('#oPhone', p.phone)) found.push('телефон');
+
+      /* адрес — только адрес, без имени и телефона */
+      var cleanAddr = cleanAddress(p.address);
+      if (cleanAddr && setField('#oAddress', cleanAddr)) found.push('адрес');
+
+      /* «Итого» — это сумма по накладной (товары + доставка) */
+      var invoiceTotal = p.total || p.amount || 0;
+      if (invoiceTotal && setField('#oTotal', nf.format(invoiceTotal))) {
+        found.push('итого ' + money(invoiceTotal));
       }
+
+      /* доставка — всегда ставка из настроек */
+      var rate = Math.round(num(state.rate) || 700);
+      var amountEl = $('#oAmount');
+      if (amountEl) {
+        amountEl.value = nf.format(rate);
+        amountEl.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+
       if (p.date && setField('#oDate', p.date)) found.push('дата');
 
       var box = $('#ocrFound');
@@ -2551,23 +2690,9 @@
       if (ev.target === modalRoot) cancelOrder();
     });
 
-    /* разбор суммы: сколько доставок и сколько чаевых */
+    /* доставка по умолчанию — ставка из настроек, её можно изменить вручную */
     var amountEl = $('#oAmount');
-    if (amountEl) {
-      var hintEl = $('#oAmountHint');
-
-      function refreshAmountHint() {
-        if (!hintEl) return;
-        var rate = num(state.rate) || 700;
-        var v = num(amountEl.value.replace(/\s/g, '').replace(',', '.'));
-
-        hintEl.innerHTML = 'сумма заказа';
-      }
-
-      amountEl.addEventListener('input', refreshAmountHint);
-      amountEl.addEventListener('blur', refreshAmountHint);
-      refreshAmountHint();
-    }
+    if (amountEl && !amountEl.value) amountEl.value = nf.format(Math.round(num(state.rate) || 700));
 
     /* выбор станции из списка — если авто не сработало */
     var metroPick = $('.metro-pick', modalRoot);
@@ -2694,7 +2819,7 @@
         metro: $('#oMetro').value.trim(),
         amount: amount,
         total: total,
-        note: $('#oNote').value.trim(),
+        note: existing ? existing.note : '',
         photos: orderPhotos,
         status: orderStatus,
         ocrText: ocrTextAll,
@@ -4360,13 +4485,15 @@
         closeShift(true);
       }
       else if (a === 'goto-shift') goToShiftPanel();
-      else if (a === 'plan-toggle') {
-        state.planOn = !state.planOn;
+      else if (a === 'plan-recalc') {
         save();
-        render();
-        toast(state.planOn
-          ? 'План включён · ' + planWeekOrders() + ' заказов в неделю'
-          : 'План выключен');
+        refreshCalc();
+        refreshPlan();
+        var n = planWeekOrders();
+        toast(n
+          ? 'План: ' + n + ' ' + plural(n, 'заказ', 'заказа', 'заказов') + ' в неделю · ' +
+            money(n * (num(state.rate) || 700))
+          : 'Поставь заказы в дни недели');
       }
       else if (a === 'sync-now') syncNow(true);
       else if (a === 'sync-pull') {
@@ -4413,10 +4540,96 @@
   });
 
   function openDay(key) {
-    /* если на этот день уже есть смена — открываем её, иначе спрашиваем */
+    /* если на этот день уже есть смена — показываем просмотр,
+       менять можно только через карандашик */
     var same = state.entries.filter(function (e) { return e.date === key; });
-    if (same.length) { openEntry(same[same.length - 1].id); return; }
+    if (same.length) { openEntryView(same[same.length - 1].id); return; }
     openCreateChooser(key);
+  }
+
+  /* ---------- просмотр смены (только чтение) ---------- */
+  function openEntryView(id) {
+    var e = state.entries.filter(function (x) { return x.id === id; })[0];
+    if (!e) return;
+
+    var d = fromISO(e.date);
+    var mine = mineOf(e);
+    var friend = Math.max(0, num(e.total) - mine);
+
+    var extraOrders = state.orders.filter(function (o) { return o.shiftId === e.id; });
+
+    modalRoot.innerHTML = '<div class="modal modal-view" role="dialog" aria-modal="true" aria-labelledby="evTitle">' +
+      '<div class="modal-head">' +
+        '<div><h3 id="evTitle">Смена</h3>' +
+          '<p>' + WEEKDAYS_FULL[d.getDay()] + ', ' + humanDate(e.date) + '</p></div>' +
+        '<button class="icon-btn" data-close aria-label="Закрыть">' + icon('x') + '</button>' +
+      '</div>' +
+
+      '<div class="ov-amount">' +
+        '<span>Тебе за смену</span>' +
+        '<b>' + money(mine) + '</b>' +
+      '</div>' +
+
+      '<div class="ov-list">' +
+        '<div class="ov-row">' +
+          '<span class="ov-ico">' + icon('coins') + '</span>' +
+          '<span class="ov-label">Всего</span>' +
+          '<span class="ov-value">' + money(e.total) + '</span>' +
+        '</div>' +
+        '<div class="ov-row">' +
+          '<span class="ov-ico">' + icon('users') + '</span>' +
+          '<span class="ov-label">Режим</span>' +
+          '<span class="ov-value">' + (e.mode === 'solo' ? 'Соло' : 'Дуо') + '</span>' +
+        '</div>' +
+        (e.mode !== 'solo'
+          ? '<div class="ov-row">' +
+              '<span class="ov-ico">' + icon('users') + '</span>' +
+              '<span class="ov-label">Другу</span>' +
+              '<span class="ov-value">' + money(friend) + '</span>' +
+            '</div>'
+          : '') +
+        (e.note
+          ? '<div class="ov-row">' +
+              '<span class="ov-ico">' + icon('journal') + '</span>' +
+              '<span class="ov-label">Заметка</span>' +
+              '<span class="ov-value">' + esc(e.note) + '</span>' +
+            '</div>'
+          : '') +
+        (extraOrders.length
+          ? '<div class="ov-row">' +
+              '<span class="ov-ico">' + icon('package') + '</span>' +
+              '<span class="ov-label">Заказы</span>' +
+              '<span class="ov-value">' + extraOrders.length + ' ' +
+                plural(extraOrders.length, 'заказ', 'заказа', 'заказов') + ': ' +
+                extraOrders.map(function (o) { return o.number ? '№ ' + esc(o.number) : '—'; }).join(', ') +
+              '</span>' +
+            '</div>'
+          : '') +
+      '</div>' +
+
+      '<div class="modal-actions">' +
+        '<button class="btn" data-eedit="' + esc(e.id) + '">' + icon('pencil') + 'Изменить</button>' +
+        '<button class="btn ghost" data-close>Закрыть</button>' +
+      '</div>' +
+    '</div>';
+
+    modalRoot.classList.add('open');
+    document.body.style.overflow = 'hidden';
+
+    $$('[data-close]', modalRoot).forEach(function (b) {
+      b.addEventListener('click', closeViewModal);
+    });
+    modalRoot.addEventListener('mousedown', function (ev) {
+      if (ev.target === modalRoot) closeViewModal();
+    });
+
+    var editBtn = $('[data-eedit]', modalRoot);
+    if (editBtn) {
+      editBtn.addEventListener('click', function () {
+        closeViewModal();
+        openEntry(id);
+      });
+    }
   }
 
   document.addEventListener('keydown', function (ev) {

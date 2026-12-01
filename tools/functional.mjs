@@ -81,8 +81,6 @@ await sleep(300);
 await ev(`
   const t = document.querySelector('#mTotal');
   t.value = '5000'; t.dispatchEvent(new Event('input', { bubbles: true }));
-  const n = document.querySelector('#mNote');
-  n.value = 'центр города'; n.dispatchEvent(new Event('input', { bubbles: true }));
   return 1;
 `);
 await sleep(150);
@@ -97,7 +95,7 @@ check('запись добавлена', added.n === 1);
 check('сумма 5000', added.total === 5000, String(added.total));
 check('доля друга по умолчанию 2500', added.cut === 2500, String(added.cut));
 check('тебе 2500 (5000 − 2500)', added.mine === 2500, String(added.mine));
-check('комментарий сохранён', added.note === 'центр города', added.note);
+check('поля комментария в форме нет', (await ev(`return !document.querySelector('#mNote');`)) === true);
 
 // ---------- 3. редактирование ----------
 const firstId = await ev(`return window.__kugoo.state.entries[0].id;`);
@@ -106,7 +104,7 @@ await sleep(300);
 await ev(`document.querySelector('[data-edit="${firstId}"]').click(); return 1;`);
 await sleep(300);
 const editModal = await ev(`
-  return { open: !!document.querySelector('.modal-root.open'), total: document.querySelector('#mTotal').value, note: document.querySelector('#mNote').value };
+  return { open: !!document.querySelector('.modal-root.open'), total: document.querySelector('#mTotal').value };
 `);
 check('модалка редактирования открылась с данными', editModal.open && editModal.total.includes('5'), JSON.stringify(editModal));
 

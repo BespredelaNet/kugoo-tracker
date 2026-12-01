@@ -212,13 +212,22 @@ await shot('02-modal');
 await cdp.eval(`
   const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
   set(document.querySelector('#mTotal'), '4000');
-  set(document.querySelector('#mNote'), 'тестовая смена');
   return 1;
 `);
 await sleep(200);
 const preview = await cdp.eval(`return document.querySelector('#mPreview').innerText.replace(/\\s+/g,' ');`);
 check('предпросмотр: 4000 − 2500 другу = 1500 тебе',
   preview.includes('4 000') && preview.includes('2 500') && preview.includes('118 500'), preview);
+
+/* комментариев в форме смены больше нет */
+const noNote = await cdp.eval(`return !document.querySelector('#mNote');`);
+check('в форме смены нет поля «Комментарий»', noNote === true);
+
+/* быстрые суммы кратны ставке 700 */
+const quicks = await cdp.eval(`
+  return [...document.querySelectorAll('[data-quick]')].map(b => +b.getAttribute('data-quick'));
+`);
+check('быстрые суммы кратны 700', quicks.join(',') === '700,1400,2100,2800,3500', quicks.join(','));
 
 await cdp.eval(`document.querySelector('[data-save]').click(); return 1;`);
 await sleep(400);

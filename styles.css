@@ -1454,10 +1454,11 @@ body.has-dock .toast{bottom:auto;top:16px;transform:translate(-50%,0)}
 
 .ask-root{
   position:fixed;inset:0;z-index:400;
-  display:grid;place-items:center;
-  padding:20px;
+  display:flex;align-items:center;justify-content:center;
+  padding:16px;
   background:rgba(3,4,7,0);
   transition:background .2s;
+  overflow:hidden;
 }
 .ask-root.on{background:rgba(3,4,7,.7)}
 .ask-card{
@@ -1536,24 +1537,51 @@ body.has-dock .toast{bottom:auto;top:16px;transform:translate(-50%,0)}
 .ci-go .ic{width:15px;height:15px}
 
 /* ============================================================
+   МАРШРУТ ДНЯ
+   ============================================================ */
+
+.route-bar{
+  display:flex;align-items:center;gap:10px;
+  margin-top:12px;padding:11px 13px;border-radius:13px;
+  background:linear-gradient(135deg,var(--accent-soft),transparent);
+  border:1px solid rgba(255,176,32,.28);
+}
+.rb-ico{
+  flex:none;width:34px;height:34px;border-radius:10px;
+  display:grid;place-items:center;
+  background:var(--accent-soft);color:var(--accent);
+}
+.rb-ico .ic{width:16px;height:16px}
+.rb-text{flex:1;min-width:0}
+.rb-text b{display:block;font-size:12.5px;font-weight:800;line-height:1.25}
+.rb-text span{display:block;font-size:11px;color:var(--fa);margin-top:1px}
+.route-bar .btn{flex:none}
+
+/* ============================================================
    ВЫБОР СТАНЦИИ МЕТРО
    ============================================================ */
 
 .metro-card{
-  width:min(420px,100%);padding:14px;text-align:left;
-  max-height:min(78vh,620px);display:flex;flex-direction:column;
+  width:min(420px,100%);
+  padding:14px;text-align:left;
+  max-height:min(calc(100dvh - 32px),620px);
+  display:flex;flex-direction:column;
+  overflow:hidden;
 }
 .metro-head{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex:none}
 .metro-head .search{flex:1;min-width:0}
-.metro-head .search input{width:100%;height:38px}
+.metro-head .search input{width:100%;height:40px}
+.metro-head .icon-btn{flex:none;width:40px;height:40px}
 .metro-list{
-  overflow-y:auto;min-height:0;flex:1;
+  overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto;
   display:flex;flex-direction:column;gap:3px;
   -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+  padding-right:2px;
 }
 .metro-row{
   display:flex;align-items:center;gap:9px;width:100%;
-  padding:9px 10px;border-radius:9px;
+  padding:10px;border-radius:9px;flex:none;
   border:1px solid transparent;background:transparent;
   cursor:pointer;text-align:left;color:var(--tx);
   transition:background .12s,border-color .12s;
@@ -1562,8 +1590,28 @@ body.has-dock .toast{bottom:auto;top:16px;transform:translate(-50%,0)}
 .mr-ico{flex:none;display:grid;place-items:center;width:20px;height:20px;color:var(--cyan)}
 .mr-ico .ic{width:13px;height:13px}
 .mr-name{flex:1;min-width:0;font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mr-line{flex:none;font-size:9px;color:var(--fa);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.mr-line{
+  flex:none;font-size:9px;color:var(--fa);font-weight:700;
+  text-transform:uppercase;letter-spacing:.04em;
+  max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
 .metro-empty{text-align:center;padding:24px 10px;font-size:12px;color:var(--fa)}
+
+/* на телефоне — аккуратная нижняя шторка */
+@media (max-width:760px){
+  .metro-root{align-items:flex-end;padding:0}
+  .metro-card{
+    width:100%;
+    max-height:min(86dvh,700px);
+    border-radius:20px 20px 0 0;
+    border-bottom:0;
+    padding-bottom:calc(14px + env(safe-area-inset-bottom));
+    transform:translateY(100%);
+  }
+  .ask-root.on .metro-card{transform:none}
+  .metro-row{padding:12px 10px;min-height:48px}
+  .mr-name{font-size:13px}
+}
 
 /* поле метро с кнопкой выбора */
 .metro-wrap{display:flex;gap:6px;align-items:center}

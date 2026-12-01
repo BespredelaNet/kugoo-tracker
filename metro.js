@@ -303,8 +303,10 @@
   }
 
   /* ---------- геокодирование адреса ----------
-     Nominatim (OpenStreetMap): бесплатно, без ключа, CORS разрешён.
-     Держим кэш в localStorage, чтобы не дёргать сервис повторно. */
+     Два независимых сервиса, чтобы поиск работал надёжно:
+       1) Nominatim (OpenStreetMap)
+       2) Photon (komoot) — если первый не ответил
+     Результат кэшируем, чтобы не дёргать сервисы повторно. */
   var CACHE_KEY = 'kugoo.geo';
   var memory = {};
 
@@ -324,12 +326,62 @@
     } catch (e) {}
   }
 
+  /* город по умолчанию, если в адресе его нет */
+  function cityHint(q) {
+    return /москв|санкт|петербург|казан|екатеринбург|новосибирск|нижн|самар|омск|ростов|уфа|краснояр|воронеж|перм|волгоград|краснодар|сочи|тюмен|саратов|тольятти|ижевск|барнаул|иркутск|хабаровск|владивосток|ярослав|махачкал|томск|оренбург|кемеров|новокузнец|рязан|набережн|астрахан|пенз|липецк|киров|чебоксар|тул|калининград|курск|ставропол|сочи|тверь|магнитогорск|иванов|брянск|белгород|сургут|владимир|архангельск|чита|калуг|смоленск|курган|орёл|череповец|вологда|саранск|владикавказ|мурманск|тамбов|грозный|стерлитамак|петрозаводск|кострома|нижний тагил|химки|подольск|королёв|мытищи|люберцы|красногорск|балашиха|одинцово/i.test(q);
+  }
+
+  /* 1. Nominatim */
+  function nominatim(query) {
+    var url = 'https://nominatim.openstreetmap.org/search' +
+      '?format=json&limit=1&accept-language=ru&countrycodes=ru&q=' + encodeURIComponent(query);
+
+    return fetch(url, {
+      headers: { 'Accept': 'application/json' },
+      referrerPolicy: 'no-referrer'
+    })
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (arr) {
+        if (!Array.isArray(arr) || !arr.length) return null;
+        var p = { lat: parseFloat(arr[0].lat), lon: parseFloat(arr[0].lon) };
+        return (isFinite(p.lat) && isFinite(p.lon)) ? p : null;
+      })
+      .catch(function () { return null; });
+  }
+
+  /* 2. Photon — запасной вариант */
+  function photon(query) {
+    var url = 'https://photon.komoot.io/api/?limit=1&lang=ru&q=' + encodeURIComponent(query);
+
+    return fetch(url, {
+      headers: { 'Accept': 'application/json' },
+      referrerPolicy: 'no-referrer'
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.features || !j.features.length) return null;
+        var c = j.features[0].geometry && j.features[0].geometry.coordinates;
+        if (!c || c.length < 2) return null;
+        var p = { lat: parseFloat(c[1]), lon: parseFloat(c[0]) };
+        return (isFinite(p.lat) && isFinite(p.lon)) ? p : null;
+      })
+      .catch(function () { return null; });
+  }
+
+  /* пробуем по очереди: Nominatim → Photon */
+  function lookup(query) {
+    return nominatim(query).then(function (p) {
+      if (p) return p;
+      return photon(query);
+    });
+  }
+
   function geocode(address) {
     var q = String(address || '').trim();
     if (q.length < 5) return Promise.resolve(null);
 
     var key = q.toLowerCase();
-    if (memory[key] !== undefined) return Promise.resolve(memory[key]);
+    if (memory[key]) return Promise.resolve(memory[key]);
 
     var cache = loadCache();
     if (cache[key]) {
@@ -337,28 +389,51 @@
       return Promise.resolve(cache[key]);
     }
 
-    /* добавляем «Москва», если город не указан — так точнее */
-    var query = q;
-    if (!/москв|санкт|петербург|казан|екатеринбург|новосибирск|нижн|самар|омск|ростов|уфа|краснояр|воронеж|перм|волгоград/i.test(q)) {
-      query = q + ', Москва';
-    }
+    /* если город не указан — пробуем с Москвой, потом без */
+    var withCity = cityHint(q) ? q : q + ', Москва';
 
-    var url = 'https://nominatim.openstreetmap.org/search' +
-      '?format=json&limit=1&accept-language=ru&q=' + encodeURIComponent(query);
+    return lookup(withCity).then(function (p) {
+      if (p) return p;
+      /* второй заход: адрес как есть, вдруг город указан иначе */
+      if (withCity !== q) return lookup(q);
+      return null;
+    }).then(function (p) {
+      if (!p) return null;
+      memory[key] = p;
+      var c = loadCache();
+      c[key] = p;
+      saveCache(c);
+      return p;
+    });
+  }
 
-    return fetch(url, { headers: { 'Accept': 'application/json' } })
-      .then(function (r) { return r.ok ? r.json() : []; })
-      .then(function (arr) {
-        if (!Array.isArray(arr) || !arr.length) { memory[key] = null; return null; }
-        var p = { lat: parseFloat(arr[0].lat), lon: parseFloat(arr[0].lon) };
-        if (!isFinite(p.lat) || !isFinite(p.lon)) { memory[key] = null; return null; }
-        memory[key] = p;
-        var c = loadCache();
-        c[key] = p;
-        saveCache(c);
-        return p;
-      })
-      .catch(function () { memory[key] = null; return null; });
+  /* короткие варианты адреса — если полный не нашёлся */
+  function shorten(address) {
+    var out = [];
+    var s = String(address || '').trim();
+
+    /* убираем квартиру, корпус, этаж, домофон */
+    var noFlat = s
+      .replace(/\s*,?\s*(?:кв\.?|квартира|офис|оф\.?|помещение|этаж|эт\.?)\s*[\d\-\/]+/gi, '')
+      .replace(/\s*,?\s*(?:домофон|подъезд|под\.?)\s*[\d\-\/]+/gi, '')
+      .replace(/\s+/g, ' ').replace(/\s*,\s*$/, '').trim();
+    if (noFlat !== s && noFlat.length > 6) out.push(noFlat);
+
+    /* убираем корпус/строение */
+    var noCorp = noFlat
+      .replace(/\s*,?\s*(?:корп\.?|корпус|стр\.?|строение|лит\.?)\s*[\dА-Яа-яA-Za-z]+/gi, '')
+      .replace(/\s+/g, ' ').replace(/\s*,\s*$/, '').trim();
+    if (noCorp !== noFlat && noCorp.length > 6) out.push(noCorp);
+
+    /* только улица и дом */
+    var m = noCorp.match(/^(.*?(?:ул\.?|улица|просп\.?|проспект|пр-т|пер\.?|переулок|шоссе|ш\.?|наб\.?|набережная|бульвар|б-р|проезд|пл\.?|площадь)\s+[^,]+(?:,?\s*\d+[А-Яа-яA-Za-z\/\-]*)?)/i);
+    if (m && m[1].length > 6 && m[1] !== noCorp) out.push(m[1].trim());
+
+    /* только город + улица без номера дома */
+    var noHouse = noCorp.replace(/,?\s*\d+[А-Яа-яA-Za-z\/\-]*\s*$/, '').trim();
+    if (noHouse !== noCorp && noHouse.length > 6) out.push(noHouse);
+
+    return out;
   }
 
   /* ---------- главная функция ----------
@@ -370,11 +445,10 @@
       return Promise.resolve({ name: t.name, line: t.line, km: 0, source: 'текст' });
     }
 
-    /* 2. координаты адреса → ближайшая станция */
-    return geocode(address).then(function (p) {
-      if (!p) return t ? { name: t.name, line: t.line, km: 0, source: 'текст' } : null;
+    function byPoint(p) {
+      if (!p) return null;
       var n = nearest(p.lat, p.lon);
-      if (!n) return t ? { name: t.name, line: t.line, km: 0, source: 'текст' } : null;
+      if (!n) return null;
       return {
         name: n.name,
         line: n.line,
@@ -383,7 +457,28 @@
         lat: p.lat,
         lon: p.lon
       };
-    });
+    }
+
+    function fallbackText() {
+      return t ? { name: t.name, line: t.line, km: 0, source: 'текст' } : null;
+    }
+
+    /* 2. геокодируем: полный адрес, потом упрощённые варианты */
+    return geocode(address)
+      .then(function (p) {
+        if (p) return p;
+        var variants = shorten(address);
+        return variants.reduce(function (chain, v) {
+          return chain.then(function (found) {
+            if (found) return found;
+            return geocode(v);
+          });
+        }, Promise.resolve(null));
+      })
+      .then(function (p) {
+        var res = byPoint(p);
+        return res || fallbackText();
+      });
   }
 
   /* уникальный список станций для выбора вручную */

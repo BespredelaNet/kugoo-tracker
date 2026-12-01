@@ -252,6 +252,8 @@ const fullFlow = await ev(`
     address: document.querySelector('#oAddress').value,
     phone: document.querySelector('#oPhone').value,
     amount: document.querySelector('#oAmount').value,
+    total: document.querySelector('#oTotal') ? document.querySelector('#oTotal').value : '',
+    customer: document.querySelector('#oCustomer').value,
     photos: document.querySelectorAll('.photo-item').length,
     found: document.querySelector('#ocrFound')?.innerText || '',
     status: document.querySelector('#ocrText')?.textContent
@@ -261,8 +263,12 @@ check('фото добавлено в форму', fullFlow.photos === 1, String
 check('автозаполнение: номер', /556677/.test(fullFlow.number || ''), fullFlow.number);
 check('автозаполнение: адрес', /Казан|Бауман/.test(fullFlow.address || ''), fullFlow.address);
 check('автозаполнение: телефон', (fullFlow.phone || '').replace(/\D/g, '') === '79002223344', fullFlow.phone);
-check('автозаполнение: сумма доставки 1400', String(fullFlow.amount).replace(/\D/g, '') === '1400',
+check('итого по накладной распознано', String(fullFlow.total).replace(/\D/g, '') === '1400',
+  fullFlow.total + ' → ' + String(fullFlow.total).replace(/\D/g, ''));
+check('доставка = ставка из настроек (700)', String(fullFlow.amount).replace(/\D/g, '') === '700',
   fullFlow.amount + ' → ' + String(fullFlow.amount).replace(/\D/g, ''));
+check('в имени заказчика нет адреса', !/Казан|Бауман|улиц/i.test(fullFlow.customer || ''), fullFlow.customer);
+check('в адресе нет телефона', !/\d{7,}/.test(fullFlow.address || ''), fullFlow.address);
 check('статус OCR показан', /Готово|проверь|Распознано/.test(fullFlow.status || ''), fullFlow.status);
 
 /* ---------- 7. сохранение с распознанными данными ---------- */
@@ -284,8 +290,8 @@ const deduct = await ev(`
   const s = window.__kugoo.stats();
   return { saved: s.saved, left: s.left, ordersDoneSum: s.ordersDoneSum };
 `);
-check('выданный заказ вычитается из остатка', deduct.saved === 1400, String(deduct.saved));
-check('остаток 118 600', deduct.left === 118600, String(deduct.left));
+check('выданный заказ вычитается из остатка', deduct.saved === 700, String(deduct.saved));
+check('остаток 119 300', deduct.left === 119300, String(deduct.left));
 
 /* ---------- 9. ошибки ---------- */
 const realErrs = errs.filter(e => !/favicon|Failed to load resource/i.test(e));

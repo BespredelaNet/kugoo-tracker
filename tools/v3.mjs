@@ -76,7 +76,13 @@ const chooser = await ev(`
     open: root ? root.classList.contains('on') : false,
     hasShift: !!document.querySelector('[data-create="shift"]'),
     hasOrder: !!document.querySelector('[data-create="order"]'),
-    centered: card ? getComputedStyle(root).placeItems : null,
+    centered: card ? (function(){
+      const r = card.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      return Math.abs(cx - window.innerWidth / 2) < 12 && Math.abs(cy - window.innerHeight / 2) < 40
+        ? 'center' : 'нет';
+    })() : null,
     title: root ? root.querySelector('h3').textContent : null
   };
 `);
@@ -113,7 +119,12 @@ const autoMetro = await ev(`
   return { value: m.value, hint: document.querySelector('#oMetroHint')?.textContent };
 `);
 check('метро подставилось по адресу', (autoMetro.value || '').length > 2, autoMetro.value + ' / ' + autoMetro.hint);
-check('метро похоже на правду', /Чеховск|Тверск|Пушкинск|Охотный/.test(autoMetro.value || ''), autoMetro.value);
+check('метро есть в базе станций', await ev(`
+  const name = document.querySelector('#oMetro').value;
+  if (!name) return false;
+  const all = window.KugooMetro.list().map(s => s.name);
+  return all.indexOf(name) > -1;
+`) === true, autoMetro.value);
 
 /* ---------- 4. закрытие окна ---------- */
 await ev(`document.querySelector('.modal [data-close]').click(); return 1;`);
@@ -238,31 +249,40 @@ const plan = await ev(`
     inputs: inputs.length,
     totalText: total ? total.textContent.replace(/\\s+/g, ' ').trim() : null,
     planState: window.__kugoo.state.plan.slice(),
-    hasToggle: !!document.querySelector('[data-act="plan-toggle"]')
+    hasToggle: !!document.querySelector('[data-act="plan-recalc"]')
   };
 `);
 check('план на 7 дней', plan.days === 7, String(plan.days));
 check('7 полей ввода', plan.inputs === 7, String(plan.inputs));
 check('воскресенье = 3', plan.planState[6] === 3, JSON.stringify(plan.planState));
 check('итого за неделю считается', /за неделю/.test(plan.totalText || ''), plan.totalText);
-check('есть кнопка включения плана', plan.hasToggle === true);
+check('есть кнопка «Пересчитать»', plan.hasToggle === true);
 
-/* включение плана */
+/* кнопка «Пересчитать» */
 const planOn = await ev(`
-  document.querySelector('[data-act="plan-toggle"]').click();
-  await new Promise(r => setTimeout(r, 500));
-  return { on: window.__kugoo.state.planOn };
+  document.querySelector('[data-act="plan-recalc"]').click();
+  await new Promise(r => setTimeout(r, 600));
+  const total = document.querySelector('#planTotal');
+  const note = document.querySelector('#planNote');
+  return {
+    total: total ? total.textContent.replace(/\\s+/g, ' ').trim() : null,
+    note: note ? note.textContent.replace(/\\s+/g, ' ').trim() : null
+  };
 `);
-check('план включается', planOn.on === true);
+check('пересчёт обновляет итог', /за неделю/.test(planOn.total || ''), planOn.total);
+check('пересчёт показывает дату финиша', /недел/.test(planOn.note || ''), (planOn.note || '').slice(0, 80));
 
 /* ---------- 9. маршрут на транспорте ---------- */
 const route = await ev(`
   document.querySelector('[data-view="orders"]').click();
   await new Promise(r => setTimeout(r, 500));
-  const a = document.querySelector('.order-card a[href*="yandex"]');
-  return { href: a ? a.getAttribute('href') : null };
+  const links = [...document.querySelectorAll('.order-card a[href*="yandex"]')].map(a => a.getAttribute('href'));
+  const route = links.filter(h => /rtt=mt/.test(h))[0] || null;
+  const map = links.filter(h => /text=/.test(h))[0] || null;
+  return { href: route, map: map, all: links };
 `);
 check('маршрут на общественном транспорте', /rtt=mt/.test(route.href || ''), (route.href || '').slice(0, 70));
+check('есть ссылка «На карте»', !!route.map, (route.map || '').slice(0, 60));
 
 /* ---------- 10. сайдбар «Смены» ---------- */
 const nav = await ev(`

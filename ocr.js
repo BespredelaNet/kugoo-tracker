@@ -331,6 +331,8 @@
       date: findDate(norm),
       phone: findPhone(norm),
       address: findAddress(norm),
+      /* total — «итого» из накладной (товары + доставка) */
+      total: del.amount,
       amount: del.amount,
       deliveries: del.deliveries,
       tips: del.tips,
