@@ -1435,19 +1435,23 @@
       '</div>';
     }
 
-    /* группировка по датам */
+    /* группировка по датам: ключ — ISO, чтобы порядок был правильный */
     var byDate = {};
     d.list.forEach(function (o) {
-      var dateKey = humanDate(o.date);
-      if (!byDate[dateKey]) byDate[dateKey] = [];
-      byDate[dateKey].push(o);
+      var key = o.date || iso(today());
+      if (!byDate[key]) byDate[key] = [];
+      byDate[key].push(o);
     });
 
     var html = '';
-    Object.keys(byDate).sort().reverse().forEach(function (dateKey) {
-      var dayOrders = byDate[dateKey];
+    Object.keys(byDate).sort().reverse().forEach(function (key) {
+      var dayOrders = byDate[key];
+      var daySum = dayOrders.reduce(function (a, o) { return a + num(o.amount); }, 0);
       html += '<div class="orders-day">' +
-        '<h3 class="day-title">' + dateKey + '<span class="day-count">' + dayOrders.length + '</span></h3>' +
+        '<h3 class="day-title">' + humanDate(key) +
+          '<span class="day-count">' + dayOrders.length + '</span>' +
+          (daySum > 0 ? '<span class="day-sum">' + money(daySum) + '</span>' : '') +
+        '</h3>' +
         '<div class="orders">' + dayOrders.map(orderCard).join('') + '</div>' +
       '</div>';
     });
@@ -1485,6 +1489,12 @@
             '<span class="order-num' + (o.number ? '' : ' empty') + '">' + num + '</span>' +
             '<span class="order-amt">' + (o.amount > 0 ? money(o.amount) : '') + '</span>' +
           '</div>' +
+          (o.total > 0 && o.total !== o.amount
+            ? '<div class="order-total">' +
+                '<span>итого по накладной</span>' +
+                '<b>' + money(o.total) + '</b>' +
+              '</div>'
+            : '') +
           '<b class="order-name">' + (o.customer ? esc(o.customer) : 'Без имени') + '</b>' +
           (o.metro
             ? '<div class="order-line order-metro">' + icon('metro') + '<span>м. ' + esc(o.metro) + '</span></div>'
@@ -2212,6 +2222,8 @@
         row('metro', 'Метро', o.metro) +
         row('pin', 'Адрес', o.address) +
         row('phone', 'Телефон', formatPhone(o.phone)) +
+        row('coins', 'Доставка', o.amount > 0 ? money(o.amount) : '') +
+        (o.total > 0 && o.total !== o.amount ? row('wallet', 'Итого', money(o.total)) : '') +
         row('journal', 'Заметка', o.note) +
       '</div>' +
 
@@ -2499,12 +2511,14 @@
         found.push('итого ' + money(invoiceTotal));
       }
 
-      /* доставка — всегда ставка из настроек */
+      /* доставка: из накладной, а если там нет — ставка из настроек */
       var rate = Math.round(num(state.rate) || 700);
+      var deliveryAmount = p.amount && p.amount > 0 ? Math.round(p.amount) : rate;
       var amountEl = $('#oAmount');
       if (amountEl) {
-        amountEl.value = nf.format(rate);
+        amountEl.value = nf.format(deliveryAmount);
         amountEl.dispatchEvent(new Event('input', { bubbles: true }));
+        found.push('доставка ' + money(deliveryAmount));
       }
 
       if (p.date && setField('#oDate', p.date)) found.push('дата');

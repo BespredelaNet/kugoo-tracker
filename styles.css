@@ -1747,6 +1747,19 @@ body.has-dock .toast{bottom:auto;top:16px;transform:translate(-50%,0)}
 .order-main:hover{background:var(--tint-1)}
 .order-main .order-body{flex:1;min-width:0}
 
+/* итого по накладной под суммой доставки */
+.order-total{
+  display:flex;align-items:baseline;gap:6px;
+  margin-top:2px;margin-bottom:3px;
+  font-size:10px;color:var(--fa);font-weight:700;
+  text-transform:uppercase;letter-spacing:.04em;
+}
+.order-total b{
+  font-size:11.5px;font-weight:800;color:var(--tx-2);
+  font-variant-numeric:tabular-nums;letter-spacing:0;
+  text-transform:none;
+}
+
 .order-addr-line span{-webkit-line-clamp:3}
 .order-metro{color:var(--cyan)}
 .order-metro .ic{color:var(--cyan)}
@@ -1771,6 +1784,11 @@ body.has-dock .toast{bottom:auto;top:16px;transform:translate(-50%,0)}
   font-size:11px;font-weight:800;color:var(--tx);
   background:var(--tint-2);border-radius:7px;
   padding:1px 8px 2px;
+}
+.day-sum{
+  margin-left:auto;
+  font-size:12px;font-weight:800;color:var(--green);
+  font-variant-numeric:tabular-nums;
 }
 
 /* счётчик доставок в заказе */

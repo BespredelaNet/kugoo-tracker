@@ -81,7 +81,8 @@ check('парсер: номер накладной', parsed.number === 'A-1024',
 check('парсер: дата', parsed.date === '2027-03-15', parsed.date);
 check('парсер: телефон', parsed.phone === '+79991234567', parsed.phone);
 check('парсер: адрес', /Ленина/.test(parsed.address || ''), (parsed.address || '').slice(0, 60));
-check('парсер: сумма', parsed.amount === 4200, String(parsed.amount));
+check('парсер: итого по накладной', parsed.total === 4200, String(parsed.total));
+check('парсер: доставка = ставка (700)', parsed.amount === 700, String(parsed.amount));
 
 /* ---------- 3. парсер на «грязном» тексте ---------- */
 const messy = await ev(`
@@ -97,35 +98,31 @@ const messy = await ev(`
 `);
 check('грязный: номер', /451/.test(messy.number || ''), messy.number);
 check('грязный: телефон', (messy.phone || '').replace(/\D/g, '') === '79005553535', messy.phone);
-check('грязный: сумма как в накладной', messy.amount === 1351 || messy.amount === 1350, String(messy.amount));
+check('грязный: итого как в накладной', messy.total === 1351 || messy.total === 1350, String(messy.total));
 check('грязный: адрес', /Невский|Санкт/.test(messy.address || ''), (messy.address || '').slice(0, 50));
 
-/* ---------- сумма доставки: ставка + чаевые ---------- */
+/* ---------- доставка из строки накладной и итого ---------- */
 const delivery = await ev(`
   const P = window.KugooOcr.parse;
   return {
-    three: P('Итого 2100 руб.', 700),
-    one: P('Доставка 700 рублей', 700),
-    two: P('всего 1400 р.', 700),
-    count: P('3 доставки, сумма 2100', 700),
-    tips: P('Итого 2450 руб.', 700),
-    odd: P('итого 1350,50 рублей', 700),
-    none: P('нет тут чисел', 700)
+    /* в таблице: наименование | цена | кол-во | сумма */
+    line: P('1 Товар 2700,00 2 5400,00\\n2 Доставка 700,00 1 700,00\\nИтого 6100,00', 700),
+    one: P('Доставка 700,00\\nИтого 700,00', 700),
+    tips: P('Доставка 1000,00\\nИтого 3000,00', 700),
+    none: P('нет тут чисел', 700),
+    withTotal: P('Доставка 700,00 1 700,00\\nИтого 28 900,00', 700)
   };
 `);
-check('2100 = 3 доставки без чаевых', delivery.three.amount === 2100 && delivery.three.deliveries === 3 && delivery.three.tips === 0,
-  delivery.three.amount + ' / ' + delivery.three.deliveries + ' / чаевые ' + delivery.three.tips);
-check('700 = 1 доставка', delivery.one.amount === 700 && delivery.one.deliveries === 1);
-check('1400 = 2 доставки', delivery.two.amount === 1400 && delivery.two.deliveries === 2);
-check('количество взято из текста', delivery.count.amount === 2100 && delivery.count.deliveries === 3);
-check('2450 = 3 доставки + 350 чаевых', delivery.tips.deliveries === 3 && delivery.tips.tips === 350,
-  delivery.tips.deliveries + ' / ' + delivery.tips.tips);
-check('1350 = 1 доставка + 650 чаевых', delivery.odd.deliveries === 1 && delivery.odd.tips === 650,
-  delivery.odd.deliveries + ' / ' + delivery.odd.tips);
-check('без чисел сумма 0', delivery.none.amount === 0);
-check('сумма не подменяется — как в накладной',
-  [delivery.three, delivery.one, delivery.two, delivery.count, delivery.tips, delivery.odd]
-    .every((x) => x.base + x.tips === x.amount));
+check('доставка из строки = 700', delivery.line.amount === 700, String(delivery.line.amount));
+check('итого из накладной = 6100', delivery.line.total === 6100, String(delivery.line.total));
+check('одна доставка', delivery.line.deliveries === 1, String(delivery.line.deliveries));
+check('доставка 1000 = ставка + 300 чаевых', delivery.tips.amount === 1000 && delivery.tips.tips === 300,
+  delivery.tips.amount + ' / ' + delivery.tips.tips);
+check('без доставки берётся ставка 700', delivery.none.amount === 700, String(delivery.none.amount));
+check('итого 28 900 из накладной', delivery.withTotal.total === 28900, String(delivery.withTotal.total));
+check('доставка при этом 700', delivery.withTotal.amount === 700, String(delivery.withTotal.amount));
+check('доставка не равна итогу', delivery.line.amount !== delivery.line.total,
+  delivery.line.amount + ' vs ' + delivery.line.total);
 
 /* ---------- 4. скан: обрезка и осветление ---------- */
 const scanTest = await ev(`
@@ -205,8 +202,8 @@ const ocrTest = await ev(`
 check('OCR вернул текст', typeof ocrTest.text === 'string' && ocrTest.text.length > 5, (ocrTest.text || '').replace(/\n/g, ' | ').slice(0, 120));
 check('OCR распознал адрес', /Мир|Москв/.test(ocrTest.text || ''), (ocrTest.text || '').slice(0, 80));
 check('OCR распознал телефон', (ocrTest.parsed.phone || '').replace(/\D/g, '') === '79991112233', ocrTest.parsed.phone);
-check('OCR распознал сумму доставки', ocrTest.parsed.amount === 2100, String(ocrTest.parsed.amount));
-check('OCR понял, что доставок 3', ocrTest.parsed.deliveries === 3, String(ocrTest.parsed.deliveries));
+check('OCR распознал итого 2100', ocrTest.parsed.total === 2100, String(ocrTest.parsed.total));
+check('доставка = ставка 700 (в накладной её нет)', ocrTest.parsed.amount === 700, String(ocrTest.parsed.amount));
 check('OCR распознал номер', /778899/.test(ocrTest.parsed.number || ''), ocrTest.parsed.number);
 console.log('      (распознавание заняло ' + ocrTest.ms + ' мс, уверенность ' + Math.round(ocrTest.conf) + '%)');
 
@@ -227,7 +224,8 @@ const fullFlow = await ev(`
   x.font = '38px Arial';
   x.fillText('Адрес: Казань, улица Баумана 9', 60, 210);
   x.fillText('Телефон: +7 900 222-33-44', 60, 300);
-  x.fillText('Сумма: 1400', 60, 390);
+  x.fillText('Доставка: 700', 60, 390);
+  x.fillText('Итого: 1400', 60, 450);
 
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
   const file = new File([blob], 'nakladnaya.jpg', { type: 'image/jpeg' });
