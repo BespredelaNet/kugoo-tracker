@@ -1,15 +1,15 @@
 /* Kugoo · Накопления — service worker */
-const CACHE = 'kugoo-v3.2.0';
+const CACHE = 'kugoo-v3.3.0';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=3.2',
-  './app.js?v=3.2',
-  './photos.js?v=3.2',
-  './scan.js?v=3.2',
-  './metro.js?v=3.2',
-  './ocr.js?v=3.2',
-  './sync.js?v=3.2',
+  './styles.css?v=3.3',
+  './app.js?v=3.3',
+  './photos.js?v=3.3',
+  './scan.js?v=3.3',
+  './metro.js?v=3.3',
+  './ocr.js?v=3.3',
+  './sync.js?v=3.3',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
@@ -90,9 +90,7 @@ function showOrders(data) {
     tag: NOTIF_TAG,
     renotify: true,
     body: parts.join('\n'),
-    icon: './icon-192.png',
-    badge: './icon-192.png',
-    image: './icon-512.png',
+    /* иконки и картинки не показываем — только текст */
     vibrate: [120, 60, 120],
     silent: false,
     /* на Android «закреплённого» уведомления нет, зато оно не сворачивается

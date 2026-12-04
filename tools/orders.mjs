@@ -193,8 +193,15 @@ const summary = await ev(`
 `);
 check('сводка: заработано по заказам', summary.pills.some(p => /заработано/.test(p)), summary.pills.join(' | '));
 
-/* ---------- 6. CSV ---------- */
+/* ---------- 6. CSV (через окно выгрузки) ---------- */
 await ev(`document.querySelector('[data-act="csv-orders"]').click(); return 1;`);
+await sleep(500);
+/* по умолчанию выбрано «без накладных» — сразу скачиваем CSV */
+await ev(`
+  const go = document.querySelector('[data-exp-go]');
+  if (go) go.click();
+  return 1;
+`);
 let files = [];
 for (let i = 0; i < 40; i++) { files = fs.readdirSync(DL).filter(f => f.endsWith('.csv')); if (files.length) break; await sleep(250); }
 check('CSV заказов создан', files.length === 1, files.join(','));

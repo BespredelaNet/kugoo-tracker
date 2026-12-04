@@ -26,6 +26,8 @@ const SUITES = [
   { name: 'zone', label: 'зона загрузки фото на мобильном', count: 14 },
   { name: 'v3', label: 'выбор при плюсе, палитра, план, окна', count: 41 },
   { name: 'invoice', label: 'разбор реальных накладных', count: 50 },
+  { name: 'v33', label: 'расходы, карта, накладная, выгрузка', count: 76 },
+  { name: 'fit33', label: 'окна влезают на 320-430 px', count: 28 },
   { name: 'metrolist', label: 'выбор станции метро', count: 9 },
   { name: 'ocr', label: 'скан и распознавание накладных', count: 45 },
   { name: 'backup', label: 'бэкап с фото, автоснимки', count: 30 },
