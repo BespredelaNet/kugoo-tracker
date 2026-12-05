@@ -1557,7 +1557,7 @@
           ? '<a class="oa-btn" href="' + esc(mapUrl(o.address)) + '" target="_blank" rel="noopener" title="Открыть адрес на карте">' + icon('pin') + 'Карта</a>'
           : '') +
         (o.address
-          ? '<a class="oa-btn" href="' + esc(routeUrl(o.address)) + '" target="_blank" rel="noopener" title="Маршрут на транспорте от меня">' + icon('route') + 'Маршрут</a>'
+          ? '<a class="oa-btn" href="' + esc(routeUrl(o.address)) + '" data-route="' + esc(o.address) + '" target="_blank" rel="noopener" title="Маршрут на транспорте от меня">' + icon('route') + 'Маршрут</a>'
           : '') +
         (o.address
           ? '<button type="button" class="oa-btn" data-ocopy="' + esc(o.id) + '" title="Копировать адрес">' + icon('copy') + 'Адрес</button>'
@@ -1601,12 +1601,6 @@
     /* подъезд, этаж, домофон, лифт — тоже только с номером */
     s = s.replace(/(?:^|[\s,;.(])(?:подъезд|под\.?|этаж|эт\.?|домофон|домоф\.?|лифт)\s*№?\s*\d+[\wА-Яа-яЁё\-\/]*/gi, ' ');
 
-    /* лишние запятые и пробелы */
-    s = s.replace(/\s*,\s*,+/g, ',')
-         .replace(/\s{2,}/g, ' ')
-         .replace(/^[\s,]+|[\s,]+$/g, '')
-         .trim();
-
     /* в начале не должно быть имени: «Иван Петров, ул. Ленина 5» */
     var comma = s.indexOf(',');
     if (comma > 0) {
@@ -1617,18 +1611,87 @@
       if (nameLike && MAP_ADDR_HINT.test(tail)) s = tail;
     }
 
+    /* финальная уборка: пустые запятые, «, .», хвостовая пунктуация */
+    s = s.replace(/\s*,\s*,+/g, ',')
+         .replace(/\s*,\s*\./g, ',')
+         .replace(/\s{2,}/g, ' ')
+         .replace(/^[\s,.;:]+|[\s,.;:]+$/g, '')
+         .trim();
+
     /* если после чистки ничего не осталось — отдаём исходный адрес */
     if (s.length < 3) return String(address || '').trim();
 
     return s.slice(0, 200);
   }
 
+  /* ---------- где я сейчас ----------
+     Яндекс.Карты строят маршрут только когда известны ОБЕ точки.
+     Ссылка вида «rtext=~адрес» просто открывает карту без маршрута,
+     поэтому запоминаем координаты телефона и подставляем их началом. */
+  var POS_KEY = 'kugoo.pos';
+  var POS_TTL = 10 * 60 * 1000;      // 10 минут — дальше обновляем
+
+  function readPos() {
+    try {
+      var o = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+      if (!o || !isFinite(o.lat) || !isFinite(o.lon)) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+
+  var posBusy = false, posWaiters = [];
+
+  function getPos(cb) {
+    var cached = readPos();
+    if (cached && Date.now() - (cached.at || 0) < POS_TTL) {
+      if (cb) cb(cached);
+      return;
+    }
+    if (!navigator.geolocation) {
+      if (cb) cb(cached);
+      return;
+    }
+    if (posBusy) {
+      if (cb) posWaiters.push(cb);
+      return;
+    }
+    posBusy = true;
+    if (cb) posWaiters.push(cb);
+
+    navigator.geolocation.getCurrentPosition(function (p) {
+      var o = { lat: p.coords.latitude, lon: p.coords.longitude, at: Date.now() };
+      try { localStorage.setItem(POS_KEY, JSON.stringify(o)); } catch (e) { /* приватный режим */ }
+      posBusy = false;
+      var ws = posWaiters; posWaiters = [];
+      ws.forEach(function (f) { if (f) f(o); });
+    }, function () {
+      posBusy = false;
+      var ws = posWaiters; posWaiters = [];
+      ws.forEach(function (f) { if (f) f(cached); });
+    }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+  }
+
+  /* подставляем координаты во все ссылки «Маршрут» на странице */
+  function refreshRouteLinks(pos) {
+    var p = pos || readPos();
+    if (!p) return;
+    $$('[data-route]').forEach(function (a) {
+      a.setAttribute('href', routeUrl(a.getAttribute('data-route'), p));
+    });
+  }
+
   /* ---------- ссылки на карты ----------
-     Яндекс.Карты: rtext=~адрес&rtt=mt — маршрут от «я здесь»
-     до адреса на общественном транспорте (метро + наземный).
-     Плюс обычный поиск по адресу — если маршрут не построится. */
-  function routeUrl(address) {
-    return 'https://yandex.ru/maps/?rtext=~' + encodeURIComponent(mapAddress(address)) + '&rtt=mt&z=16';
+     «Карта» — поиск по адресу (улица, дом, корпус, строение).
+     «Маршрут» — от моего местоположения до адреса на общественном
+     транспорте (метро + наземный). */
+  function routeUrl(address, pos) {
+    var dest = mapAddress(address);
+    var p = pos || readPos();
+    var from = p && isFinite(p.lat) && isFinite(p.lon)
+      ? p.lat.toFixed(6) + ',' + p.lon.toFixed(6)
+      : '';
+    return 'https://yandex.ru/maps/?rtext=' + from + '~' +
+      encodeURIComponent(dest) + '&rtt=mt&z=16';
   }
 
   function mapUrl(address) {
@@ -2258,6 +2321,8 @@
 
     if (ui.view === 'orders') {
       hydrateThumbs();
+      /* заранее узнаём, где я — чтобы «Маршрут» сразу строил путь */
+      if (!readPos()) getPos(refreshRouteLinks);
     }
     if (ui.view === 'dash' && state.orders.length) {
       hydrateThumbs();
@@ -2527,7 +2592,7 @@
       '<div class="ov-actions">' +
         (hasPhone ? '<a class="btn primary" href="tel:' + esc(telHref(o.phone)) + '">' + icon('phone') + 'Позвонить</a>' : '') +
         (o.address ? '<a class="btn" href="' + esc(mapUrl(o.address)) + '" target="_blank" rel="noopener">' + icon('map') + 'На карте</a>' : '') +
-        (o.address ? '<a class="btn" href="' + esc(routeUrl(o.address)) + '" target="_blank" rel="noopener">' + icon('route') + 'Маршрут</a>' : '') +
+        (o.address ? '<a class="btn" href="' + esc(routeUrl(o.address)) + '" data-route="' + esc(o.address) + '" target="_blank" rel="noopener">' + icon('route') + 'Маршрут</a>' : '') +
         (o.address ? '<button class="btn" data-ocopy="' + esc(o.id) + '">' + icon('copy') + 'Адрес</button>' : '') +
       '</div>' +
 
@@ -2542,6 +2607,9 @@
 
     modalRoot.classList.add('open');
     document.body.style.overflow = 'hidden';
+
+    /* маршрут из просмотра тоже должен знать, где я */
+    if (!readPos()) getPos(refreshRouteLinks);
 
     /* грузим миниатюры накладных */
     o.photos.forEach(function (pid) {
@@ -4957,6 +5025,22 @@
     if (t.closest('[data-dockhead]')) { toggleDock(); return; }
     if (t.closest('[data-dockall]')) { doneAllOrders(); return; }
 
+    /* маршрут: если координаты ещё не известны — определяем и открываем.
+       Яндекс без начальной точки маршрут не строит, поэтому она нужна. */
+    var routeLink = t.closest('[data-route]');
+    if (routeLink && !readPos()) {
+      ev.preventDefault();
+      var routeAddr = routeLink.getAttribute('data-route');
+      toast('Определяю, где ты…');
+      getPos(function (p) {
+        var url = routeUrl(routeAddr, p);
+        var w = window.open(url, '_blank', 'noopener');
+        if (!w) window.location.href = url;
+        if (!p) toast('Разреши геолокацию — маршрут построится от тебя');
+      });
+      return;
+    }
+
     /* накладная: открыть фото из карточки или просмотра */
     var openPh = t.closest('[data-open-photo]');
     if (openPh) {
@@ -5492,6 +5576,14 @@
     mapAddress: mapAddress,
     mapUrl: mapUrl,
     routeUrl: routeUrl,
+    readPos: readPos,
+    getPos: getPos,
+    setPos: function (lat, lon) {
+      try { localStorage.setItem(POS_KEY, JSON.stringify({ lat: lat, lon: lon, at: Date.now() })); } catch (e) {}
+      refreshRouteLinks();
+    },
+    clearPos: function () { try { localStorage.removeItem(POS_KEY); } catch (e) {} },
+    refreshRouteLinks: refreshRouteLinks,
     openSpend: openSpend,
     openExportDialog: openExportDialog,
     buildSummaryHTML: buildSummaryHTML

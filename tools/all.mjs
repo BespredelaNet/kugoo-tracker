@@ -29,6 +29,7 @@ const SUITES = [
   { name: 'v33', label: 'расходы, карта, накладная, выгрузка', count: 76 },
   { name: 'fit33', label: 'окна влезают на 320-430 px', count: 44 },
   { name: 'v34', label: 'вкладка расходов и окно печати', count: 46 },
+  { name: 'v35', label: 'маршрут от меня и адрес для карт', count: 41 },
   { name: 'metrolist', label: 'выбор станции метро', count: 9 },
   { name: 'ocr', label: 'скан и распознавание накладных', count: 45 },
   { name: 'backup', label: 'бэкап с фото, автоснимки', count: 30 },
