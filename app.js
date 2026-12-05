@@ -1829,6 +1829,107 @@
     });
   }
 
+  /* ============================================================
+     РЕНДЕР: РАСХОДЫ
+     ============================================================ */
+  function viewSpend() {
+    var s = stats();
+    var ws = s.withdrawals.slice().sort(function (a, b) {
+      return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+    });
+
+    /* сколько снимали за последние 30 дней */
+    var monthAgo = new Date(today().getTime() - 30 * 864e5);
+    var last30 = 0;
+    ws.forEach(function (w) { if (fromISO(w.date) >= monthAgo) last30 += num(w.amount); });
+
+    var html = '<div class="spend-page">';
+
+    /* главная карточка */
+    html += '<section class="card spend-hero">' +
+      '<div class="sh-top">' +
+        '<div class="sh-main">' +
+          '<span class="sh-label">Сейчас в копилке</span>' +
+          '<b class="sh-sum">' + money(s.saved) + '</b>' +
+          '<span class="sh-sub">из ' + money(s.goal) + ' · осталось ' + money(s.left) + '</span>' +
+        '</div>' +
+        '<button class="btn primary sh-btn" data-act="spend-add"' +
+          (s.saved <= 0 ? ' disabled' : '') + '>' +
+          icon('minus') + 'Снять' +
+        '</button>' +
+      '</div>' +
+
+      '<div class="progress"><span style="width:' + s.pct.toFixed(1) + '%"></span></div>' +
+
+      '<div class="spend-summary">' +
+        '<div class="ss-item">' +
+          '<span>Заработано всего</span>' +
+          '<b>' + money(s.gross) + '</b>' +
+        '</div>' +
+        '<div class="ss-item minus">' +
+          '<span>Снято</span>' +
+          '<b>' + (s.withdrawn > 0 ? '−' + money(s.withdrawn) : '—') + '</b>' +
+        '</div>' +
+        '<div class="ss-item total">' +
+          '<span>В копилке</span>' +
+          '<b>' + money(s.saved) + '</b>' +
+        '</div>' +
+      '</div>' +
+
+      (last30 > 0
+        ? '<div class="set-note">За последние 30 дней снято <b>' + money(last30) + '</b></div>'
+        : '') +
+    '</section>';
+
+    /* история */
+    html += '<section class="card" id="spendCard">' +
+      '<div class="card-head">' +
+        '<div><h2>История снятий</h2><p>' +
+          (ws.length ? plural(ws.length, 'снятие', 'снятия', 'снятий') : 'Пока ничего не снимали') +
+        '</p></div>' +
+      '</div>';
+
+    if (ws.length) {
+      html += '<div class="spend-list">' + ws.map(function (w) {
+        return '<div class="spend-row">' +
+          '<span class="sr-date">' + humanDate(w.date) + '</span>' +
+          '<span class="sr-note">' + esc(w.note || 'Снятие') + '</span>' +
+          '<b class="sr-amt">−' + money(w.amount) + '</b>' +
+          '<button type="button" class="icon-btn danger" data-spend-del="' + esc(w.id) + '" ' +
+            'aria-label="Вернуть" title="Вернуть в копилку">' + icon('x') + '</button>' +
+        '</div>';
+      }).join('') + '</div>' +
+      '<div class="spend-foot">' +
+        '<span>Итого снято: <b>−' + money(s.withdrawn) + '</b></span>' +
+      '</div>';
+    } else {
+      html += '<div class="empty">' +
+        '<span class="empty-ico">' + icon('wallet') + '</span>' +
+        '<b>Снятий пока не было</b>' +
+        '<p>Если потратил из копилки — нажми «Снять». Сумма вычтется из накопленного, ' +
+          'но в минус уйти не даст.</p>' +
+        (s.saved > 0
+          ? '<button class="btn primary" data-act="spend-add">' + icon('minus') + 'Снять</button>'
+          : '') +
+      '</div>';
+    }
+
+    html += '</section>';
+
+    /* как это работает */
+    html += '<section class="card">' +
+      '<div class="card-head"><div><h2>Как это работает</h2><p>Правила снятий</p></div></div>' +
+      '<div class="set-note">' +
+        'Снятие уменьшает накопленное и увеличивает «Осталось».<br>' +
+        'Снять больше, чем есть в копилке, нельзя — приложение не даст уйти в минус.<br>' +
+        'Снятие можно вернуть — сумма снова станет накопленной.' +
+      '</div>' +
+    '</section>';
+
+    html += '</div>';
+    return html;
+  }
+
   function viewSettings() {
     var s = stats();
     var theme = getTheme();
@@ -1906,45 +2007,14 @@
       '</div>' +
     '</section>';
 
-    /* расходы: снять из накопленного */
-    html += '<section class="card" id="spendCard">' +
-      '<div class="card-head">' +
-        '<div><h2>Расходы</h2><p>Сколько сняли из копилки</p></div>' +
-        '<button class="btn sm primary" data-act="spend-add"' +
-          (s.saved <= 0 ? ' disabled' : '') + '>' +
-          icon('minus') + 'Снять' +
-        '</button>' +
+    /* расходы живут в отдельной вкладке — здесь только ссылка */
+    html += '<section class="card">' +
+      '<div class="card-head"><div><h2>Расходы</h2><p>Снять деньги из копилки</p></div></div>' +
+      '<div class="set-note" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">' +
+        '<span>Снято: <b>' + (s.withdrawn > 0 ? '−' + money(s.withdrawn) : '—') + '</b> · ' +
+        'в копилке: <b class="hl">' + money(s.saved) + '</b></span>' +
+        '<button class="btn sm" data-view="spend">' + icon('wallet') + 'Открыть расходы</button>' +
       '</div>' +
-
-      '<div class="spend-summary">' +
-        '<div class="ss-item">' +
-          '<span>Накоплено</span>' +
-          '<b>' + money(s.gross) + '</b>' +
-        '</div>' +
-        '<div class="ss-item minus">' +
-          '<span>Снято</span>' +
-          '<b>' + (s.withdrawn > 0 ? '−' + money(s.withdrawn) : '—') + '</b>' +
-        '</div>' +
-        '<div class="ss-item total">' +
-          '<span>Сейчас в копилке</span>' +
-          '<b>' + money(s.saved) + '</b>' +
-        '</div>' +
-      '</div>' +
-
-      (s.withdrawals.length
-        ? '<div class="spend-list">' +
-            s.withdrawals.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; })
-              .map(function (w) {
-                return '<div class="spend-row">' +
-                  '<span class="sr-date">' + humanDate(w.date) + '</span>' +
-                  '<span class="sr-note">' + esc(w.note || 'Снятие') + '</span>' +
-                  '<b class="sr-amt">−' + money(w.amount) + '</b>' +
-                  '<button type="button" class="icon-btn danger" data-spend-del="' + esc(w.id) + '" ' +
-                    'aria-label="Вернуть" title="Вернуть в копилку">' + icon('x') + '</button>' +
-                '</div>';
-              }).join('') +
-          '</div>'
-        : '<div class="set-note">Снятий пока не было. Если потратил из копилки — нажми «Снять».</div>') +
     '</section>';
 
     /* дуо */
@@ -2138,6 +2208,7 @@
     journal: ['Журнал', 'Все собранные средства'],
     calendar: ['Календарь', 'Смены по дням'],
     orders: ['Заказы', 'Адреса, телефоны и накладные'],
+    spend: ['Расходы', 'Сколько сняли из копилки'],
     calc: ['Калькулятор', 'Сколько заказов и когда финиш'],
     settings: ['Настройки', 'Цель, суммы и доли']
   };
@@ -2163,6 +2234,7 @@
     if (ui.view === 'journal') view.innerHTML = viewJournal();
     else if (ui.view === 'calendar') view.innerHTML = viewCalendar();
     else if (ui.view === 'orders') view.innerHTML = viewOrders();
+    else if (ui.view === 'spend') view.innerHTML = viewSpend();
     else if (ui.view === 'calc') view.innerHTML = viewCalc();
     else if (ui.view === 'settings') view.innerHTML = viewSettings();
     else view.innerHTML = viewDash();
@@ -3307,8 +3379,8 @@
     { id: 'a-order', icon: 'package', title: 'Добавить заказ', hint: 'адрес, телефон, фото', run: function () { openOrder(null); } },
     { id: 'a-csv', icon: 'table', title: 'Скачать CSV смен', hint: 'для Excel', run: exportCSV },
     { id: 'a-csv-o', icon: 'table', title: 'Скачать CSV заказов', hint: 'для Excel', run: exportOrdersCSV },
-    { id: 'a-print', icon: 'printer', title: 'Печать отчёта', hint: 'накопления в PDF', run: printReport },
-    { id: 'a-print-o', icon: 'printer', title: 'Печать заказов', hint: 'список с адресами', run: printOrders },
+    { id: 'a-print', icon: 'printer', title: 'Печать сводки', hint: 'с накладными или без', run: function () { openExportDialog('print'); } },
+    { id: 'a-print-o', icon: 'printer', title: 'Скачать сводку', hint: 'накладные текстом или картинкой', run: function () { openExportDialog('download'); } },
     { id: 'a-export', icon: 'download', title: 'Экспорт JSON', hint: 'резервная копия', run: exportJSON },
     { id: 'a-theme', icon: 'moon', title: 'Сменить тему', hint: 'тёмная / светлая', run: function () {
       var cur = document.documentElement.getAttribute('data-theme');
@@ -4180,9 +4252,12 @@
   }
 
   /* ============================================================
-     ВЫГРУЗКА СВОДКИ: с накладными или без
+     ВЫГРУЗКА СВОДКИ: с накладными или без, скачать или напечатать
+     intent: 'download' | 'print'
      ============================================================ */
-  function openExportDialog() {
+  function openExportDialog(intent) {
+    intent = intent === 'print' ? 'print' : 'download';
+
     var orders = state.orders;
     if (!orders.length && !state.entries.length) { toast('Пока нечего выгружать'); return; }
 
@@ -4199,9 +4274,9 @@
     root.innerHTML =
       '<div class="ask-card export-card" role="dialog" aria-modal="true">' +
         '<div class="create-head">' +
-          '<span class="create-ico">' + icon('download') + '</span>' +
-          '<h3>Скачать сводку</h3>' +
-          '<p>Смены, заказы и итоги одним файлом</p>' +
+          '<span class="create-ico">' + icon(intent === 'print' ? 'printer' : 'download') + '</span>' +
+          '<h3>' + (intent === 'print' ? 'Печать сводки' : 'Скачать сводку') + '</h3>' +
+          '<p>Смены, заказы и итоги одним документом</p>' +
         '</div>' +
 
         '<div class="exp-step">' +
@@ -4231,7 +4306,11 @@
         '</div>' +
 
         '<div class="modal-actions">' +
-          '<button type="button" class="btn primary" data-exp-go>' + icon('download') + 'Скачать</button>' +
+          (intent === 'print'
+            ? '<button type="button" class="btn primary" data-exp-print>' + icon('printer') + 'Печать</button>' +
+              '<button type="button" class="btn" data-exp-go>' + icon('download') + 'Скачать</button>'
+            : '<button type="button" class="btn primary" data-exp-go>' + icon('download') + 'Скачать</button>' +
+              '<button type="button" class="btn" data-exp-print>' + icon('printer') + 'Печать</button>') +
           '<button type="button" class="btn ghost" data-exp-cancel>Отмена</button>' +
         '</div>' +
       '</div>';
@@ -4282,6 +4361,14 @@
     root.querySelector('[data-exp-cancel]').addEventListener('click', close);
     root.addEventListener('click', function (e) { if (e.target === root) close(); });
 
+    function busy(btn, text) {
+      if (btn) { btn.disabled = true; btn.innerHTML = icon('clock') + text; }
+    }
+    function idle(btn, text, ic) {
+      if (btn) { btn.disabled = false; btn.innerHTML = icon(ic) + text; }
+    }
+
+    /* скачать */
     root.querySelector('[data-exp-go]').addEventListener('click', function () {
       var btn = this;
       if (!includeInv) {
@@ -4290,21 +4377,82 @@
         return;
       }
 
-      btn.disabled = true;
-      btn.innerHTML = icon('clock') + 'Собираю…';
+      busy(btn, 'Собираю…');
 
       buildSummaryHTML(invMode).then(function (blob) {
         download(blob, 'kugoo-svodka-' + iso(today()) + '.html');
         close();
         toast('Сводка с накладными · ' + (invMode === 'text' ? 'текстом' : 'изображениями'));
       }).catch(function () {
-        btn.disabled = false;
-        btn.innerHTML = icon('download') + 'Скачать';
+        idle(btn, 'Скачать', 'download');
         toast('Не удалось собрать файл');
       });
     });
 
+    /* напечатать */
+    root.querySelector('[data-exp-print]').addEventListener('click', function () {
+      var btn = this;
+      busy(btn, 'Готовлю…');
+
+      buildSummaryHTML(includeInv ? invMode : null).then(function (blob) {
+        return blob.text();
+      }).then(function (html) {
+        close();
+        printHTML(html);
+      }).catch(function () {
+        idle(btn, 'Печать', 'printer');
+        toast('Не удалось подготовить печать');
+      });
+    });
+
     paint();
+  }
+
+  /* печать готового HTML через скрытый iframe */
+  function printHTML(html) {
+    var old = $('#printFrame');
+    if (old) old.remove();
+
+    var frame = document.createElement('iframe');
+    frame.id = 'printFrame';
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none';
+    document.body.appendChild(frame);
+
+    var doc = frame.contentWindow.document;
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    var done = false;
+    var cleanup = function () {
+      if (done) return;
+      done = true;
+      setTimeout(function () { if (frame.parentNode) frame.remove(); }, 400);
+    };
+
+    var go = function () {
+      try {
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      } catch (e) {
+        toast('Браузер не дал открыть печать');
+      }
+      setTimeout(cleanup, 1200);
+    };
+
+    /* ждём картинки, иначе накладные напечатаются пустыми */
+    var imgs = Array.prototype.slice.call(doc.images || []);
+    var left = imgs.length;
+    if (!left) { setTimeout(go, 220); return; }
+
+    var tick = function () { if (--left <= 0) go(); };
+    imgs.forEach(function (im) {
+      if (im.complete) { tick(); return; }
+      im.addEventListener('load', tick);
+      im.addEventListener('error', tick);
+    });
+    setTimeout(go, 3000);   /* страховка */
   }
 
   /* сводка целиком + накладные в конце */
@@ -4365,6 +4513,7 @@
     out.push('<div class="card green"><span>Накоплено</span><b>' + money(s.saved) + '</b></div>');
     out.push('<div class="card"><span>Цель</span><b>' + money(s.goal) + '</b></div>');
     out.push('<div class="card"><span>Осталось</span><b>' + money(s.left) + '</b></div>');
+    out.push('<div class="card"><span>Дедлайн</span><b>' + humanDate(state.deadline) + '</b></div>');
     if (s.withdrawn > 0) {
       out.push('<div class="card red"><span>Снято</span><b>−' + money(s.withdrawn) + '</b></div>');
     }
@@ -4508,128 +4657,6 @@
     });
   }
 
-  /* печать заказов (с фото) */
-  function printOrders() {
-    var list = filteredOrders().list;
-    if (!list.length) { toast('Заказов нет'); return; }
-
-    var box = $('#printReport');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'printReport';
-      box.className = 'print-only';
-      document.body.appendChild(box);
-    }
-
-    var doneSum = list.reduce(function (a, o) { return a + (o.status === 'done' ? num(o.amount) : 0); }, 0);
-    var allSum = list.reduce(function (a, o) { return a + num(o.amount); }, 0);
-
-    box.innerHTML =
-      '<h1>Kugoo · заказы</h1>' +
-      '<p class="pr-date">Сформирован ' + humanDate(iso(today())) + ' · всего ' + list.length +
-        ' · на сумму ' + money(allSum) + ' · выполнено на ' + money(doneSum) + '</p>' +
-      '<table class="pr-table pr-orders">' +
-        '<thead><tr><th>№ заказа</th><th>Дата</th><th>Заказчик</th><th>Телефон</th><th>Адрес</th><th>Метро</th><th>Сумма</th><th>Статус</th><th>Фото</th></tr></thead>' +
-        '<tbody>' + list.map(function (o) {
-          return '<tr>' +
-            '<td>' + esc(o.number || '—') + '</td>' +
-            '<td>' + humanDate(o.date) + '</td>' +
-            '<td>' + esc(o.customer || '—') + '</td>' +
-            '<td>' + esc(formatPhone(o.phone) || '—') + '</td>' +
-            '<td>' + esc(o.address || '—') + (o.note ? '<br><i>' + esc(o.note) + '</i>' : '') + '</td>' +
-            '<td>' + esc(o.metro || '—') + '</td>' +
-            '<td>' + (o.amount > 0 ? money(o.amount) : '—') + '</td>' +
-            '<td>' + (STATUS_LABEL[o.status] || 'в работе') + (o.logged ? ' · в смене' : '') + '</td>' +
-            '<td>' + (o.photos.length ? o.photos.length : '—') + '</td>' +
-          '</tr>';
-        }).join('') +
-        '</tbody>' +
-      '</table>';
-
-    showPrint();
-  }
-
-  function showPrint() {
-    document.body.classList.add('printing');
-    var cleanup = function () {
-      document.body.classList.remove('printing');
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    setTimeout(function () {
-      window.print();
-      setTimeout(cleanup, 1500);
-    }, 60);
-  }
-
-  /* отчёт для печати / PDF */
-  function printReport() {
-    var s = stats();
-    var box = $('#printReport');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'printReport';
-      box.className = 'print-only';
-      document.body.appendChild(box);
-    }
-    box.innerHTML =
-      '<h1>Kugoo · отчёт о накоплениях</h1>' +
-      '<p class="pr-date">Сформирован ' + humanDate(iso(today())) + '</p>' +
-      '<table class="pr-table">' +
-        '<tr><td>Цель</td><td>' + money(s.goal) + '</td></tr>' +
-        '<tr><td>Накоплено</td><td>' + money(s.saved) + '</td></tr>' +
-        '<tr><td>— из смен</td><td>' + money(s.entriesSum) + '</td></tr>' +
-        '<tr><td>— из выполненных заказов</td><td>' + money(s.ordersDoneSum) + '</td></tr>' +
-        '<tr><td>Осталось</td><td>' + money(s.left) + '</td></tr>' +
-        '<tr><td>Прогресс</td><td>' + Math.round(s.pct) + '%</td></tr>' +
-        '<tr><td>Дедлайн</td><td>' + humanDate(state.deadline) + '</td></tr>' +
-        '<tr><td>Смен всего</td><td>' + s.n + '</td></tr>' +
-        '<tr><td>Заказов выполнено</td><td>' + s.ordersDoneCount + ' из ' + state.orders.length + '</td></tr>' +
-        '<tr><td>Средний заработок за смену</td><td>' + money(s.avgMine) + '</td></tr>' +
-        '<tr><td>Норма за смену</td><td>' + money(s.norm) + '</td></tr>' +
-        '<tr><td>Другу отдано</td><td>' + money(s.friendTotal) + '</td></tr>' +
-      '</table>' +
-      (state.orders.length
-        ? '<h2>Заказы</h2>' +
-          '<table class="pr-table pr-orders">' +
-            '<thead><tr><th>№ заказа</th><th>Дата</th><th>Заказчик</th><th>Телефон</th><th>Адрес</th><th>Сумма</th><th>Статус</th></tr></thead>' +
-            '<tbody>' + state.orders.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (o) {
-              return '<tr>' +
-                '<td>' + esc(o.number || '—') + '</td>' +
-                '<td>' + humanDate(o.date) + '</td>' +
-                '<td>' + esc(o.customer || '—') + '</td>' +
-                '<td>' + esc(formatPhone(o.phone) || '—') + '</td>' +
-                '<td>' + esc(o.address || '—') + '</td>' +
-                '<td>' + (o.amount > 0 ? money(o.amount) : '—') + '</td>' +
-                '<td>' + (STATUS_LABEL[o.status] || 'в работе') + '</td>' +
-              '</tr>';
-            }).join('') +
-            '</tbody>' +
-          '</table>'
-        : '') +
-      '<h2>Журнал смен</h2>' +
-      '<table class="pr-table pr-log">' +
-        '<thead><tr><th>Дата</th><th>Всего</th><th>Другу</th><th>Тебе</th><th>Комментарий</th></tr></thead>' +
-        '<tbody>' + (s.list.length
-          ? s.list.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (e) {
-              return '<tr><td>' + humanDate(e.date) + '</td><td>' + money(e.total) + '</td><td>' +
-                money(friendOf(e)) + '</td><td>' + money(mineOf(e)) + '</td><td>' + esc(e.note || '—') + '</td></tr>';
-            }).join('')
-          : '<tr><td colspan="5">Записей нет</td></tr>') +
-        '</tbody>' +
-      '</table>';
-
-    document.body.classList.add('printing');
-    var cleanup = function () {
-      document.body.classList.remove('printing');
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    setTimeout(function () {
-      window.print();
-      setTimeout(cleanup, 1500);
-    }, 60);
-  }
 
   function importJSON(file) {
     var reader = new FileReader();
@@ -5092,7 +5119,7 @@
       else if (a === 'backup') exportBackup();
       else if (a === 'csv') exportCSV();
       else if (a === 'csv-orders') openExportDialog();
-      else if (a === 'print-orders') printOrders();
+      else if (a === 'print-orders') openExportDialog('print');
       else if (a === 'close-shift') closeShift(false);
       else if (a === 'shift-close') {
         var pend = state.orders.filter(function (o) { return o.status === 'done' && !o.logged; });
@@ -5144,7 +5171,7 @@
         if ($('#srvToken')) $('#srvToken').value = tk;
         toast('Ключ создан — скопируй его и вставь на всех устройствах');
       }
-      else if (a === 'print') printReport();
+      else if (a === 'print') openExportDialog('print');
       else if (a === 'import') $('#importFile').click();
       else if (a === 'reset') {
         ask({

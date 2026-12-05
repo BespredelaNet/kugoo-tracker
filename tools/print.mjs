@@ -1,4 +1,4 @@
-/* Проверка печати: PDF на выходе и отсутствие лишнего */
+/* Проверка печати: окно выбора, накладные, PDF на выходе */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -49,143 +49,251 @@ const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log((ok ? 'PASS
 await send('Page.enable'); await send('Runtime.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 980, deviceScaleFactor: 1, mobile: false });
 await send('Page.navigate', { url: URL_BASE });
-await sleep(1500);
+await sleep(1600);
 
-// данные
+/* данные + фото накладной */
 await ev(`
-  const s = window.__kugoo.state;
   const isoL = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
   const t = new Date(); t.setHours(0,0,0,0);
+
+  const c = document.createElement('canvas');
+  c.width = 600; c.height = 800;
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 800);
+  x.fillStyle = '#111'; x.font = 'bold 30px Arial';
+  x.fillText('НАКЛАДНАЯ A-1024', 60, 100);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+  const rec = await window.KugooPhotos.save(blob, { order:'o1' }, { prepared:true });
+
+  const s = window.__kugoo.state;
   s.entries = [];
   for (let i = 0; i < 5; i++) {
     const d = new Date(t.getTime() - i * 2 * 864e5);
     s.entries.push({ id:'e'+i, date: isoL(d), total: 14000, mode:'duo', cut:2500, note:'Заказы, день ' + (i+1) });
   }
   s.orders = [
-    { id:'o1', date: isoL(t), customer:'Иван Петров', phone:'+79991234567', address:'Москва, ул. Ленина, д. 5, кв. 12', amount:4200, note:'3 этаж', photos:[], done:false, created:Date.now() },
-    { id:'o2', date: isoL(t), customer:'Мария Смирнова', phone:'+79005553535', address:'СПб, Невский пр., 1', amount:3100, note:'', photos:[], done:true, created:Date.now() }
+    { id:'o1', number:'A-1024', date: isoL(t), customer:'Иван Петров', phone:'+79991234567',
+      address:'Москва, ул. Ленина, д. 5, кв. 12', metro:'Лубянка', amount:4200, total:4200,
+      note:'', photos:[rec.id], status:'new', done:false, created:Date.now(),
+      ocrText:'Товарная накладная A-1024\\nПолучатель: Иван Петров\\nИтого 4200,00' },
+    { id:'o2', number:'B-7', date: isoL(t), customer:'Мария Смирнова', phone:'+79005553535',
+      address:'СПб, Невский пр., 1', metro:'Невский проспект', amount:3100, total:3100,
+      note:'', photos:[], status:'done', done:true, created:Date.now(), ocrText:'' }
   ];
+  s.withdrawals = [{ id:'w1', date: isoL(t), amount:2000, note:'на ремонт' }];
   s.goal = 120000; s.deadline = '2027-02-25';
-  localStorage.setItem('kugoo.v2', JSON.stringify(s));
+  window.__kugoo.save();
   location.reload();
   return 1;
 `);
-await sleep(1600);
+await sleep(2400);
 
-/* 1. печать накоплений */
-await ev(`
-  window.print = function(){ window.__printed = (window.__printed||0)+1; };
-  document.querySelector('[data-view="settings"]').click();
-  return 1;
-`);
-await sleep(400);
-await ev(`document.querySelector('[data-act="print"]').click(); return 1;`);
-await sleep(500);
-
-const printMain = await ev(`
-  const box = document.querySelector('#printReport');
-  return {
-    printed: window.__printed || 0,
-    hasBox: !!box,
-    title: box ? (box.querySelector('h1')||{}).textContent : null,
-    rows: box ? box.querySelectorAll('.pr-log tbody tr').length : 0,
-    hasDeadline: box ? box.innerText.includes('25 февраля 2027') : false
-  };
-`);
-check('печать накоплений вызвана', printMain.printed >= 1, String(printMain.printed));
-check('отчёт имеет заголовок', /Kugoo/.test(printMain.title || ''), printMain.title);
-check('в отчёте 5 смен', printMain.rows === 5, String(printMain.rows));
-check('дедлайн 25.02.2027 в отчёте', printMain.hasDeadline === true);
-
-/* 2. PDF-рендер страницы печати */
-await ev(`document.body.classList.add('printing'); return 1;`);
-await send('Emulation.setEmulatedMedia', { media: 'print' });
-await sleep(500);
-const pdf = await send('Page.printToPDF', { printBackground: true, paperWidth: 8.27, paperHeight: 11.69, marginTop: 0.4, marginBottom: 0.4, marginLeft: 0.4, marginRight: 0.4 });
-check('PDF генерируется', !!pdf && !!pdf.data, pdf?.data ? Math.round(pdf.data.length * 0.75 / 1024) + ' KB' : 'нет данных');
-if (pdf?.data) fs.writeFileSync(path.join(OUT, 'print-nakopleniya.pdf'), Buffer.from(pdf.data, 'base64'));
-
-/* printToPDF сбрасывает эмуляцию — ставим заново */
-await ev(`document.body.classList.add('printing'); return 1;`);
-await send('Emulation.setEmulatedMedia', { media: 'print' });
-await sleep(400);
-
-/* 3. в печати нет интерфейса */
-const printStyle = await ev(`
-  // класс снимается отложенной очисткой — ставим прямо перед замером
-  document.body.classList.add('printing');
-  await new Promise(r => setTimeout(r, 120));
-  const sb = document.querySelector('.sidebar');
-  const top = document.querySelector('.topbar');
-  const rep = document.querySelector('#printReport');
-  const out = {
-    sidebarHidden: !sb || getComputedStyle(sb).display === 'none',
-    topbarHidden: !top || getComputedStyle(top).display === 'none',
-    reportVisible: !!rep && getComputedStyle(rep).display !== 'none',
-    viewHidden: getComputedStyle(document.querySelector('#view')).display === 'none',
-    bodyClass: document.body.className
-  };
-  return out;
-`);
-check('в печати скрыт сайдбар', printStyle.sidebarHidden === true);
-check('в печати скрыт топбар', printStyle.topbarHidden === true);
-check('в печати виден отчёт', printStyle.reportVisible === true, JSON.stringify(printStyle));
-check('в печати скрыт интерфейс', printStyle.viewHidden === true);
-
-await send('Emulation.setEmulatedMedia', { media: '' });
-await ev(`document.body.classList.remove('printing'); return 1;`);
-await sleep(300);
-
-/* 4. печать заказов */
-await ev(`
-  document.querySelector('[data-view="orders"]').click();
-  window.__printed = 0;
-  return 1;
-`);
-await sleep(500);
-
-const origPrint = await ev(`
-  window.print = function(){ window.__printed = (window.__printed||0)+1; };
-  document.querySelector('[data-act="print-orders"]').click();
-  await new Promise(r => setTimeout(r, 500));
-  const box = document.querySelector('#printReport');
-  return {
-    printed: window.__printed,
-    rows: box ? box.querySelectorAll('.pr-orders tbody tr').length : 0,
-    phones: box ? (box.innerText.match(/\\+7 \\(/g) || []).length : 0,
-    hasAddress: box ? box.innerText.includes('Ленина') : false
-  };
-`);
-check('печать заказов вызвана', origPrint.printed >= 1, String(origPrint.printed));
-check('в отчёте 2 заказа', origPrint.rows === 2, String(origPrint.rows));
-check('телефоны в отчёте', origPrint.phones === 2, String(origPrint.phones));
-check('адреса в отчёте', origPrint.hasAddress === true);
-
-await send('Emulation.setEmulatedMedia', { media: 'print' });
-await sleep(500);
-const pdf2 = await send('Page.printToPDF', { printBackground: true, paperWidth: 8.27, paperHeight: 11.69, marginTop: 0.4, marginBottom: 0.4, marginLeft: 0.4, marginRight: 0.4 });
-check('PDF заказов генерируется', !!pdf2?.data, pdf2?.data ? Math.round(pdf2.data.length * 0.75 / 1024) + ' KB' : 'нет');
-if (pdf2?.data) fs.writeFileSync(path.join(OUT, 'print-zakazy.pdf'), Buffer.from(pdf2.data, 'base64'));
-await send('Emulation.setEmulatedMedia', { media: '' });
-await ev(`document.body.classList.remove('printing'); return 1;`);
-
-/* 5. горизонтальное переполнение в печати */
-const printOvf = await ev(`
-  document.body.classList.add('printing');
-  await new Promise(r => setTimeout(r, 300));
-  const bad = [];
-  document.querySelectorAll('#printReport *, body *').forEach(el => {
-    const r = el.getBoundingClientRect();
-    if (r.width > 0 && r.right > document.documentElement.clientWidth + 4) {
-      const c = typeof el.className === 'string' ? el.className : el.tagName;
-      bad.push(c.split(' ')[0]);
-    }
+/* один раз ставим перехват print — дальше только читаем счётчик */
+const hooked = await ev(`
+  window.__prints = 0;
+  window.__lastHtml = '';
+  const desc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
+  Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
+    get: function () {
+      const w = desc.get.call(this);
+      if (w && !w.__hooked) {
+        w.__hooked = true;
+        w.print = function () {
+          window.__prints++;
+          try { window.__lastHtml = w.document.documentElement.outerHTML; } catch (e) {}
+        };
+      }
+      return w;
+    },
+    configurable: true
   });
-  const res = { bad: [...new Set(bad)].slice(0, 5), scroll: document.documentElement.scrollWidth > document.documentElement.clientWidth + 2 };
-  document.body.classList.remove('printing');
-  return res;
+  return { ok: true };
 `);
-check('в печати нет горизонтального вылезания', printOvf.scroll === false && printOvf.bad.length === 0, JSON.stringify(printOvf));
+check('перехват печати установлен', hooked && hooked.ok === true);
+
+/* ---------- 1. принтер открывает окно выбора ---------- */
+await ev(`document.querySelector('[data-view="settings"]').click(); return 1;`);
+await sleep(700);
+
+const dlg = await ev(`
+  document.querySelector('[data-act="print"]').click();
+  await new Promise(r => setTimeout(r, 700));
+  const root = document.querySelector('#exportRoot');
+  return {
+    open: root ? root.classList.contains('on') : false,
+    title: root ? root.querySelector('h3').textContent : null,
+    noInv: !!document.querySelector('[data-exp-inv="no"]'),
+    yesInv: !!document.querySelector('[data-exp-inv="yes"]'),
+    yesEnabled: document.querySelector('[data-exp-inv="yes"]') ? !document.querySelector('[data-exp-inv="yes"]').disabled : null,
+    modeHidden: document.querySelector('.exp-mode-step') ? document.querySelector('.exp-mode-step').hidden : null,
+    hasPrint: !!document.querySelector('[data-exp-print]')
+  };
+`);
+check('принтер открывает окно выбора', dlg.open === true, dlg.title);
+check('в окне есть «без накладных»', dlg.noInv === true);
+check('в окне есть «с накладными»', dlg.yesInv === true);
+check('«с накладными» доступно', dlg.yesEnabled === true);
+check('второй шаг скрыт до выбора', dlg.modeHidden === true);
+check('кнопка «Печать» в окне', dlg.hasPrint === true);
+
+const mode = await ev(`
+  document.querySelector('[data-exp-inv="yes"]').click();
+  await new Promise(r => setTimeout(r, 350));
+  return {
+    shown: document.querySelector('.exp-mode-step').hidden === false,
+    text: !!document.querySelector('[data-exp-mode="text"]'),
+    image: !!document.querySelector('[data-exp-mode="image"]'),
+    on: (document.querySelector('[data-exp-mode].on') || { getAttribute: function(){ return null; } }).getAttribute('data-exp-mode')
+  };
+`);
+check('второй шаг показан', mode.shown === true);
+check('есть «Текстом»', mode.text === true);
+check('есть «Изображением»', mode.image === true);
+check('по умолчанию выбран текст', mode.on === 'text', mode.on);
+
+/* ---------- 2. печать текстом ---------- */
+const prText = await ev(`
+  window.__prints = 0; window.__lastHtml = '';
+  document.querySelector('[data-exp-print]').click();
+  await new Promise(r => setTimeout(r, 2800));
+  const h = window.__lastHtml;
+  return {
+    prints: window.__prints,
+    len: h.length,
+    isHtml: /<html/i.test(h) && /Kugoo/.test(h),
+    hasShifts: /Смены/.test(h),
+    hasOrders: /Заказы/.test(h),
+    hasWithdraw: /Снятия/.test(h),
+    hasInvSection: /Накладные/.test(h),
+    hasNumber: /A-1024/.test(h),
+    hasCustomer: /Иван Петров/.test(h),
+    hasOcrText: /Товарная накладная/.test(h),
+    hasGoal: /120/.test(h) && /000/.test(h),
+    hasSoloDuo: /дуо/.test(h)
+  };
+`);
+check('печать вызвана', prText.prints >= 1, String(prText.prints));
+check('в печать ушёл полный HTML', prText.isHtml === true, prText.len + ' симв.');
+check('в печати есть смены', prText.hasShifts === true);
+check('в печати есть заказы', prText.hasOrders === true);
+check('в печати есть снятия', prText.hasWithdraw === true);
+check('в печати есть раздел накладных', prText.hasInvSection === true);
+check('номер накладной в печати', prText.hasNumber === true);
+check('заказчик в печати', prText.hasCustomer === true);
+check('текст накладной в печати', prText.hasOcrText === true);
+check('цель 120 000 в печати', prText.hasGoal === true);
+check('режим смены в печати', prText.hasSoloDuo === true);
+
+/* ---------- 3. печать картинкой ---------- */
+/* перезагружаемся, чтобы окна от прошлых шагов не мешали */
+await send('Page.reload');
+await sleep(2400);
+const prImg = await ev(`
+  window.__prints = 0; window.__lastHtml = '';
+  const desc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
+  Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
+    get: function () {
+      const w = desc.get.call(this);
+      if (w && !w.__hooked) {
+        w.__hooked = true;
+        w.print = function () { window.__prints++; try { window.__lastHtml = w.document.documentElement.outerHTML; } catch (e) {} };
+      }
+      return w;
+    }, configurable: true
+  });
+
+  document.querySelector('[data-view="settings"]').click();
+  await new Promise(r => setTimeout(r, 700));
+  document.querySelector('[data-act="print"]').click();
+  await new Promise(r => setTimeout(r, 700));
+  document.querySelector('[data-exp-inv="yes"]').click();
+  await new Promise(r => setTimeout(r, 350));
+  document.querySelector('[data-exp-mode="image"]').click();
+  await new Promise(r => setTimeout(r, 350));
+
+  document.querySelector('[data-exp-print]').click();
+  await new Promise(r => setTimeout(r, 3600));
+  const h = window.__lastHtml;
+  return {
+    prints: window.__prints,
+    hasImg: /<img[^>]+src="data:image/.test(h),
+    hasInvSection: /Накладные/.test(h),
+    len: h.length
+  };
+`);
+check('печать картинкой вызвана', prImg.prints >= 1, String(prImg.prints));
+check('картинка накладной встроена', prImg.hasImg === true, prImg.len + ' симв.');
+check('раздел накладных есть', prImg.hasInvSection === true);
+
+/* ---------- 4. без накладных ---------- */
+await send('Page.reload');
+await sleep(2400);
+const prNo = await ev(`
+  window.__prints = 0; window.__lastHtml = '';
+  const desc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
+  Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
+    get: function () {
+      const w = desc.get.call(this);
+      if (w && !w.__hooked) {
+        w.__hooked = true;
+        w.print = function () { window.__prints++; try { window.__lastHtml = w.document.documentElement.outerHTML; } catch (e) {} };
+      }
+      return w;
+    }, configurable: true
+  });
+
+  document.querySelector('[data-view="settings"]').click();
+  await new Promise(r => setTimeout(r, 700));
+  document.querySelector('[data-act="print"]').click();
+  await new Promise(r => setTimeout(r, 700));
+
+  const modeHidden = document.querySelector('.exp-mode-step').hidden;
+  const preview = document.querySelector('#expPreview').textContent.trim();
+
+  document.querySelector('[data-exp-print]').click();
+  await new Promise(r => setTimeout(r, 2600));
+  const h = window.__lastHtml;
+  return {
+    modeHidden, preview,
+    prints: window.__prints,
+    hasOrders: /Заказы/.test(h),
+    hasShifts: /Смены/.test(h),
+    invTitle: /class="inv-page"/.test(h)
+  };
+`);
+check('без накладных второй шаг скрыт', prNo.modeHidden === true, JSON.stringify(prNo).slice(0, 200));
+check('предпросмотр про CSV', /CSV/.test(prNo.preview || ''), prNo.preview);
+check('без накладных печать работает', prNo.prints >= 1, String(prNo.prints));
+check('без накладных нет раздела накладных', prNo.invTitle === false);
+check('без накладных таблица заказов есть', prNo.hasOrders === true);
+check('без накладных таблица смен есть', prNo.hasShifts === true);
+
+/* ---------- 5. PDF сводки ---------- */
+const html = await ev(`
+  const blob = await window.__kugoo.buildSummaryHTML('text');
+  return await blob.text();
+`);
+
+await send('Page.navigate', { url: 'about:blank' });
+await sleep(600);
+const navId = (await send('Page.getFrameTree'))?.frameTree?.frame?.id;
+await send('Page.navigate', { url: URL_BASE });
+await sleep(1600);
+await ev(`
+  document.open();
+  document.write(${JSON.stringify(typeof html === 'string' ? html : '')});
+  document.close();
+  await new Promise(r => setTimeout(r, 600));
+  return 1;
+`);
+await sleep(600);
+await send('Emulation.setEmulatedMedia', { media: 'print' });
+await sleep(400);
+
+const pdf = await send('Page.printToPDF', { printBackground: true, paperWidth: 8.27, paperHeight: 11.69, marginTop: 0.4, marginBottom: 0.4, marginLeft: 0.4, marginRight: 0.4 });
+check('PDF сводки генерируется', !!pdf && !!pdf.data, pdf?.data ? Math.round(pdf.data.length * 0.75 / 1024) + ' KB' : 'нет данных');
+if (pdf?.data) fs.writeFileSync(path.join(OUT, 'print-svodka.pdf'), Buffer.from(pdf.data, 'base64'));
+await send('Emulation.setEmulatedMedia', { media: '' });
 
 console.log('\n' + '='.repeat(52));
 console.log(fail ? 'ПРОВАЛЕНО: ' + fail + ' из ' + (pass + fail) : 'ВСЕ ' + pass + ' ПРОВЕРОК ПРОЙДЕНЫ');

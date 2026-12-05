@@ -65,20 +65,22 @@ for (const [w, h] of widths) {
     return 1;
   `);
 
-  /* карточка расходов */
+  /* страница расходов */
   const spend = await ev(`
-    document.querySelector('[data-view="settings"]').click();
+    document.querySelector('[data-view="spend"]').click();
     await new Promise(r => setTimeout(r, 700));
-    const card = document.querySelector('#spendCard');
+    const page = document.querySelector('.spend-page');
     const vw = document.documentElement.clientWidth;
-    const over = [...card.querySelectorAll('*')].filter(el => {
+    const over = [...page.querySelectorAll('*')].filter(el => {
       const r = el.getBoundingClientRect();
       return r.width > 0 && (r.right > vw + 1 || r.left < -1);
     }).map(el => (el.className || el.tagName) + '');
-    return { over: over.slice(0, 4), scrollX: document.documentElement.scrollWidth > vw + 1 };
+    return { over: over.slice(0, 4), scrollX: document.documentElement.scrollWidth > vw + 1,
+      hasHero: !!document.querySelector('.spend-hero') };
   `);
-  check(w + ': карточка «Расходы» без выхода за экран', spend.over.length === 0 && !spend.scrollX,
+  check(w + ': страница «Расходы» без выхода за экран', spend.over.length === 0 && !spend.scrollX,
     spend.over.join(' | '));
+  check(w + ': карточка с суммой есть', spend.hasHero === true);
 
   /* окно снятия */
   const spendModal = await ev(`
@@ -129,6 +131,37 @@ for (const [w, h] of widths) {
     Math.round(exp.bottom) + '/' + exp.vh);
   check(w + ': второй шаг виден', exp.modeVisible === true);
   check(w + ': страница не поехала вбок', exp.scrollY === false);
+
+  await ev(`document.querySelector('.export-card [data-exp-cancel]')?.click(); return 1;`);
+  await sleep(250);
+
+  /* окно печати: три кнопки в ряд должны влезать */
+  const prn = await ev(`
+    document.querySelector('[data-view="settings"]').click();
+    await new Promise(r => setTimeout(r, 600));
+    document.querySelector('[data-act="print"]').click();
+    await new Promise(r => setTimeout(r, 700));
+
+    const card = document.querySelector('.export-card');
+    const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    const r = card.getBoundingClientRect();
+    const bad = [...card.querySelectorAll('*')].filter(el => {
+      const b = el.getBoundingClientRect();
+      return b.width > 0 && (b.right > vw + 1 || b.left < -1);
+    }).map(el => (el.className || el.tagName) + '');
+    const acts = card.querySelector('.modal-actions');
+    return {
+      fits: r.left >= -1 && r.right <= vw + 1,
+      bottom: r.bottom, vh,
+      bad: bad.slice(0, 4),
+      actH: acts ? Math.round(acts.getBoundingClientRect().height) : 0,
+      actBottom: acts ? Math.round(acts.getBoundingClientRect().bottom) : 0
+    };
+  `);
+  check(w + ': окно печати влезает по ширине', prn.fits === true && prn.bad.length === 0, prn.bad.join(' | '));
+  check(w + ': окно печати влезает по высоте', prn.bottom <= prn.vh + 1,
+    Math.round(prn.bottom) + '/' + prn.vh);
+  check(w + ': кнопки печати не обрезаны', prn.actBottom <= prn.vh + 1, prn.actBottom + '/' + prn.vh);
 
   await ev(`document.querySelector('.export-card [data-exp-cancel]')?.click(); return 1;`);
   await sleep(250);

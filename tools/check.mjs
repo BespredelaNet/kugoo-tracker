@@ -163,7 +163,7 @@ const base = await cdp.eval(`
 `);
 check('страница загрузилась', base.title.includes('Kugoo'), base.title);
 check('сайдбар есть', base.sidebar === true);
-check('6 пунктов меню', base.navItems === 6, 'найдено ' + base.navItems);
+check('7 пунктов меню', base.navItems === 7, 'найдено ' + base.navItems);
 check('виджеты-показатели отрисованы', base.kpis === 9, 'kpi: ' + base.kpis);
 check('все иконки существуют в спрайте', base.missingIcons.length === 0, base.missingIcons.join(',') || 'нет пропусков');
 check('иконки используются (' + base.usedIcons + ' из ' + base.symbols + ')', base.usedIcons > 15);

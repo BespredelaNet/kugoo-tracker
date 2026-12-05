@@ -304,31 +304,26 @@ if (csvFiles.length) {
   check('CSV: комментарий сохранён', raw.includes('сентябрь'));
 }
 
-/* ---------- 9. печать ---------- */
+/* ---------- 9. печать: открывается окно выбора ---------- */
 const printTest = await ev(`
-  let printed = 0;
-  const orig = window.print;
-  window.print = () => { printed++; };
   document.querySelector('[data-act="print"]').click();
-  await new Promise(r => setTimeout(r, 400));
-  const box = document.querySelector('#printReport');
+  await new Promise(r => setTimeout(r, 700));
+  const root = document.querySelector('#exportRoot');
   const out = {
-    printed,
-    hasBox: !!box,
-    hasTitle: box ? /Kugoo/.test(box.innerText) : false,
-    rows: box ? box.querySelectorAll('.pr-log tbody tr').length : 0,
-    printingClass: document.body.classList.contains('printing'),
-    hasSummary: box ? /Накоплено/.test(box.innerText) : false
+    open: root ? root.classList.contains('on') : false,
+    title: root ? root.querySelector('h3').textContent : null,
+    hasNoInv: !!document.querySelector('[data-exp-inv="no"]'),
+    hasYesInv: !!document.querySelector('[data-exp-inv="yes"]'),
+    hasPrint: !!document.querySelector('[data-exp-print]'),
+    hasSave: !!document.querySelector('[data-exp-go]')
   };
-  window.print = orig;
-  document.body.classList.remove('printing');
+  if (root) root.querySelector('[data-exp-cancel]').click();
+  await new Promise(r => setTimeout(r, 300));
   return out;
 `);
-check('печать вызывается', printTest.printed === 1, String(printTest.printed));
-check('отчёт собран', printTest.hasBox && printTest.hasTitle);
-check('в отчёте есть сводка', printTest.hasSummary === true);
-check('в отчёте строк журнала (7)', printTest.rows === 7, String(printTest.rows));
-check('класс printing ставится', printTest.printingClass === true);
+check('печать открывает окно выбора', printTest.open === true, printTest.title);
+check('в окне есть выбор накладных', printTest.hasNoInv === true && printTest.hasYesInv === true);
+check('в окне есть «Печать» и «Скачать»', printTest.hasPrint === true && printTest.hasSave === true);
 
 /* ---------- 10. ошибки ---------- */
 await sleep(300);

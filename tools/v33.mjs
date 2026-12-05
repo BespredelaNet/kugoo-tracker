@@ -121,8 +121,8 @@ check('снятий пока нет', base.withdrawn === 0, String(base.withdraw
 
 /* открываем окно снятия */
 const spendUi = await ev(`
-  document.querySelector('[data-view="settings"]').click();
-  await new Promise(r => setTimeout(r, 500));
+  document.querySelector('[data-view="spend"]').click();
+  await new Promise(r => setTimeout(r, 700));
   const btn = document.querySelector('[data-act="spend-add"]');
   const exists = !!btn;
   const disabled = btn ? btn.disabled : null;
@@ -197,8 +197,8 @@ check('сайдбар пересчитан', /115\s*000/.test(normal.sideLeft ||
 
 /* снять всё до нуля, потом ещё раз */
 const toZero = await ev(`
-  document.querySelector('[data-view="settings"]').click();
-  await new Promise(r => setTimeout(r, 400));
+  document.querySelector('[data-view="spend"]').click();
+  await new Promise(r => setTimeout(r, 600));
   document.querySelector('[data-act="spend-add"]').click();
   await new Promise(r => setTimeout(r, 400));
   const a = document.querySelector('#spAmount');
@@ -214,8 +214,8 @@ check('можно снять до нуля', toZero.saved === 0, String(toZero.s
 check('снято всего 8000', toZero.withdrawn === 8000, String(toZero.withdrawn));
 
 const noMore = await ev(`
-  document.querySelector('[data-view="settings"]').click();
-  await new Promise(r => setTimeout(r, 400));
+  document.querySelector('[data-view="spend"]').click();
+  await new Promise(r => setTimeout(r, 600));
   const btn = document.querySelector('[data-act="spend-add"]');
   return { disabled: btn ? btn.disabled : null };
 `);
@@ -223,8 +223,8 @@ check('при пустой копилке кнопка выключена', noMo
 
 /* возврат снятия */
 const back = await ev(`
-  document.querySelector('[data-view="settings"]').click();
-  await new Promise(r => setTimeout(r, 400));
+  document.querySelector('[data-view="spend"]').click();
+  await new Promise(r => setTimeout(r, 600));
   const del = document.querySelector('[data-spend-del]');
   if (!del) return { ok: false };
   del.click();
