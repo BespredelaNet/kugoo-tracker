@@ -81,6 +81,50 @@ check('убирает скобки с метро', !/Сухаревская|\(/.
 check('простой адрес не тронут', /Арбат 12/.test(mapCases.plain), mapCases.plain);
 check('пустой адрес — пусто', mapCases.empty === '', '"' + mapCases.empty + '"');
 
+/* ---------- 1б. реальный адрес с подъездом и этажом перед словом ---------- */
+console.log('\n=== АДРЕС С ПОДЪЕЗДОМ И ЭТАЖОМ ===');
+const realAddr = await ev(`
+  const M = window.__kugoo.mapAddress;
+  return {
+    user: M('ул дубнинская д 44к2 1 подъезд 13 этаж кв 85'),
+    userRu: M('ул. Дубнинская, д. 44, корп. 2, подъезд 1, этаж 13, кв. 85'),
+    userPlain: M('Дубнинская улица 44 корпус 2'),
+    noHouseEaten: M('Дубнинская 44 подъезд 1'),
+    noHouseEaten2: M('Дубнинская 44, кв 85'),
+    order1: M('Москва, ул. Мира 12, 46 этаж, 3 подъезд'),
+    order2: M('Москва, ул. Мира 12, 13-й этаж, 1-й подъезд'),
+    corpus: M('Москва, Ленина 5, корпус 2, строение 1, кв. 12'),
+    cityOnce: M('г. Москва, ул. Мира 12, кв 5'),
+    spb: M('СПб, Невский пр., 1, кв 5'),
+    kazan: M('Казань, Баумана 3, кв 7'),
+    wordKv: M('Москва, Квартальная 5'),
+    wordEt: M('Москва, Этажная 3')
+  };
+`);
+check('ваш адрес: осталась только улица и дом',
+  /44к2/.test(realAddr.user) && !/подъезд|этаж|85/.test(realAddr.user), realAddr.user);
+check('ваш адрес с запятыми: только улица, дом, корпус',
+  /Дубнинская, д\. 44, корп\. 2$/.test(realAddr.userRu), realAddr.userRu);
+check('ваш адрес без сокращений не тронут', /Дубнинская улица 44 корпус 2/.test(realAddr.userPlain), realAddr.userPlain);
+check('номер дома не съеден (подъезд после дома)', /44/.test(realAddr.noHouseEaten) && !/подъезд/.test(realAddr.noHouseEaten), realAddr.noHouseEaten);
+check('номер дома не съеден (кв после дома)', /44/.test(realAddr.noHouseEaten2) && !/\d+\s*кв|кв\.?\s*\d/.test(realAddr.noHouseEaten2), realAddr.noHouseEaten2);
+check('«46 этаж» убран', !/этаж|подъезд/.test(realAddr.order1), realAddr.order1);
+check('«13-й этаж» убран', !/этаж|подъезд/.test(realAddr.order2), realAddr.order2);
+check('корпус и строение на месте', /корпус 2/.test(realAddr.corpus) && /строение 1/.test(realAddr.corpus), realAddr.corpus);
+check('Москва не дублируется', (realAddr.cityOnce.match(/Москв/g) || []).length === 1, realAddr.cityOnce);
+check('СПб не заменён на Москву', /^СПб/.test(realAddr.spb), realAddr.spb);
+check('Казань не заменена на Москву', /^Казань/.test(realAddr.kazan), realAddr.kazan);
+check('слово «Квартальная» не испорчено', /Квартальная/.test(realAddr.wordKv), realAddr.wordKv);
+check('слово «Этажная» не испорчено', /Этажная/.test(realAddr.wordEt), realAddr.wordEt);
+
+/* город добавляется, чтобы карты не ушли в другой регион */
+const cityAdd = await ev(`
+  const M = window.__kugoo.mapAddress;
+  return { noCity: M('ул дубнинская д 44к2'), withCity: M('Москва, ул дубнинская д 44к2') };
+`);
+check('без города подставляется Москва', /^Москва, /.test(cityAdd.noCity), cityAdd.noCity);
+check('с городом второй раз не добавляется', (cityAdd.withCity.match(/Москв/g) || []).length === 1, cityAdd.withCity);
+
 const mapLinks = await ev(`
   return {
     map: window.__kugoo.mapUrl('1 Красногвардейский проезд 22с1, 366 кв'),
@@ -88,8 +132,12 @@ const mapLinks = await ev(`
   };
 `);
 check('ссылка «Карта» — поиск по адресу', /[?&]text=/.test(mapLinks.map), mapLinks.map.slice(0, 70));
-check('в «Карте» нет квартиры', !/366|%D0%BA%D0%B2|кв/.test(mapLinks.map), decodeURIComponent(mapLinks.map).slice(0, 80));
+check('в «Карте» нет квартиры',
+  !/\d+\s*кв|кв\.?\s*\d|366/.test(decodeURIComponent(mapLinks.map)),
+  decodeURIComponent(mapLinks.map).slice(0, 80));
 check('в «Карте» есть дом', /22%D1%811|22с1/.test(mapLinks.map), decodeURIComponent(mapLinks.map).slice(0, 80));
+check('в «Карте» есть город', /Москва/.test(decodeURIComponent(mapLinks.map)),
+  decodeURIComponent(mapLinks.map).slice(0, 80));
 
 /* ---------- 2. маршрут: нужны две точки ---------- */
 console.log('\n=== МАРШРУТ ===');

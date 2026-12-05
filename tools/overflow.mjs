@@ -190,7 +190,14 @@ for (const w of WIDTHS) {
 
   /* панель уведомлений */
   await ev(`document.querySelector('#bellBtn').click(); return 1;`);
-  await sleep(400);
+  /* ждём, пока закончатся анимации: меряем устойчивое состояние,
+     а не промежуточный кадр выезда */
+  await ev(`
+    const anims = document.getAnimations ? document.getAnimations() : [];
+    await Promise.all(anims.map(a => a.finished.catch(() => {})));
+    return 1;
+  `);
+  await sleep(320);
   collect(w, 'notif', await ev(`const ROOTSEL = '#notifDrawer'; ${AUDIT}`), 'уведомления');
   await ev(`document.querySelector('#notifClose').click(); return 1;`);
   await sleep(200);

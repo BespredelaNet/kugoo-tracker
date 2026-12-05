@@ -76,8 +76,8 @@ const mapCases = await ev(`
     empty: M('')
   };
 `);
-check('убирает квартиру', !/кв/i.test(mapCases.flat) && /22с1/.test(mapCases.flat), mapCases.flat);
-check('убирает квартиру с точкой', !/кв\./i.test(mapCases.full), mapCases.full);
+check('убирает квартиру', !/\d+\s*кв|кв\.?\s*\d/i.test(mapCases.flat) && /22с1/.test(mapCases.flat), mapCases.flat);
+check('убирает квартиру с точкой', !/кв\.\s*\d/i.test(mapCases.full), mapCases.full);
 check('убирает метро в скобках', !/Лубянка/.test(mapCases.full), mapCases.full);
 check('сохраняет дом', /д\.\s*5/.test(mapCases.full), mapCases.full);
 check('убирает этаж и подъезд', !/этаж|подъезд/i.test(mapCases.floor), mapCases.floor);
@@ -95,10 +95,14 @@ const links = await ev(`
     route: window.__kugoo.routeUrl('1 Красногвардейский проезд 22с1, 366 кв')
   };
 `);
-check('в ссылке на карту нет квартиры', !/кв|366/.test(decodeURIComponent(links.map)), decodeURIComponent(links.map).slice(0, 80));
+check('в ссылке на карту нет квартиры',
+  !/\d+\s*кв|кв\.?\s*\d|366/.test(decodeURIComponent(links.map)),
+  decodeURIComponent(links.map).slice(0, 80));
 check('в ссылке на карту есть дом', /22с1/.test(decodeURIComponent(links.map)));
 check('маршрут на транспорте', /rtt=mt/.test(links.route), links.route.slice(0, 60));
-check('в маршруте нет квартиры', !/кв|366/.test(decodeURIComponent(links.route)));
+check('в маршруте нет квартиры',
+  !/\d+\s*кв|кв\.?\s*\d|366/.test(decodeURIComponent(links.route)),
+  decodeURIComponent(links.route).slice(0, 90));
 
 /* ---------- 3. снятия из копилки ---------- */
 console.log('\n=== РАСХОДЫ ===');

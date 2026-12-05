@@ -2135,7 +2135,12 @@ input.autofilled{animation:autoFill .9s ease}
   animation:slideIn .24s cubic-bezier(.2,.9,.3,1);
 }
 [data-theme="light"] .notif-drawer{background:linear-gradient(180deg,#fff,#faf8f4);box-shadow:-30px 0 80px -40px rgba(60,45,20,.4)}
-@keyframes slideIn{from{transform:translateX(24px);opacity:.6}to{transform:none;opacity:1}}
+/* выезд панели без выхода за экран: раскрываем справа налево,
+   поэтому даже в середине анимации ничего не вылезает */
+@keyframes slideIn{
+  from{clip-path:inset(0 0 0 100%);opacity:.7}
+  to{clip-path:inset(0 0 0 0);opacity:1}
+}
 
 .notif-head{
   display:flex;align-items:flex-start;gap:10px;
