@@ -257,11 +257,18 @@ const printTest = await ev(`
   }
 
   /* принтер открывает окно выбора — берём «с накладными», текстом */
+  window.__printed = 0;
+  window.__lastHtml = '';
   document.querySelector('[data-act="print-orders"]').click();
-  await new Promise(r => setTimeout(r, 700));
-  const dlgOpen = !!document.querySelector('#exportRoot.on');
+
+  /* окно появляется в следующем кадре — ждём появления, а не фиксированное время */
+  let dlgOpen = false;
+  for (let i = 0; i < 60; i++) {
+    if (document.querySelector('#exportRoot.on')) { dlgOpen = true; break; }
+    await new Promise(r => setTimeout(r, 100));
+  }
   const yes = document.querySelector('[data-exp-inv="yes"]');
-  if (yes && !yes.disabled) { yes.click(); await new Promise(r => setTimeout(r, 350)); }
+  if (yes && !yes.disabled) { yes.click(); await new Promise(r => setTimeout(r, 400)); }
   document.querySelector('[data-exp-print]').click();
   await new Promise(r => setTimeout(r, 2800));
 
@@ -294,7 +301,11 @@ const reportTest = await ev(`
   document.querySelector('[data-view="settings"]').click();
   await new Promise(r => setTimeout(r, 500));
   document.querySelector('[data-act="print"]').click();
-  await new Promise(r => setTimeout(r, 700));
+  /* ждём появления окна */
+  for (let i = 0; i < 60; i++) {
+    if (document.querySelector('#exportRoot.on')) break;
+    await new Promise(r => setTimeout(r, 100));
+  }
   document.querySelector('[data-exp-print]').click();
   await new Promise(r => setTimeout(r, 2600));
 
