@@ -241,13 +241,17 @@
       total: Math.max(0, num(o.total)),
       paid: paid,
       due: due,
+      /* сколько фото было у заказа (подсказка из старых файлов) */
+      photosWanted: Math.max(0, Math.round(num(o.photosWanted))),
       note: String(o.note || '').slice(0, 240),
       photos: Array.isArray(o.photos) ? o.photos.filter(function (p) { return typeof p === 'string'; }).slice(0, 12) : [],
       status: status,
       done: status === 'done',
       logged: !!o.logged,
       ocrText: String(o.ocrText || '').slice(0, 4000),
-      created: num(o.created) || Date.now()
+      created: num(o.created) || Date.now(),
+      /* время сохранения неизвестно (заказ из старого файла) */
+      createdApprox: !!o.createdApprox
     };
   }
 
@@ -2339,37 +2343,67 @@
 
     /* данные */
     var snaps = snapshots();
-    html += '<section class="card">' +
+    var st = ui.photoStats || null;
+    html += '<section class="card" id="dataCard">' +
       '<div class="card-head"><div><h2>Данные</h2><p>Резервная копия и сброс</p></div></div>' +
       '<div class="data-row">' + icon('journal') + '<span>Записей в журнале</span><b style="margin-left:auto">' + s.n + '</b></div>' +
       '<div class="data-row">' + icon('package') + '<span>Заказов</span><b style="margin-left:auto">' + state.orders.length + '</b></div>' +
       '<div class="data-row">' + icon('wallet') + '<span>Накоплено всего</span><b style="margin-left:auto">' + money(s.saved) + '</b></div>' +
+      '<div class="data-row">' + icon('image') + '<span>Фото в хранилище</span><b style="margin-left:auto">' +
+        (st ? st.inDb + ' · ' + Math.round(st.bytes / 1024) + ' КБ' : 'проверяю…') + '</b></div>' +
+      (st && st.orphans
+        ? '<div class="data-row warn">' + icon('alert') + '<span>Фото без заказа</span>' +
+            '<b style="margin-left:auto">' + st.orphans + '</b></div>'
+        : '') +
       '<div class="data-row">' + icon('monitor') + '<span>Хранилище</span><b style="margin-left:auto">' + (storageOk() ? 'локально, в браузере' : 'недоступно') + '</b></div>' +
       '<div class="set-actions">' +
         '<button class="btn primary" data-act="backup">' + icon('download') + 'Скачать бэкап с фото</button>' +
-        '<button class="btn" data-act="export">' + icon('journal') + 'Экспорт JSON</button>' +
         '<button class="btn" data-act="csv">' + icon('table') + 'Экспорт CSV</button>' +
         '<button class="btn" data-act="print">' + icon('printer') + 'Отчёт на печать</button>' +
         '<button class="btn" data-act="import">' + icon('upload') + 'Восстановить из файла</button>' +
         '<button class="btn danger" data-act="reset">' + icon('refresh') + 'Сбросить всё</button>' +
       '</div>' +
       '<div class="set-note">' +
-        'Бэкап — один файл со всеми сменами, заказами и самими фото накладных. ' +
+        'Бэкап — один файл со всеми сменами, заказами и <b>самими фото накладных</b>. ' +
         'Его можно перенести на другой телефон или компьютер и загрузить обратно.' +
       '</div>' +
+
+      /* спасение фото */
+      '<div class="rescue-box">' +
+        '<div class="rescue-head">' + icon('image') + '<b>Потерялись фото?</b></div>' +
+        '<p>Фото хранятся отдельно от заказов. Если связь потерялась — файлы обычно целы, ' +
+          'их можно привязать обратно.</p>' +
+        '<div class="set-actions">' +
+          '<button class="btn" data-act="photo-rescue">' + icon('sparkles') + 'Найти и привязать фото</button>' +
+          (st && st.orphans
+            ? '<button class="btn primary" data-act="photo-orphans">' + icon('image') + 'Привязать вручную · ' + st.orphans + '</button>'
+            : '') +
+          '<button class="btn" data-act="photo-check">' + icon('search') + 'Проверить хранилище</button>' +
+        '</div>' +
+      '</div>' +
+
       (snaps.length
         ? '<div class="snaps">' +
-            '<div class="snaps-head">Автоснимки в браузере</div>' +
+            '<div class="snaps-head">Точки возврата <span class="snaps-count">' + snaps.length + '</span></div>' +
             snaps.map(function (sn) {
               return '<div class="snap-row">' +
-                '<span class="snap-when">' + humanAge(sn.at) + '</span>' +
-                '<span class="snap-what">' + (sn.entries || []).length + ' смен · ' + (sn.orders || []).length + ' заказов</span>' +
+                '<span class="snap-when">' + snapTime(sn.at) + '</span>' +
+                '<span class="snap-what">' + (sn.entries || []).length + ' смен · ' +
+                  (sn.orders || []).length + ' заказов' +
+                  (sn.reason ? ' · ' + esc(sn.reason) : '') + '</span>' +
                 '<button class="btn sm" data-snap="' + sn.at + '">Вернуть</button>' +
               '</div>';
             }).join('') +
-            '<div class="set-note">Сохраняются автоматически при каждом изменении — последние ' + BAK_MAX + '.</div>' +
+            '<div class="set-note">Сохраняются автоматически при каждом изменении, ' +
+              'последние ' + BAK_MAX + '. Откат тоже сохраняется — можно вернуться назад.</div>' +
+            '<div class="set-actions" style="margin-top:10px">' +
+              '<button class="btn" data-act="snap-now">' + icon('check') + 'Сохранить точку сейчас</button>' +
+              '<button class="btn" data-act="snap-export">' + icon('download') + 'Скачать точки файлом</button>' +
+            '</div>' +
           '</div>'
-        : '') +
+        : '<div class="set-actions" style="margin-top:10px">' +
+            '<button class="btn" data-act="snap-now">' + icon('check') + 'Сохранить точку возврата</button>' +
+          '</div>') +
     '</section>';
 
     html += '</div>';
@@ -2422,6 +2456,14 @@
     else if (ui.view === 'calc') view.innerHTML = viewCalc();
     else if (ui.view === 'settings') view.innerHTML = viewSettings();
     else view.innerHTML = viewDash();
+
+    /* в настройках показываем, сколько фото реально лежит в хранилище */
+    if (ui.view === 'settings' && !ui.photoStats) {
+      photoStats().then(function (st) {
+        ui.photoStats = st;
+        if (ui.view === 'settings') render();
+      }).catch(function () {});
+    }
 
     if (ui.view === 'journal') {
       var inp = $('#jSearch');
@@ -2660,6 +2702,9 @@
      МОДАЛКА ЗАКАЗА
      ============================================================ */
   var orderEditing = null;
+  /* id, под которым заказ будет сохранён. Для нового заказа выдаём сразу,
+     чтобы фото накладной запомнили, к какому заказу относятся. */
+  var orderFormId = null;
   var orderPhotos = [];     // id фото, привязанных к форме
   var newPhotoIds = [];     // добавленные в этой сессии — удаляем при отмене
   var activeVoiceStop = null;   // остановка диктовки при закрытии формы
@@ -2930,6 +2975,8 @@
     newPhotoIds = [];
 
     var o = existing || normalizeOrder({ date: presetDate || iso(today()), paid: 'no' });
+    /* у нового заказа id уже есть — фото должны знать его сразу */
+    orderFormId = existing ? existing.id : o.id;
     var d = fromISO(o.date);
 
     modalRoot.innerHTML = '<div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="oTitle">' +
@@ -3169,7 +3216,7 @@
         var blob = scan ? scan.blob : file;
         setOcrProgress(useOcr ? 'Ищу текст на фото…' : 'Сохраняю…', useOcr ? 16 : 90);
 
-        return window.KugooPhotos.save(blob, { order: orderEditing }, {
+        return window.KugooPhotos.save(blob, { order: orderFormId }, {
           prepared: !!scan,
           width: scan ? scan.width : 0,
           height: scan ? scan.height : 0,
@@ -3616,7 +3663,7 @@
       var totalEl = $('#oTotal');
       var total = totalEl ? Math.max(0, Math.round(parseNum(totalEl.value))) : 0;
       var data = normalizeOrder({
-        id: orderEditing || ('o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
+        id: orderFormId || ('o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
         number: $('#oNumber').value.trim(),
         date: $('#oDate').value || iso(today()),
         customer: $('#oCustomer').value.trim(),
@@ -3668,6 +3715,7 @@
     }
     closeModal();
     orderEditing = null;
+    orderFormId = null;
     orderPhotos = [];
     newPhotoIds = [];
   }
@@ -4878,42 +4926,11 @@
      ЭКСПОРТ / ИМПОРТ
      ============================================================ */
   function exportJSON() {
-    var s = stats();
-    var payload = {
-      app: 'kugoo-tracking',
-      version: 4,
-      exportedAt: new Date().toISOString(),
-      goal: state.goal,
-      deadline: state.deadline,
-      start: state.start,
-      mode: state.mode,
-      cutType: state.cutType,
-      cut: state.cut,
-      cutPercent: state.cutPercent,
-      shiftsPerWeek: state.shiftsPerWeek,
-      rate: state.rate,
-      perDay: state.perDay,
-      countOrders: state.countOrders !== false,
-      summary: {
-        saved: s.saved, left: s.left, goal: s.goal,
-        gross: s.gross, withdrawn: s.withdrawn,
-        entriesSum: s.entriesSum, ordersSum: s.ordersDoneSum,
-        shifts: s.n, orders: state.orders.length
-      },
-      withdrawals: state.withdrawals,
-      entries: state.entries,
-      orders: state.orders.map(function (o) {
-        return {
-          id: o.id, number: o.number, date: o.date, customer: o.customer,
-          phone: o.phone, address: o.address, metro: o.metro,
-          amount: o.amount, total: o.total, note: o.note,
-          status: o.status, logged: !!o.logged, photos: o.photos.length, ocrText: o.ocrText || ''
-        };
-      })
-    };
-    download(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
-      'kugoo-' + iso(today()) + '.json');
-    toast('Файл выгружен · заказов: ' + state.orders.length);
+    /* «Экспорт JSON» больше не отдельный облегчённый формат:
+       раньше он писал photos: <число> и фото в него не попадали,
+       из-за чего такой файл нельзя было считать бэкапом.
+       Теперь это тот же полный бэкап с фото. */
+    exportBackup();
   }
 
   /* CSV для Excel: BOM + точка с запятой */
@@ -5438,6 +5455,9 @@
         var isFull = o.kind === 'full-backup' || (o.photos && typeof o.photos === 'object' && !Array.isArray(o.photos));
         var src = o.settings ? Object.assign({}, o.settings, o) : o;
 
+        /* страховка: сохраняем текущее состояние, чтобы импорт можно было откатить */
+        forceSnapshot('перед восстановлением из файла');
+
         if (o.data) {
           var cut = num(o.cut);
           state.entries = Object.keys(o.data).map(function (d) {
@@ -5463,21 +5483,51 @@
         var photoMap = isFull ? o.photos : null;
         var photoJobs = [];
 
+        /* что уже привязано сейчас — пригодится, если в файле только
+           количество фото (старый «Экспорт JSON» писал photos: <число>) */
+        var hadPhotos = {};
+        state.orders.forEach(function (o) {
+          hadPhotos[o.id] = (o.photos || []).slice();
+        });
+
         if (Array.isArray(o.orders)) {
           state.orders = o.orders.map(function (x) {
             var copy = Object.assign({}, x);
             var keep = [];
-            if (photoMap && Array.isArray(copy.photos)) {
+
+            if (Array.isArray(copy.photos)) {
+              /* массив id: оставляем те, что реально есть в файле или в хранилище */
               copy.photos.forEach(function (pid) {
-                if (photoMap[pid]) {
+                if (typeof pid !== 'string') return;
+                if (photoMap && photoMap[pid]) {
                   keep.push(pid);
                   photoJobs.push({ pid: pid, data: photoMap[pid] });
+                } else if (!photoMap) {
+                  keep.push(pid);          // id без содержимого — привяжем, если файл есть
                 }
               });
-            } else {
-              keep = [];
+            } else if (typeof copy.photos === 'number' && copy.photos > 0) {
+              /* старый формат: только число. Запоминаем, сколько фото было нужно —
+                 по этому подскажем, к каким заказам привязать найденные файлы. */
+              copy.photosWanted = Math.min(12, Math.round(copy.photos));
+              if (hadPhotos[copy.id] && hadPhotos[copy.id].length) {
+                keep = hadPhotos[copy.id].slice();
+              }
+            } else if (hadPhotos[copy.id] && hadPhotos[copy.id].length) {
+              keep = hadPhotos[copy.id].slice();
             }
+
             copy.photos = keep;
+            /* у старых файлов нет времени сохранения — ставим полдень даты
+               заказа и помечаем, чтобы не гадать по нему */
+            if (!num(copy.created)) {
+              var dd = fromISO(copy.date);
+              if (dd && !isNaN(dd.getTime())) {
+                dd.setHours(12, 0, 0, 0);
+                copy.created = dd.getTime();
+                copy.createdApprox = true;
+              }
+            }
             return normalizeOrder(copy);
           });
         }
@@ -5496,11 +5546,15 @@
           photoJobs.forEach(function (job) {
             chain = chain.then(function () {
               var blob = dataURLToBlob(job.data);
-              return window.KugooPhotos.save(blob, { restored: true }, { prepared: true })
+              var meta = { restored: true };
+              if (o.photoMeta && o.photoMeta[job.pid] && o.photoMeta[job.pid].order) {
+                meta.order = o.photoMeta[job.pid].order;
+              }
+              return window.KugooPhotos.save(blob, meta, { prepared: true })
                 .then(function (rec) {
                   /* id мог измениться — подменяем в заказах */
-                  state.orders.forEach(function (o) {
-                    o.photos = o.photos.map(function (p) { return p === job.pid ? rec.id : p; });
+                  state.orders.forEach(function (o2) {
+                    o2.photos = o2.photos.map(function (p) { return p === job.pid ? rec.id : p; });
                   });
                   done++;
                 }).catch(function () {});
@@ -5510,11 +5564,18 @@
         };
 
         restorePhotos().then(function (restored) {
+          /* фото могли остаться в хранилище без связи — привязываем обратно */
+          return rescuePhotos({ time: false }).then(function (r) {
+            return { restored: restored, rescued: r.relinked };
+          }).catch(function () { return { restored: restored, rescued: 0 }; });
+        }).then(function (res) {
+          invalidatePhotoStats();
           save();
           render();
+          var photosTxt = res.restored ? ', фото ' + res.restored : '';
+          if (res.rescued) photosTxt += ', вернул связь с фото ' + res.rescued;
           toast('Восстановлено · записей ' + state.entries.length +
-            ', заказов ' + state.orders.length +
-            (restored ? ', фото ' + restored : ''));
+            ', заказов ' + state.orders.length + photosTxt);
         });
       } catch (e) {
         toast('Не получилось прочитать файл');
@@ -5528,10 +5589,296 @@
   }
 
   /* ============================================================
+     СПАСЕНИЕ ФОТО
+     Фото накладных лежат в IndexedDB отдельно от заказов.
+     Если связь «заказ → фото» потерялась (импорт старого JSON,
+     сбой, сброс настроек) — сами файлы обычно остаются на месте.
+     Их можно привязать обратно: у каждого фото записан id заказа
+     (meta.order), а если его нет — подбираем по времени создания.
+     ============================================================ */
+
+  /* пересчитать статистику фото при следующем показе настроек */
+  function invalidatePhotoStats() { ui.photoStats = null; }
+
+  /* все id фото, которые уже привязаны к заказам */
+  function linkedPhotoIds() {    var set = {};
+    state.orders.forEach(function (o) {
+      (o.photos || []).forEach(function (p) { set[p] = true; });
+    });
+    return set;
+  }
+
+  /* сколько фото в хранилище, сколько привязано, сколько потеряно */
+  function photoStats() {
+    if (!window.KugooPhotos) return Promise.resolve({ inDb: 0, linked: 0, orphans: 0, bytes: 0 });
+    return window.KugooPhotos.all().then(function (all) {
+      var linked = linkedPhotoIds();
+      var bytes = 0, orphans = 0, linkedCount = 0;
+      all.forEach(function (rec) {
+        bytes += rec.blob ? rec.blob.size : 0;
+        if (linked[rec.id]) linkedCount++;
+        else orphans++;
+      });
+      return { inDb: all.length, linked: linkedCount, orphans: orphans, bytes: bytes };
+    }).catch(function () {
+      return { inDb: 0, linked: 0, orphans: 0, bytes: 0 };
+    });
+  }
+
+  /* привязать фото к заказу без дублей */
+  function attachPhoto(orderId, pid) {
+    var o = state.orders.filter(function (x) { return x.id === orderId; })[0];
+    if (!o) return false;
+    if (!Array.isArray(o.photos)) o.photos = [];
+    if (o.photos.indexOf(pid) > -1) return false;
+    if (o.photos.length >= 12) return false;
+    o.photos.push(pid);
+    return true;
+  }
+
+  /* подобрать заказ по времени: фото сделано чуть раньше, чем сохранён заказ */
+  function guessOrderForPhoto(rec) {
+    var madeAt = num(rec.created);
+    if (!madeAt) return null;
+    var best = null, bestDiff = Infinity;
+    state.orders.forEach(function (o) {
+      /* у заказов из старых файлов время неизвестно — по нему не гадаем */
+      if (o.createdApprox) return;
+      var at = num(o.created);
+      if (!at) return;
+      var diff = at - madeAt;               // заказ сохраняют ПОСЛЕ фото
+      if (diff < -60000 || diff > 3 * 3600000) return;   // от -1 мин до 3 ч
+      if (diff < bestDiff) { bestDiff = diff; best = o; }
+    });
+    return best;
+  }
+
+  /* один подбор для фото: сначала по дате, потом по времени */
+  function guessOrderForRecord(rec) {
+    return guessOrderByDate(rec) || guessOrderForPhoto(rec);
+  }
+
+  /* сколько фото было у заказа: из старого файла приходит только число */
+  function photosWanted(o) {
+    var w = num(o && o.photosWanted);
+    if (w > 0) return w;
+    return (o && o.photos ? o.photos.length : 0);
+  }
+
+  /* заказу ещё нужно фото? */
+  function orderNeedsPhoto(o) {
+    var want = photosWanted(o);
+    if (!want) return false;                     // неизвестно — не угадываем
+    return (o.photos || []).length < want;
+  }
+
+  /* подбор по дате: фото сделано в тот же день, что и заказ.
+     Это самый надёжный признак — дата заказа есть всегда, а точное
+     время сохранения у старых файлов теряется. */
+  function guessOrderByDate(rec) {
+    var madeAt = num(rec.created);
+    if (!madeAt) return null;
+    var day = iso(new Date(madeAt));
+    var same = state.orders.filter(function (o) {
+      return o.date === day && orderNeedsPhoto(o);
+    });
+    if (!same.length) return null;
+
+    /* при равных шансах берём тот, у кого сохранение ближе по времени,
+       а если времени нет — тот, где не хватает больше всего фото */
+    same.sort(function (a, b) {
+      var da = num(a.created) ? Math.abs(num(a.created) - madeAt) : Infinity;
+      var db = num(b.created) ? Math.abs(num(b.created) - madeAt) : Infinity;
+      if (da !== db) return da - db;
+      return (photosWanted(b) - (b.photos || []).length) - (photosWanted(a) - (a.photos || []).length);
+    });
+    return same[0];
+  }
+
+  /**
+   * Ищем потерянные фото и привязываем.
+   * exact — по записанному id заказа (надёжно),
+   * byTime — по времени создания (подсказка, применяем только при opts.time=true)
+   */
+  function rescuePhotos(opts) {
+    opts = opts || {};
+    if (!window.KugooPhotos) return Promise.resolve({ inDb: 0, relinked: 0, byTime: 0, left: 0 });
+
+    return window.KugooPhotos.all().then(function (all) {
+      var linked = linkedPhotoIds();
+      var orphans = all.filter(function (rec) { return !linked[rec.id]; });
+
+      var byExact = 0, byTime = 0;
+      var rest = [];
+
+      /* 1) точное совпадение по meta.order — безопасно */
+      orphans.forEach(function (rec) {
+        var oid = rec.meta && rec.meta.order;
+        if (oid && attachPhoto(oid, rec.id)) byExact++;
+        else rest.push(rec);
+      });
+
+      /* 2) по дате и времени — только если попросили явно */
+      var stillLeft = [];
+      rest.forEach(function (rec) {
+        if (!opts.time) { stillLeft.push(rec); return; }
+        var guess = guessOrderForRecord(rec);
+        if (guess && attachPhoto(guess.id, rec.id)) byTime++;
+        else stillLeft.push(rec);
+      });
+
+      var result = {
+        inDb: all.length,
+        relinked: byExact,
+        byTime: byTime,
+        left: stillLeft.length,
+        orphans: stillLeft
+      };
+
+      if (byExact || byTime) { invalidatePhotoStats(); save(); render(); }
+      return result;
+    });
+  }
+
+  /* ручная привязка: список потерянных фото и выбор заказа */
+  function openOrphanPhotos() {
+    if (!window.KugooPhotos) { toast('Хранилище фото недоступно'); return; }
+
+    window.KugooPhotos.all().then(function (all) {
+      var linked = linkedPhotoIds();
+      var orphans = all.filter(function (rec) { return !linked[rec.id]; });
+
+      if (!orphans.length) {
+        toast('Потерянных фото нет — всё на месте');
+        return;
+      }
+
+      orphans.sort(function (a, b) { return num(b.created) - num(a.created); });
+
+      var rows = orphans.map(function (rec, i) {
+        var when = rec.created ? humanDate(iso(new Date(rec.created))) + ', ' +
+          new Date(rec.created).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '—';
+        var guess = guessOrderForRecord(rec);
+        var guessTxt = guess
+          ? 'похоже на заказ ' + (guess.number ? '№ ' + guess.number : 'без номера') + ' · ' + humanDate(guess.date)
+          : 'заказ не определён — выбери вручную';
+        var guessBtn = guess
+          ? '<button type="button" class="btn sm primary" data-orphan-guess="' + esc(rec.id) + '" ' +
+              'data-orphan-to="' + esc(guess.id) + '">К № ' + esc(guess.number || '—') + '</button>'
+          : '';
+        return '<div class="orphan-row" data-orphan="' + esc(rec.id) + '">' +
+          '<div class="orphan-thumb" data-orphan-view="' + esc(rec.id) + '">' + icon('image') + '</div>' +
+          '<div class="orphan-info">' +
+            '<b>' + esc(when) + '</b>' +
+            '<small>' + esc(guessTxt) + '</small>' +
+          '</div>' +
+          '<div class="orphan-acts">' + guessBtn +
+            '<button type="button" class="btn sm" data-orphan-pick="' + esc(rec.id) + '">Выбрать</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      modalRoot.innerHTML = '<div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="orTitle">' +
+        '<div class="modal-head">' +
+          '<div><h3 id="orTitle">Потерянные фото</h3>' +
+            '<p>Найдено ' + orphans.length + ' ' + plural(orphans.length, 'фото', 'фото', 'фото') +
+            ' без заказа</p></div>' +
+          '<button class="icon-btn" data-close aria-label="Закрыть">' + icon('x') + '</button>' +
+        '</div>' +
+        '<div class="set-note" style="margin-bottom:12px">' +
+          'Файлы целы — потерялась только связь с заказом. Выбери заказ для каждого фото.' +
+        '</div>' +
+        '<div class="orphan-list">' + rows + '</div>' +
+        '<div class="modal-actions">' +
+          '<button type="button" class="btn primary" data-orphan-auto>' + icon('sparkles') + 'Подобрать автоматически</button>' +
+          '<button type="button" class="btn ghost" data-close>Закрыть</button>' +
+        '</div>' +
+      '</div>';
+
+      modalRoot.classList.add('open');
+      document.body.style.overflow = 'hidden';
+
+      /* миниатюры */
+      orphans.forEach(function (rec) {
+        var box = $('[data-orphan="' + rec.id + '"] .orphan-thumb');
+        if (!box) return;
+        var src = rec.thumb || rec.blob;
+        if (!src) return;
+        var url = URL.createObjectURL(src);
+        box.innerHTML = '<img src="' + url + '" alt="Фото">';
+        box.setAttribute('data-orphan-view', rec.id);
+      });
+
+      $('[data-orphan-auto]', modalRoot).addEventListener('click', function () {
+        rescuePhotos({ time: true }).then(function (r) {
+          closeModal();
+          toast('Привязано ' + (r.relinked + r.byTime) + ' фото' +
+            (r.left ? ' · осталось ' + r.left : ''), { label: 'Проверить', run: openOrphanPhotos });
+        });
+      });
+    });
+  }
+
+  /* выбор заказа для конкретного фото */
+  function pickOrderForPhoto(pid) {
+    var list = state.orders.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    if (!list.length) { toast('Заказов нет — сначала восстанови бэкап'); return; }
+
+    var rows = list.map(function (o) {
+      return '<button type="button" class="pick-row" data-pick-order="' + esc(o.id) + '" data-pick-photo="' + esc(pid) + '">' +
+        '<span class="pick-num">' + esc(o.number ? '№ ' + o.number : '—') + '</span>' +
+        '<span class="pick-who">' + esc(o.customer || o.address || 'без имени') + '</span>' +
+        '<span class="pick-date">' + humanDate(o.date) + '</span>' +
+        '<span class="pick-cnt">' + (o.photos || []).length + ' фото</span>' +
+      '</button>';
+    }).join('');
+
+    var old = $('#pickRoot');
+    if (old) old.remove();
+
+    var root = document.createElement('div');
+    root.id = 'pickRoot';
+    root.className = 'ask-root';
+    root.innerHTML = '<div class="ask-card pick-card" role="dialog" aria-modal="true">' +
+      '<div class="create-head"><span class="create-ico">' + icon('image') + '</span>' +
+        '<h3>К какому заказу?</h3><p>Выбери заказ для этого фото</p></div>' +
+      '<div class="pick-list">' + rows + '</div>' +
+      '<div class="modal-actions"><button type="button" class="btn ghost" data-pick-close>Отмена</button></div>' +
+    '</div>';
+
+    document.body.appendChild(root);
+    requestAnimationFrame(function () { root.classList.add('on'); });
+
+    function close() {
+      root.classList.remove('on');
+      setTimeout(function () { root.remove(); }, 180);
+    }
+
+    root.addEventListener('click', function (e) {
+      var pick = e.target.closest('[data-pick-order]');
+      if (pick) {
+        var oid = pick.getAttribute('data-pick-order');
+        if (attachPhoto(oid, pid)) {
+          save();
+          render();
+          toast('Фото привязано к заказу');
+        } else {
+          toast('Не удалось — в заказе уже 12 фото');
+        }
+        close();
+        setTimeout(function () { if ($('#orTitle')) openOrphanPhotos(); }, 250);
+        return;
+      }
+      if (e.target === root || e.target.closest('[data-pick-close]')) close();
+    });
+  }
+
+  /* ============================================================
      РЕЗЕРВНЫЕ КОПИИ
      ============================================================ */
   var BAK_KEY = 'kugoo.bak';
-  var BAK_MAX = 3;
+  /* снимков много: нужный «как было утром» не должен вытесняться */
+  var BAK_MAX = 40;
 
   function blobToDataURL(blob) {
     return new Promise(function (resolve, reject) {
@@ -5551,41 +5898,59 @@
     return new Blob([arr], { type: mime });
   }
 
-  /* полный бэкап: настройки + смены + заказы + сами фото */
+  /* полный бэкап: настройки + смены + заказы + сами фото.
+     Берём ВСЕ фото из хранилища, включая ещё не привязанные —
+     иначе бэкап снова окажется неполным. */
   function collectBackup(onStep) {
     var photos = {};
-    var ids = [];
-    state.orders.forEach(function (o) {
-      o.photos.forEach(function (p) { if (ids.indexOf(p) < 0) ids.push(p); });
-    });
+    var meta = {};
 
-    var chain = Promise.resolve();
-    ids.forEach(function (pid, i) {
-      chain = chain.then(function () {
-        if (onStep) onStep(i + 1, ids.length);
-        return window.KugooPhotos.get(pid).then(function (rec) {
-          if (rec && rec.blob) return blobToDataURL(rec.blob).then(function (d) { photos[pid] = d; });
-        }).catch(function () { /* пропускаем битое фото */ });
+    /* сначала читаем хранилище целиком, потом собираем список id —
+       иначе не привязанные фото в бэкап не попадут */
+    var start = window.KugooPhotos
+      ? window.KugooPhotos.all().catch(function () { return []; })
+      : Promise.resolve([]);
+
+    return start.then(function (all) {
+      var ids = [];
+      state.orders.forEach(function (o) {
+        (o.photos || []).forEach(function (p) { if (ids.indexOf(p) < 0) ids.push(p); });
       });
-    });
+      (all || []).forEach(function (rec) {
+        if (ids.indexOf(rec.id) < 0) ids.push(rec.id);
+        meta[rec.id] = rec.meta || null;
+      });
 
-    return chain.then(function () {
-      return {
-        app: 'kugoo-tracking',
-        version: 5,
-        kind: 'full-backup',
-        exportedAt: new Date().toISOString(),
-        settings: {
-          goal: state.goal, deadline: state.deadline, start: state.start,
-          mode: state.mode, cutType: state.cutType, cut: state.cut,
-          cutPercent: state.cutPercent, shiftsPerWeek: state.shiftsPerWeek,
-          rate: state.rate, perDay: state.perDay,
-          countOrders: state.countOrders !== false
-        },
-        entries: state.entries,
-        orders: state.orders,
-        photos: photos
-      };
+      var chain = Promise.resolve();
+      ids.forEach(function (pid, i) {
+        chain = chain.then(function () {
+          if (onStep) onStep(i + 1, ids.length);
+          return window.KugooPhotos.get(pid).then(function (rec) {
+            if (rec && rec.blob) return blobToDataURL(rec.blob).then(function (d) { photos[pid] = d; });
+          }).catch(function () { /* пропускаем битое фото */ });
+        });
+      });
+
+      return chain.then(function () {
+        return {
+          app: 'kugoo-tracking',
+          version: 6,
+          kind: 'full-backup',
+          exportedAt: new Date().toISOString(),
+          settings: {
+            goal: state.goal, deadline: state.deadline, start: state.start,
+            mode: state.mode, cutType: state.cutType, cut: state.cut,
+            cutPercent: state.cutPercent, shiftsPerWeek: state.shiftsPerWeek,
+            rate: state.rate, perDay: state.perDay,
+            countOrders: state.countOrders !== false
+          },
+          entries: state.entries,
+          orders: state.orders,
+          photos: photos,
+          /* к какому заказу относилось фото — пригодится при восстановлении */
+          photoMeta: meta
+        };
+      });
     });
   }
 
@@ -5602,7 +5967,40 @@
     });
   }
 
-  /* автоснимок в браузере — на случай ошибки или сбоя */
+  /* автоснимок в браузере — на случай ошибки или сбоя.
+     Храним много снимков: раньше их было всего 3, и нужный
+     («как было в 10:00») успевал вытесниться. */
+  function makeSnapshot(reason) {
+    return {
+      at: Date.now(),
+      reason: reason || '',
+      entries: JSON.parse(JSON.stringify(state.entries)),
+      orders: JSON.parse(JSON.stringify(state.orders)),
+      goal: state.goal, deadline: state.deadline, start: state.start
+    };
+  }
+
+  function writeSnapshots(list) {
+    /* не даём localStorage разрастись: держим не больше ~3 МБ */
+    var LIMIT = 3 * 1024 * 1024;
+    var out = list.slice(0, BAK_MAX);
+    while (out.length > 1) {
+      var size = JSON.stringify(out).length;
+      if (size <= LIMIT) break;
+      out = out.slice(0, out.length - 1);
+    }
+    try {
+      localStorage.setItem(BAK_KEY, JSON.stringify(out));
+      return true;
+    } catch (e) {
+      /* нет места — оставляем только свежие */
+      try {
+        localStorage.setItem(BAK_KEY, JSON.stringify(out.slice(0, 3)));
+        return true;
+      } catch (e2) { return false; }
+    }
+  }
+
   function autoSnapshot() {
     if (!state.entries.length && !state.orders.length) return;
     try {
@@ -5610,12 +6008,7 @@
       var list = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(list)) list = [];
 
-      var snap = {
-        at: Date.now(),
-        entries: state.entries,
-        orders: state.orders.map(function (o) { return o; }),
-        goal: state.goal, deadline: state.deadline, start: state.start
-      };
+      var snap = makeSnapshot('');
 
       /* не плодим одинаковые снимки */
       if (list.length) {
@@ -5623,9 +6016,19 @@
         if (JSON.stringify({ e: last.entries, o: last.orders }) === JSON.stringify({ e: snap.entries, o: snap.orders })) return;
       }
       list.unshift(snap);
-      list = list.slice(0, BAK_MAX);
-      localStorage.setItem(BAK_KEY, JSON.stringify(list));
+      writeSnapshots(list);
     } catch (e) { /* нет места — молча пропускаем */ }
+  }
+
+  /* принудительный снимок: перед импортом, сбросом, восстановлением */
+  function forceSnapshot(reason) {
+    try {
+      var raw = localStorage.getItem(BAK_KEY);
+      var list = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(list)) list = [];
+      list.unshift(makeSnapshot(reason));
+      return writeSnapshots(list);
+    } catch (e) { return false; }
   }
 
   function snapshots() {
@@ -5638,31 +6041,61 @@
   function restoreSnapshot(at) {
     var list = snapshots();
     var snap = list.filter(function (s) { return s.at === at; })[0];
-    if (!snap) return;
+    if (!snap) { toast('Снимок не найден'); return; }
+
+    /* текущее состояние тоже сохраняем — чтобы откат был обратим */
+    forceSnapshot('перед откатом');
+
     state.entries = (snap.entries || []).map(normalizeEntry);
     state.orders = (snap.orders || []).map(normalizeOrder);
+    if (snap.goal) state.goal = snap.goal;
+    if (snap.deadline) state.deadline = snap.deadline;
+    if (snap.start != null) state.start = snap.start;
+
     save();
     render();
-    toast('Восстановлено · записей ' + state.entries.length + ', заказов ' + state.orders.length);
+
+    /* фото могли отвязаться — возвращаем связь */
+    rescuePhotos({ time: false }).then(function (r) {
+      toast('Восстановлено · записей ' + state.entries.length +
+        ', заказов ' + state.orders.length + (r.relinked ? ', фото ' + r.relinked : ''));
+    });
   }
 
-  function humanAge(ms) {
-    var d = Math.floor((Date.now() - ms) / 1000);
-    if (d < 60) return 'только что';
-    if (d < 3600) return Math.floor(d / 60) + ' мин назад';
-    if (d < 86400) return Math.floor(d / 3600) + ' ч назад';
-    return Math.floor(d / 86400) + ' дн назад';
+  /* точное время снимка: 07.12, 10:04 */
+  function snapTime(at) {
+    var d = new Date(at);
+    var dd = String(d.getDate()).padStart(2, '0');
+    var mm = String(d.getMonth() + 1).padStart(2, '0');
+    var hh = String(d.getHours()).padStart(2, '0');
+    var mi = String(d.getMinutes()).padStart(2, '0');
+    return dd + '.' + mm + ', ' + hh + ':' + mi;
   }
 
-  /* сброс: меняем состояние на месте, чтобы не плодить «залипшие» ссылки */
+  /* сброс: меняем состояние на месте, чтобы не плодить «залипшие» ссылки.
+     Фото в хранилище НЕ удаляем — их можно привязать заново,
+     а стереть можно отдельной кнопкой. */
   function resetState() {
+    /* перед сбросом обязательно оставляем точку возврата */
+    forceSnapshot('перед сбросом');
     var fresh = JSON.parse(JSON.stringify(DEFAULTS));
     Object.keys(state).forEach(function (k) { if (!(k in fresh)) delete state[k]; });
     Object.keys(fresh).forEach(function (k) { state[k] = fresh[k]; });
     state.entries = [];
     state.orders = [];
-    if (window.KugooPhotos) window.KugooPhotos.clear().catch(function () {});
     thumbCache = {};
+    invalidatePhotoStats();
+  }
+
+  /* отдельное осознанное удаление самих фото */
+  function clearPhotoStore() {
+    if (!window.KugooPhotos) return Promise.resolve(0);
+    return window.KugooPhotos.count().then(function (n) {
+      return window.KugooPhotos.clear().then(function () {
+        thumbCache = {};
+        return n;
+      });
+    }).catch(function () { return 0; });
   }
 
   /* ============================================================
@@ -5826,6 +6259,41 @@
       ev.preventDefault();
       ev.stopPropagation();
       remindAboutDebt(remindBtn.getAttribute('data-remind'));
+      return;
+    }
+
+    /* привязка потерянного фото к заказу */
+    var orphanGuess = t.closest('[data-orphan-guess]');
+    if (orphanGuess) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var gPid = orphanGuess.getAttribute('data-orphan-guess');
+      var gOid = orphanGuess.getAttribute('data-orphan-to');
+      if (attachPhoto(gOid, gPid)) {
+        invalidatePhotoStats();
+        save();
+        render();
+        toast('Фото привязано к заказу');
+        setTimeout(function () { if ($('#orTitle')) openOrphanPhotos(); }, 250);
+      } else {
+        toast('В заказе уже 12 фото');
+      }
+      return;
+    }
+
+    var orphanPick = t.closest('[data-orphan-pick]');
+    if (orphanPick) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      pickOrderForPhoto(orphanPick.getAttribute('data-orphan-pick'));
+      return;
+    }
+
+    var orphanView = t.closest('[data-orphan-view]');
+    if (orphanView) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openPhotoViewer(orphanView.getAttribute('data-orphan-view'));
       return;
     }
 
@@ -6003,7 +6471,8 @@
       else if (a === 'reset') {
         ask({
           title: 'Сбросить всё?',
-          text: 'Удалятся все смены, заказы и настройки. Отменить это нельзя.',
+          text: 'Удалятся все смены, заказы и настройки. Фото в хранилище останутся — ' +
+            'их можно будет привязать заново. Точка возврата сохранится.',
           ok: 'Удалить всё',
           danger: true,
           icon: 'alert'
@@ -6012,8 +6481,78 @@
           resetState();
           save();
           render();
-          toast('Всё сброшено');
+          toast('Всё сброшено', { label: 'Отменить', run: function () {
+            var list = snapshots();
+            if (list.length) restoreSnapshot(list[0].at);
+          } });
         });
+      }
+      else if (a === 'photo-check') {
+        invalidatePhotoStats();
+        photoStats().then(function (st) {
+          render();
+          var msg = 'В хранилище ' + st.inDb + ' ' + plural(st.inDb, 'фото', 'фото', 'фото') +
+            ' · привязано ' + st.linked +
+            (st.orphans ? ' · без заказа ' + st.orphans : '') +
+            ' · ' + Math.round(st.bytes / 1024) + ' КБ';
+          if (!st.inDb) {
+            ask({
+              title: 'Фото в хранилище нет',
+              text: 'Файлы фото не найдены. Такое бывает, если очистить данные сайта в браузере ' +
+                'или открыть сайт в другом браузере. Загрузи бэкап с фото, если он есть.',
+              ok: 'Понятно',
+              icon: 'alert'
+            });
+          } else {
+            toast(msg);
+          }
+        });
+      }
+      else if (a === 'photo-rescue') {
+        toast('Ищу потерянные фото…');
+        /* точное совпадение применяем сразу, остальное — на подтверждение */
+        rescuePhotos({ time: false }).then(function (r) {
+          invalidatePhotoStats();
+          render();
+          if (!r.inDb) {
+            ask({
+              title: 'Фото в хранилище нет',
+              text: 'Файлы фото не найдены в этом браузере. Если открываешь сайт с другого ' +
+                'устройства или чистил данные сайта — фото там. Без файлов восстановить нельзя, ' +
+                'но данные заказов и смен целы.',
+              ok: 'Понятно',
+              icon: 'alert'
+            });
+            return;
+          }
+          if (r.relinked > 0) {
+            toast('Вернул ' + r.relinked + ' ' + plural(r.relinked, 'фото', 'фото', 'фото') +
+              ' к заказам' + (r.left ? ' · осталось ' + r.left : ''));
+          }
+          if (r.left) openOrphanPhotos();
+          else if (!r.relinked) toast('Все фото на месте — привязывать нечего');
+        });
+      }
+      else if (a === 'photo-orphans') openOrphanPhotos();
+      else if (a === 'snap-now') {
+        if (forceSnapshot('сохранено вручную')) {
+          render();
+          toast('Точка возврата сохранена');
+        } else {
+          toast('Не хватило места в браузере');
+        }
+      }
+      else if (a === 'snap-export') {
+        var snaps = snapshots();
+        if (!snaps.length) { toast('Точек возврата пока нет'); return; }
+        download(new Blob([JSON.stringify({
+          app: 'kugoo-tracking',
+          kind: 'snapshots',
+          exportedAt: new Date().toISOString(),
+          snapshots: snaps
+        })], { type: 'application/json' }),
+          'kugoo-tochki-' + iso(today()) + '.json');
+        toast('Скачано точек: ' + snaps.length);
       }
     }
   });
@@ -6310,7 +6849,6 @@
     save: save,
     importJSON: importJSON,
     exportBackup: exportBackup,
-    snapshots: snapshots,
     setOrderStatus: setOrderStatus,
     closeShift: closeShift,
     doneAllOrders: doneAllOrders,
@@ -6336,6 +6874,18 @@
     openSpend: openSpend,
     openExportDialog: openExportDialog,
     buildSummaryHTML: buildSummaryHTML,
+    /* фото: спасение и диагностика */
+    photoStats: photoStats,
+    rescuePhotos: rescuePhotos,
+    openOrphanPhotos: openOrphanPhotos,
+    pickOrderForPhoto: pickOrderForPhoto,
+    attachPhoto: attachPhoto,
+    clearPhotoStore: clearPhotoStore,
+    collectBackup: collectBackup,
+    forceSnapshot: forceSnapshot,
+    snapshots: snapshots,
+    restoreSnapshot: restoreSnapshot,
+    snapTime: snapTime,
     /* новые возможности */
     orderDebt: orderDebt,
     orderSum: orderSum,
