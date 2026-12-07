@@ -8,12 +8,15 @@
 <meta name="theme-color" content="#07080b">
 <meta name="color-scheme" content="dark light">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="shortcut icon" href="favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="styles.css?v=3.6">
+<link rel="stylesheet" href="styles.css?v=3.7">
 </head>
 <body>
 
@@ -82,6 +85,27 @@
 
   <symbol id="i-minus" viewBox="0 0 24 24">
     <path d="M5 12h14"/>
+  </symbol>
+
+  <symbol id="i-mic" viewBox="0 0 24 24">
+    <rect x="9" y="2.5" width="6" height="11.5" rx="3"/>
+    <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/>
+    <path d="M12 18v3.5M8.5 21.5h7"/>
+  </symbol>
+
+  <symbol id="i-stop" viewBox="0 0 24 24">
+    <rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/>
+  </symbol>
+
+  <symbol id="i-cash" viewBox="0 0 24 24">
+    <rect x="2.5" y="6" width="19" height="12" rx="2.5"/>
+    <circle cx="12" cy="12" r="2.6"/>
+    <path d="M6 9.5v5M18 9.5v5"/>
+  </symbol>
+
+  <symbol id="i-debt" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9"/>
+    <path d="M12 7v10M9.2 9.4h4.2a1.9 1.9 0 0 1 0 3.8H10a1.9 1.9 0 0 0 0 3.8h4.4"/>
   </symbol>
 
   <symbol id="i-users" viewBox="0 0 24 24">
@@ -354,7 +378,7 @@
       <button class="btn ghost sm" id="installBtn" hidden>
         <svg class="ic"><use href="#i-install"/></svg><span>Установить</span>
       </button>
-      <span class="ver">v3.6</span>
+      <span class="ver">v3.7</span>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -392,11 +416,11 @@
 <div class="sync-bar" id="syncBar" hidden></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 
-<script src="photos.js?v=3.6"></script>
-<script src="scan.js?v=3.6"></script>
-<script src="metro.js?v=3.6"></script>
-<script src="ocr.js?v=3.6"></script>
-<script src="sync.js?v=3.6"></script>
-<script src="app.js?v=3.6"></script>
+<script src="photos.js?v=3.7"></script>
+<script src="scan.js?v=3.7"></script>
+<script src="metro.js?v=3.7"></script>
+<script src="ocr.js?v=3.7"></script>
+<script src="sync.js?v=3.7"></script>
+<script src="app.js?v=3.7"></script>
 </body>
 </html>

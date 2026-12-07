@@ -93,11 +93,18 @@
     scanPhotos: true,
     autoOcr: true,
     notifyOrders: false,
+    /* смена закрывается сама в 23:59:59, все заказы за день уходят в накопления */
+    autoClose: true,
     entries: [],
     orders: [],
     /* снятия из копилки: { id, date, amount, note } */
     withdrawals: []
   };
+
+  /* оплата заказа: да / нет / частично (сколько осталось доплатить).
+     Объявлено до load(): он вызывает normalizeOrder при первом чтении. */
+  var PAID_STATES = ['no', 'yes', 'partial'];
+  var PAID_LABEL = { no: 'не оплачен', yes: 'оплачен', partial: 'не полностью' };
 
   var state = load();
   var ui = {
@@ -135,6 +142,9 @@
         /* план по дням недели: ровно 7 чисел */
         if (!Array.isArray(s.plan) || s.plan.length !== 7) s.plan = DEFAULTS.plan.slice();
         s.plan = s.plan.map(function (n) { return clamp(Math.round(num(n)), 0, 50); });
+
+        /* автозакрытие смены включено, если явно не выключили */
+        s.autoClose = s.autoClose !== false;
 
         /* Миграция: раньше дедлайн по умолчанию был 20.10.2027.
            Если пользователь его не менял руками — переносим на 25.02.2027. */
@@ -203,9 +213,22 @@
     };
   }
 
+  /* сумма заказа для оплаты: итого по накладной, иначе доставка */
+  function orderSum(o) {
+    if (!o) return 0;
+    var t = num(o.total);
+    return t > 0 ? t : num(o.amount);
+  }
+
   function normalizeOrder(o) {
     var phones = String(o.phone || '').replace(/[^\d+]/g, '');
     var status = o.status === 'done' || o.done ? 'done' : 'new';
+    /* у заказов из старых версий поля оплаты нет — считаем оплаченными,
+       иначе после обновления вся история разом станет «долгом» */
+    var paid = PAID_STATES.indexOf(o.paid) > -1 ? o.paid : 'yes';
+    var due = Math.max(0, Math.round(num(o.due)));
+    /* «оплачен» и «не оплачен» не держат остаток — он только у частичной оплаты */
+    if (paid !== 'partial') due = 0;
     return {
       id: o.id || uid(),
       number: String(o.number || o.orderNumber || '').slice(0, 40),
@@ -216,6 +239,8 @@
       metro: String(o.metro || '').slice(0, 60),
       amount: Math.max(0, num(o.amount)),
       total: Math.max(0, num(o.total)),
+      paid: paid,
+      due: due,
       note: String(o.note || '').slice(0, 240),
       photos: Array.isArray(o.photos) ? o.photos.filter(function (p) { return typeof p === 'string'; }).slice(0, 12) : [],
       status: status,
@@ -224,6 +249,14 @@
       ocrText: String(o.ocrText || '').slice(0, 4000),
       created: num(o.created) || Date.now()
     };
+  }
+
+  /* сколько ещё должны по заказу */
+  function orderDebt(o) {
+    if (!o) return 0;
+    if (o.paid === 'yes') return 0;
+    if (o.paid === 'partial') return Math.max(0, num(o.due));
+    return orderSum(o);          // «не оплачен» — должны всю сумму
   }
 
   function save() {
@@ -582,6 +615,10 @@
           (s.onTrack === null ? '' : s.onTrack
             ? '<span class="pill green">' + icon('check') + 'идёшь по графику</span>'
             : '<span class="pill red">' + icon('alert') + 'отстаёшь от графика</span>') +
+          (totalDebt() > 0
+            ? '<button type="button" class="pill red pill-btn" data-act="goto-debt">' +
+                icon('debt') + 'должны <b>' + money(totalDebt()) + '</b></button>'
+            : '') +
         '</div>' +
       '</div>' +
       '<div class="ring">' +
@@ -1335,7 +1372,7 @@
       if (a.status !== b.status) return a.status === 'done' ? 1 : -1;
       return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
     });
-    var done = 0, sumDone = 0, sumAll = 0, photos = 0, shiftSum = 0, shiftCount = 0;
+    var done = 0, sumDone = 0, sumAll = 0, photos = 0, shiftSum = 0, shiftCount = 0, debt = 0;
     list.forEach(function (o) {
       if (o.status === 'done') {
         done++;
@@ -1344,11 +1381,12 @@
       }
       sumAll += num(o.amount);
       photos += o.photos.length;
+      debt += orderDebt(o);
     });
     return {
       list: list, total: list.length, done: done,
       active: list.length - done, sumDone: sumDone, sumAll: sumAll, photos: photos,
-      shiftSum: shiftSum, shiftCount: shiftCount
+      shiftSum: shiftSum, shiftCount: shiftCount, debt: Math.round(debt)
     };
   }
 
@@ -1358,6 +1396,7 @@
     var list = s.list.filter(function (o) {
       if (ui.orderFilter === 'active' && o.status === 'done') return false;
       if (ui.orderFilter === 'done' && o.status !== 'done') return false;
+      if (ui.orderFilter === 'debt' && orderDebt(o) <= 0) return false;
       if (!q) return true;
       var hay = [o.customer, o.address, o.metro, o.phone, o.note, o.date, o.number].join(' ').toLowerCase();
       return hay.indexOf(q) > -1;
@@ -1424,6 +1463,7 @@
         '<span class="pill">' + icon('camera') + 'фото <b>' + s.photos + '</b></span>' +
         (s.sumDone > 0 ? '<span class="pill green">' + icon('wallet') + 'заработано <b>' + money(s.sumDone) + '</b></span>' : '') +
         (s.shiftCount > 0 ? '<span class="pill accent">' + icon('flame') + 'не в смене <b>' + money(s.shiftSum) + '</b></span>' : '') +
+        (s.debt > 0 ? '<span class="pill red">' + icon('debt') + 'должны <b>' + money(s.debt) + '</b></span>' : '') +
       '</div>';
 
     if (s.total > 0) {
@@ -1431,6 +1471,10 @@
         '<button class="chip' + (ui.orderFilter === 'all' ? ' on' : '') + '" data-ofilter="all">Все</button>' +
         '<button class="chip' + (ui.orderFilter === 'active' ? ' on' : '') + '" data-ofilter="active">В работе</button>' +
         '<button class="chip' + (ui.orderFilter === 'done' ? ' on' : '') + '" data-ofilter="done">Выданные</button>' +
+        (s.debt > 0
+          ? '<button class="chip red' + (ui.orderFilter === 'debt' ? ' on' : '') + '" data-ofilter="debt">' +
+              'Должны · ' + money(s.debt) + '</button>'
+          : '') +
         '<div class="filters-spacer"></div>' +
         (s.shiftCount > 0
           ? '<button class="btn sm" data-act="goto-shift" title="Открыть смену">' +
@@ -1495,6 +1539,27 @@
     hydrateThumbs();
   }
 
+  /* значок оплаты: нажал — переключил «оплачен / не оплачен» */
+  function payChipHTML(o) {
+    var paid = o.paid || 'no';
+    var sum = orderSum(o);
+
+    if (paid === 'yes') {
+      return '<button type="button" class="pay-chip yes" data-pay="' + esc(o.id) + '" ' +
+        'title="Нажми, чтобы отметить «не оплачен»">' +
+        icon('check') + '<span>оплачен</span></button>';
+    }
+    if (paid === 'partial') {
+      var due = num(o.due);
+      return '<button type="button" class="pay-chip partial" data-pay="' + esc(o.id) + '" ' +
+        'title="Нажми, чтобы отметить «оплачен полностью»">' +
+        icon('cash') + '<span>доплатить ' + money(due) + '</span></button>';
+    }
+    return '<button type="button" class="pay-chip no" data-pay="' + esc(o.id) + '" ' +
+      'title="Нажми, чтобы отметить «оплачен»">' +
+      icon('x') + '<span>не оплачен' + (sum > 0 ? ' · ' + money(sum) : '') + '</span></button>';
+  }
+
   function orderCard(o) {
     var firstPhoto = o.photos[0];
     var hasPhone = o.phone.replace(/\D/g, '').length >= 5;
@@ -1537,6 +1602,7 @@
           (o.note
             ? '<div class="order-line order-note">' + icon('journal') + '<span>' + esc(o.note) + '</span></div>'
             : '') +
+          payChipHTML(o) +
           '<div class="order-meta">' +
             '<span>' + humanDate(o.date) + '</span>' +
             '<span class="tag st-' + st + '">' + STATUS_LABEL[st] + '</span>' +
@@ -1565,6 +1631,10 @@
           ? '<button type="button" class="oa-btn" data-ocopy="' + esc(o.id) + '" title="Копировать адрес">' + icon('copy') + 'Адрес</button>'
           : '') +
         '<span class="oa-spacer"></span>' +
+        (orderDebt(o) > 0
+          ? '<button type="button" class="oa-btn remind" data-remind="' + esc(o.id) + '" title="Напомнить клиенту о долге">' +
+              icon('bell') + 'Напомнить</button>'
+          : '') +
         '<button type="button" class="icon-btn" data-oedit="' + esc(o.id) + '" aria-label="Изменить" title="Изменить">' + icon('pencil') + '</button>' +
         '<button type="button" class="icon-btn danger" data-odel="' + esc(o.id) + '" aria-label="Удалить" title="Удалить">' + icon('trash') + '</button>' +
       '</div>' +
@@ -2187,6 +2257,17 @@
                 : '<br>При включении браузер спросит разрешение.')
           : '<br><b>Этот браузер не поддерживает уведомления.</b>') +
       '</div>' +
+      '<div class="field" style="margin-top:14px"><span>Закрывать смену в конце дня</span>' +
+        '<div class="seg" data-seg="autoClose">' +
+          '<button type="button" data-val="on"' + (state.autoClose !== false ? ' class="on"' : '') + '>В 23:59</button>' +
+          '<button type="button" data-val="off"' + (state.autoClose === false ? ' class="on"' : '') + '>Вручную</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="set-note">' +
+        'В <b>23:59:59</b> все заказы за сегодня закроются сами, сложатся в одну ' +
+        'запись журнала и уйдут в накопления. Если приложение было закрыто — ' +
+        'закроется при следующем запуске. Отменить можно кнопкой в уведомлении.' +
+      '</div>' +
       '<div class="set-note">' +
         'Сканирование обрезает поля, выравнивает фон и повышает резкость — фото выглядит как скан.<br>' +
         'Распознавание вытаскивает из накладной номер, адрес, телефон и сумму. ' +
@@ -2581,6 +2662,7 @@
   var orderEditing = null;
   var orderPhotos = [];     // id фото, привязанных к форме
   var newPhotoIds = [];     // добавленные в этой сессии — удаляем при отмене
+  var activeVoiceStop = null;   // остановка диктовки при закрытии формы
 
   /* ---------- просмотр заказа: только чтение ---------- */
   function openOrderView(id) {
@@ -2617,6 +2699,11 @@
         row('phone', 'Телефон', formatPhone(o.phone)) +
         row('coins', 'Доставка', o.amount > 0 ? money(o.amount) : '') +
         (o.total > 0 && o.total !== o.amount ? row('wallet', 'Итого', money(o.total)) : '') +
+        row('cash', 'Оплата',
+          o.paid === 'yes' ? 'оплачен полностью'
+            : o.paid === 'partial' ? 'не полностью · доплатить ' + money(num(o.due))
+            : 'не оплачен' + (orderSum(o) > 0 ? ' · ' + money(orderSum(o)) : ''),
+          '<button type="button" class="ov-pay-edit" data-ovpay="' + esc(o.id) + '">изменить</button>') +
         row('journal', 'Заметка', o.note) +
       '</div>' +
 
@@ -2679,13 +2766,170 @@
     document.body.style.overflow = '';
   }
 
+  /* ---------- разбор строки «Покупатель: Имя, Адрес, тел. +7…» ----------
+  В накладных строка выглядит так:
+  Покупатель: Имя, ул. Такая-то, д. 5, корп. 2, кв. 85, тел. 8 (999) 999-99-99
+  Нужно разложить её на три поля: имя, адрес и телефон.
+  В «Адрес» должен остаться ТОЛЬКО адрес — без имени и телефона. */
+  var ADDR_WORDS = /(ул\.|улиц|просп|пр-т|проспект|пер\.|переул|шоссе|ш\.|наб\.|набережн|бульвар|б-р|проезд|пл\.|площад|мкр|микрорайон|д\.\s*\d|дом\s*\d|кв\.|квартир|офис|корп\.|корпус|стр\.|строен|г\.\s*[А-ЯЁ]|город|пос\.|посёлок|дер\.|деревн|обл\.|област|р-н|район|метро|\bм\.\s)/i;
+
+  /* телефон из 11 цифр в любом оформлении:
+  +7 999 123-45-67 · 8 (999) 999-99-99 · 89991234567 · 8-999-123-45-67 */
+  var PHONE_FULL = /(?:\+?7|\b8)?[\s\-]?\(?(\d{3})\)?[\s\-]?(\d{3})[\s\-]?(\d{2})[\s\-]?(\d{2})(?!\d)/;
+
+  function extractPhone(s) {
+    var str = String(s || '');
+    var m = str.match(PHONE_FULL);
+    if (!m) return { phone: '', rest: str };
+    return {
+      phone: '+7' + m[1] + m[2] + m[3] + m[4],
+      rest: str.slice(0, m.index) + ' ' + str.slice(m.index + m[0].length)
+    };
+  }
+
+  /* подпись «тел.» и прочее — в адресе и имени она не нужна */
+  function stripPhoneLabel(s) {
+    return String(s || '').replace(/(?:^|[\s,;])(?:тел\.?|телефон|моб\.?|сот\.?|моб\.?\s*тел\.?)\s*[:.]?\s*/gi, ' ');
+  }
+
+  /* похоже ли на имя человека: без цифр, без адресных слов, 1–4 слова */
+  function looksLikePersonName(s) {
+    var t = String(s || '').trim();
+    if (!t || t.length < 2 || t.length > 60) return false;
+    if (/\d/.test(t)) return false;
+    if (ADDR_WORDS.test(t)) return false;
+    if (/(?:тел|телефон|моб|e-?mail|@)/i.test(t)) return false;
+    /* \b в JS не работает с кириллицей — проверяем начало слова вручную */
+    if (/^(?:ип|ооо|ао|зао|пао|склад|основной|адрес|доставка)(?:\s|\.|$)/i.test(t)) return false;
+    var words = t.split(/\s+/).filter(Boolean);
+    return words.length >= 1 && words.length <= 4;
+  }
+
+  /* где в строке начинается адрес: первое адресное слово или первая цифра */
+  function findAddrStart(s) {
+    var str = String(s || '');
+    var m = str.match(ADDR_WORDS);
+    var cands = [];
+    if (m && m.index > 0) cands.push(m.index);
+    var d = str.search(/\d/);
+    if (d > 0) cands.push(d);
+    return cands.length ? Math.min.apply(null, cands) : -1;
+  }
+
+  /* главный разбор: { name, address, phone } */
+  function splitBuyer(raw) {
+    var s = String(raw || '').trim();
+    var out = { name: '', address: '', phone: '' };
+    if (!s) return out;
+
+    /* подпись в начале */
+    s = s.replace(/^\s*(?:покупател[а-яё]*|получател[а-яё]*|заказчик[а-яё]*|клиент[а-яё]*|кому|фио)\s*[:.\-]\s*/i, '');
+
+    /* телефон — сразу вынимаем, где бы он ни стоял */
+    var ph = extractPhone(s);
+    out.phone = ph.phone;
+    s = stripPhoneLabel(ph.rest);
+
+    /* делим по запятым: каждая часть — либо имя, либо кусок адреса */
+    var parts = s.split(/[,;]+/)
+    .map(function (p) { return p.replace(/\s+/g, ' ').trim(); })
+    .filter(Boolean);
+
+    /* бывает без запятой: «Сабина 1 Красногвардейский проезд 22с1» */
+    if (parts.length) {
+      var cut = findAddrStart(parts[0]);
+      if (cut > 1) {
+        var head = parts[0].slice(0, cut).trim();
+        if (looksLikePersonName(head)) {
+          out.name = head;
+          parts[0] = parts[0].slice(cut).trim();
+          if (!parts[0]) parts.shift();
+        }
+      }
+    }
+
+    var addr = [];
+    parts.forEach(function (p) {
+        if (!out.name && looksLikePersonName(p)) { out.name = p; return; }
+        addr.push(p);
+      });
+
+    out.address = addr.join(', ')
+    .replace(/\s*,\s*,+/g, ',')
+    .replace(/^[\s,.;:]+|[\s,.;:]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+    /* имя всё ещё не нашли, а строка начинается с имени без запятой */
+    if (!out.name && out.address) {
+      var cut2 = findAddrStart(out.address);
+      if (cut2 > 1) {
+        var head2 = out.address.slice(0, cut2).trim();
+        if (looksLikePersonName(head2)) {
+          out.name = head2;
+          out.address = out.address.slice(cut2).trim();
+        }
+      }
+    }
+
+    return out;
+  }
+
+  function cleanPersonName(v) {
+    var s = String(v || '').trim();
+    if (!s) return '';
+
+    var split = splitBuyer(s);
+    if (split.name) return split.name;
+
+    /* имя отдельным полем: чистим от цифр и мусора */
+    s = s.replace(PHONE_FULL, ' ')
+    .replace(/\S+@\S+/g, ' ')
+    .replace(/^\s*(?:фио|заказчик|клиент|получатель|покупатель)\s*[:.\-]?\s*/i, '')
+    .replace(/[«»"'`]/g, '')
+    .replace(/[,;:]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+    if (s.length < 2 || s.length > 80) return '';
+    if (/\d/.test(s)) return '';
+    if (ADDR_WORDS.test(s)) return '';
+
+    var words = s.split(' ').filter(Boolean);
+    if (words.length > 4) return words.slice(0, 3).join(' ');
+
+    return s;
+  }
+
+  /* адрес: только адрес — имя и телефон вырезаны */
+  function cleanAddress(v) {
+    var s = String(v || '').trim();
+    if (!s) return '';
+
+    s = s.replace(/^\s*(?:адрес(?:\s+доставки)?|доставка|куда|пункт\s+назначения|покупатель|получатель)\s*[:.\-]\s*/i, '');
+
+    var split = splitBuyer(s);
+    s = split.address || '';
+
+    /* если разбор ничего не дал — чистим напрямую */
+    if (!s) {
+      s = stripPhoneLabel(s.replace(PHONE_FULL, ' '));
+      s = s.replace(/\s+/g, ' ').trim();
+    }
+
+    s = s.replace(/^[\s,.;:]+|[\s,.;:]+$/g, '').replace(/\s+/g, ' ').trim();
+    if (s.length < 5) return '';
+
+    return s.slice(0, 240);
+  }
+
   function openOrder(id, presetDate) {
     var existing = id ? state.orders.filter(function (o) { return o.id === id; })[0] : null;
     orderEditing = existing ? existing.id : null;
     orderPhotos = existing ? existing.photos.slice() : [];
     newPhotoIds = [];
 
-    var o = existing || normalizeOrder({ date: presetDate || iso(today()) });
+    var o = existing || normalizeOrder({ date: presetDate || iso(today()), paid: 'no' });
     var d = fromISO(o.date);
 
     modalRoot.innerHTML = '<div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="oTitle">' +
@@ -2706,6 +2950,18 @@
           '<b>Добавить накладную</b>' +
           '<small>Камера, галерея или файл</small>' +
           '<input type="file" id="photoInput" accept="image/*" capture="environment" multiple hidden>' +
+        '</div>' +
+        '<div class="voice-row">' +
+          '<button type="button" class="voice-btn" data-voice>' + icon('mic') +
+            '<span>Продиктовать накладную</span></button>' +
+        '</div>' +
+        '<div class="voice-box" id="voiceBox" hidden>' +
+          '<div class="voice-head">' +
+            '<span class="voice-pulse"></span>' +
+            '<b id="voiceState">Слушаю…</b>' +
+            '<button type="button" class="icon-btn" data-voice-stop aria-label="Остановить">' + icon('stop') + '</button>' +
+          '</div>' +
+          '<div class="voice-text" id="voiceText"></div>' +
         '</div>' +
         '<div class="photo-grid" id="photoGrid"></div>' +
         '<div class="ocr-box" id="ocrBox" hidden>' +
@@ -2756,6 +3012,23 @@
         '<label class="field"><span>Итого по накладной, ₽</span>' +
           '<input type="text" id="oTotal" inputmode="numeric" placeholder="из накладной" value="' + (o.total ? nf.format(o.total) : '') + '">' +
         '</label>' +
+      '</div>' +
+
+      /* оплата: да / нет / частично */
+      '<div class="field pay-field"><span>Оплата</span>' +
+        '<div class="seg pay-seg" data-seg="oPaid">' +
+          '<button type="button" data-val="no"' + (o.paid === 'no' ? ' class="on"' : '') + '>' +
+            icon('x') + 'не оплачен</button>' +
+          '<button type="button" data-val="yes"' + (o.paid === 'yes' ? ' class="on"' : '') + '>' +
+            icon('check') + 'оплачен</button>' +
+          '<button type="button" data-val="partial"' + (o.paid === 'partial' ? ' class="on"' : '') + '>' +
+            icon('cash') + 'не полностью</button>' +
+        '</div>' +
+        '<div class="pay-due" id="payDue"' + (o.paid === 'partial' ? '' : ' hidden') + '>' +
+          '<label class="field"><span>Сколько осталось доплатить, ₽</span>' +
+            '<input type="text" id="oDue" inputmode="numeric" placeholder="0" value="' + (o.due ? nf.format(o.due) : '') + '">' +
+          '</label>' +
+        '</div>' +
       '</div>' +
 
       (existing
@@ -2818,64 +3091,6 @@
       if (bar) bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
     }
 
-    /* ---------- очистка распознанных полей ----------
-     Из накладной часто «залипает» лишнее: в имени — адрес,
-     в адресе — телефон или имя. Чистим, чтобы в поле было
-     ровно то, что должно быть. */
-  var ADDR_WORDS = /(ул\.|улиц|просп|пр-т|проспект|пер\.|переул|шоссе|ш\.|наб\.|набережн|бульвар|б-р|проезд|пл\.|площад|мкр|микрорайон|д\.\s*\d|дом\s*\d|кв\.|квартир|офис|корп\.|корпус|стр\.|строен|г\.\s*[А-ЯЁ]|город|пос\.|посёлок|дер\.|деревн|обл\.|област|р-н|район|метро|\bм\.\s)/i;
-
-  function cleanPersonName(v) {
-    var s = String(v || '').trim();
-    if (!s) return '';
-
-    /* выбрасываем всё, что похоже на адрес */
-    if (ADDR_WORDS.test(s)) {
-      /* оставляем только часть до первого адресного слова */
-      var cut = s.search(ADDR_WORDS);
-      if (cut > 2) s = s.slice(0, cut);
-      else return '';
-    }
-
-    /* выбрасываем телефон, цифры, e-mail */
-    s = s.replace(/\+?\d[\d\s()\-]{5,}/g, ' ')
-         .replace(/\S+@\S+/g, ' ')
-         .replace(/^\s*(?:фио|заказчик|клиент|получатель|получатель:)\s*[:.\-]?\s*/i, '')
-         .replace(/[«»"'`]/g, '')
-         .replace(/[,;:]+/g, ' ')
-         .replace(/\s+/g, ' ')
-         .trim();
-
-    if (s.length < 2 || s.length > 80) return '';
-
-    /* в имени не должно быть больше 4 слов */
-    var words = s.split(' ').filter(Boolean);
-    if (words.length > 4) return words.slice(0, 3).join(' ');
-
-    return s;
-  }
-
-  function cleanAddress(v) {
-    var s = String(v || '').trim();
-    if (!s) return '';
-
-    /* убираем имя заказчика в начале */
-    s = s.replace(/^\s*(?:фио|заказчик|клиент|получатель|кому)\s*[:.\-]\s*/i, '');
-
-    /* убираем телефон из адреса */
-    s = s.replace(/\+?\d[\d\s()\-]{9,}/g, ' ');
-
-    /* убираем подписи «адрес:», «доставка:» */
-    s = s.replace(/^\s*(?:адрес(?:\s+доставки)?|доставка|куда|пункт\s+назначения)\s*[:.\-]\s*/i, '');
-
-    s = s.replace(/\s+/g, ' ').trim();
-    s = s.replace(/[,;]+$/, '');
-
-    if (s.length < 5) return '';
-
-    /* должен содержать хоть один адресный признак или быть похож на адрес */
-    return s.slice(0, 240);
-  }
-
   function setField(sel, value, force) {
       var el = $(sel);
       if (!el || value === '' || value === 0 || value === null || value === undefined) return false;
@@ -2891,11 +3106,16 @@
     function applyParsed(p) {
       var found = [];
 
+      /* если адрес пришёл вместе с именем и телефоном — разбираем на части */
+      var fromAddr = splitBuyer(p.address || '');
+
       /* заказчик — только имя, без адреса и мусора */
-      var cleanName = cleanPersonName(p.customer);
+      var cleanName = cleanPersonName(p.customer) || fromAddr.name;
       if (cleanName && setField('#oCustomer', cleanName)) found.push('заказчик ' + cleanName);
       if (p.number && setField('#oNumber', p.number)) found.push('номер ' + p.number);
-      if (p.phone && setField('#oPhone', p.phone)) found.push('телефон');
+
+      var phoneVal = p.phone || fromAddr.phone;
+      if (phoneVal && setField('#oPhone', phoneVal)) found.push('телефон');
 
       /* адрес — только адрес, без имени и телефона */
       var cleanAddr = cleanAddress(p.address);
@@ -3064,6 +3284,142 @@
       if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files);
     });
 
+    /* ---------- диктовка накладной голосом ----------
+       Продиктовал текст накладной — он распознаётся тем же разбором,
+       что и скан, и поля заполняются сами. Работает в Chrome/Android. */
+    var recog = null, voiceOn = false, voiceFinal = '';
+
+    /* движок ищем в момент старта: так работает и после обновления браузера */
+    function speechEngine() {
+      return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    }
+
+    function voiceBox() { return $('#voiceBox'); }
+    function voiceTextEl() { return $('#voiceText'); }
+    function voiceStateEl() { return $('#voiceState'); }
+
+    function voiceSet(text) {
+      var st = voiceStateEl();
+      if (st) st.textContent = text;
+    }
+
+    function voiceStop() {
+      if (recog) {
+        try { recog.stop(); } catch (e) { /* уже остановлен */ }
+      }
+      voiceOn = false;
+      var box = voiceBox();
+      if (box) box.classList.remove('listening');
+      var btn = $('[data-voice]', modalRoot);
+      if (btn) {
+        btn.classList.remove('on');
+        btn.innerHTML = icon('mic') + '<span>Продиктовать накладную</span>';
+      }
+    }
+
+    function voiceFinish() {
+      var text = (voiceFinal || '').trim();
+      voiceStop();
+      if (!text) {
+        toast('Ничего не расслышал — попробуй ещё раз');
+        return;
+      }
+
+      var rate = Math.round(num(state.rate) || 700);
+      var parsed = window.KugooOcr ? window.KugooOcr.parse(text, rate) : {};
+      applyParsed(parsed);
+
+      var box = voiceBox();
+      if (box) {
+        box.hidden = false;
+        box.classList.remove('listening');
+      }
+      voiceSet('Готово — проверь поля');
+      var t = voiceTextEl();
+      if (t) t.textContent = text;
+      toast('Накладная записана голосом');
+    }
+
+    function voiceStart() {
+      var SR = speechEngine();
+      if (!SR) {
+        toast('Браузер не поддерживает диктовку. Открой в Chrome');
+        return;
+      }
+      if (voiceOn) { voiceStop(); return; }
+
+      voiceFinal = '';
+      recog = new SR();
+      recog.lang = 'ru-RU';
+      recog.continuous = true;
+      recog.interimResults = true;
+      recog.maxAlternatives = 1;
+
+      recog.onstart = function () {
+        voiceOn = true;
+        var box = voiceBox();
+        if (box) { box.hidden = false; box.classList.add('listening'); }
+        var t = voiceTextEl();
+        if (t) t.textContent = '';
+        voiceSet('Слушаю… говори адрес, имя и телефон');
+        var btn = $('[data-voice]', modalRoot);
+        if (btn) {
+          btn.classList.add('on');
+          btn.innerHTML = icon('stop') + '<span>Остановить</span>';
+        }
+      };
+
+      recog.onresult = function (e) {
+        var interim = '';
+        for (var i = e.resultIndex; i < e.results.length; i++) {
+          var r = e.results[i];
+          if (r.isFinal) voiceFinal += r[0].transcript + ' ';
+          else interim += r[0].transcript;
+        }
+        var t = voiceTextEl();
+        if (t) t.textContent = (voiceFinal + interim).trim();
+      };
+
+      recog.onerror = function (e) {
+        voiceOn = false;
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          voiceSet('Нет доступа к микрофону');
+          toast('Разреши микрофон в браузере');
+        } else if (e.error === 'no-speech') {
+          voiceSet('Не слышно — попробуй ближе к микрофону');
+        } else {
+          voiceSet('Не получилось распознать');
+        }
+        voiceStop();
+      };
+
+      recog.onend = function () {
+        /* остановилось само (тишина) — забираем что услышали */
+        if (voiceOn) voiceFinish();
+        else voiceStop();
+      };
+
+      try { recog.start(); } catch (e) { toast('Не удалось включить микрофон'); }
+    }
+
+    var voiceBtn = $('[data-voice]', modalRoot);
+    if (voiceBtn) {
+      voiceBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        voiceStart();
+      });
+    }
+    var voiceStopBtn = $('[data-voice-stop]', modalRoot);
+    if (voiceStopBtn) {
+      voiceStopBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        voiceFinish();
+      });
+    }
+    activeVoiceStop = voiceStop;
+
     function onPaste(e) {
       if (!modalRoot.classList.contains('open')) return;
       var items = (e.clipboardData && e.clipboardData.items) || [];
@@ -3215,6 +3571,46 @@
       });
     });
 
+    /* ---------- оплата ---------- */
+    var payState = o.paid || 'no';
+
+    function paintPay() {
+      var wrap = $('#payDue');
+      if (wrap) wrap.hidden = payState !== 'partial';
+      $$('[data-seg="oPaid"] button', modalRoot).forEach(function (x) {
+        x.classList.toggle('on', x.getAttribute('data-val') === payState);
+      });
+
+      /* при переходе на «не полностью» подставляем всю сумму заказа */
+      if (payState === 'partial') {
+        var dueEl = $('#oDue');
+        if (dueEl && !parseNum(dueEl.value)) {
+          var sum = Math.round(parseNum($('#oTotal').value)) || Math.round(parseNum($('#oAmount').value));
+          if (sum > 0) dueEl.value = nf.format(sum);
+        }
+      }
+    }
+
+    $$('[data-seg="oPaid"] button', modalRoot).forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        payState = b.getAttribute('data-val');
+        paintPay();
+        if (payState === 'yes') toast('Отмечено: оплачен полностью');
+        else if (payState === 'partial') toast('Укажи, сколько осталось доплатить');
+      });
+    });
+
+    var dueInput = $('#oDue');
+    if (dueInput) {
+      dueInput.addEventListener('input', function () {
+        var v = parseNum(dueInput.value);
+        dueInput.value = v ? nf.format(v) : '';
+      });
+    }
+    paintPay();
+
     $('[data-osave]', modalRoot).addEventListener('click', function () {
       var amount = Math.max(0, Math.round(parseNum($('#oAmount').value)));
       var totalEl = $('#oTotal');
@@ -3229,6 +3625,8 @@
         metro: $('#oMetro').value.trim(),
         amount: amount,
         total: total,
+        paid: payState,
+        due: payState === 'partial' ? Math.max(0, Math.round(parseNum($('#oDue').value))) : 0,
         note: existing ? existing.note : '',
         photos: orderPhotos,
         status: orderStatus,
@@ -3263,6 +3661,7 @@
   }
 
   function finishOrderModal() {
+    if (activeVoiceStop) { try { activeVoiceStop(); } catch (e) {} activeVoiceStop = null; }
     if (modalRoot._onPaste) {
       document.removeEventListener('paste', modalRoot._onPaste);
       modalRoot._onPaste = null;
@@ -3375,9 +3774,154 @@
     });
   }
 
+  /* ============================================================
+     АВТОЗАКРЫТИЕ СМЕНЫ В 23:59:59
+     В конце дня все заказы за этот день закрываются сами,
+     складываются в одну запись журнала и уходят в накопления.
+     Если приложение было закрыто — догоняем при следующем запуске.
+     ============================================================ */
+
+  /* закрыть все незакрытые заказы одного дня */
+  function autoCloseDay(dayKey, opts) {
+    opts = opts || {};
+    var list = state.orders.filter(function (o) {
+      return o.date === dayKey && !o.logged;
+    });
+    if (!list.length) return null;
+
+    var sum = list.reduce(function (a, o) { return a + num(o.amount); }, 0);
+    if (sum <= 0) {
+      /* заказы без суммы — просто помечаем, чтобы не висели вечно */
+      list.forEach(function (o) { o.logged = true; });
+      return null;
+    }
+
+    var id = uid();
+    var entry = normalizeEntry({
+      id: id,
+      date: dayKey,
+      total: sum,
+      mode: 'solo',
+      cut: 0,
+      note: (opts.auto ? 'Смена (закрыта автоматически) · ' : 'Смена · ') +
+        list.length + ' ' + plural(list.length, 'заказ', 'заказа', 'заказов') +
+        ' № ' + list.map(function (o) { return o.number || '—'; }).slice(0, 8).join(', ')
+    });
+
+    state.entries.push(entry);
+    list.forEach(function (o) {
+      o.logged = true;
+      o.shiftId = id;
+      if (o.status !== 'done') { o.status = 'done'; o.done = true; }
+    });
+
+    return { id: id, sum: sum, count: list.length, dayKey: dayKey };
+  }
+
+  /* догнать пропущенные дни: приложение могло быть закрыто в 23:59.
+     Догоняем только последние дни — старые заказы человек закрывает сам,
+     иначе автозакрытие «съест» всю историю при первом запуске. */
+  var CATCHUP_DAYS = 3;
+
+  function autoCloseCatchUp() {
+    if (state.autoClose === false) return 0;
+
+    var todayKey = iso(today());
+    var from = new Date(today());
+    from.setDate(from.getDate() - CATCHUP_DAYS);
+    var fromKey = iso(from);
+
+    var days = {};
+    state.orders.forEach(function (o) {
+      if (o.logged || !o.date) return;
+      if (o.date >= todayKey) return;          // сегодняшний день закроет таймер
+      if (o.date < fromKey) return;            // слишком старая история — не трогаем
+      days[o.date] = true;
+    });
+
+    var keys = Object.keys(days).sort();
+    if (!keys.length) return 0;
+
+    var total = 0, closed = 0;
+    keys.forEach(function (k) {
+      var res = autoCloseDay(k, { auto: true });
+      if (res) { total += res.sum; closed++; lastAutoClosed.push(res.id); }
+    });
+    if (lastAutoClosed.length > 14) lastAutoClosed = lastAutoClosed.slice(-14);
+
+    if (closed) {
+      save();
+      render();
+      toast('Закрыто ' + closed + ' ' + plural(closed, 'смена', 'смены', 'смен') +
+        ' за прошлые дни · ' + money(total), {
+        label: 'Отменить',
+        run: undoLastAutoClose
+      });
+    }
+    return closed;
+  }
+
+  /* отмена последнего автозакрытия — записи помечаются как авто */
+  var lastAutoClosed = [];
+
+  function undoLastAutoClose() {
+    if (!lastAutoClosed.length) { toast('Нечего отменять'); return; }
+    lastAutoClosed.forEach(function (id) {
+      state.entries = state.entries.filter(function (e) { return e.id !== id; });
+      state.orders.forEach(function (o) {
+        if (o.shiftId === id) { o.logged = false; delete o.shiftId; }
+      });
+    });
+    lastAutoClosed = [];
+    save();
+    render();
+    toast('Автозакрытие отменено, заказы вернулись');
+  }
+  var autoCloseTimer = null;
+
+  function msUntilEndOfDay() {
+    var now = new Date();
+    var end = new Date(now.getTime());
+    end.setHours(23, 59, 59, 0);
+    var ms = end.getTime() - now.getTime();
+    if (ms <= 0) ms += 86400000;     // уже наступило — ждём следующий день
+    return ms;
+  }
+
+  function scheduleAutoClose() {
+    if (autoCloseTimer) { clearTimeout(autoCloseTimer); autoCloseTimer = null; }
+    if (state.autoClose === false) return;
+
+    autoCloseTimer = setTimeout(function () {
+      var todayKey = iso(today());
+      var res = autoCloseDay(todayKey, { auto: true });
+      if (res) {
+        lastAutoClosed.push(res.id);
+        if (lastAutoClosed.length > 14) lastAutoClosed.shift();
+        save();
+        render();
+        toast('Смена закрыта автоматически · ' + money(res.sum) + ' в накоплениях', {
+          label: 'Отменить',
+          run: undoLastAutoClose
+        });
+      }
+      scheduleAutoClose();       // сразу планируем следующий день
+    }, msUntilEndOfDay());
+
+    /* таймер не должен держать вкладку в фоне */
+    if (autoCloseTimer && autoCloseTimer.unref) autoCloseTimer.unref();
+  }
+
+  /* вернулись в приложение после полуночи — догоняем */
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && state.autoClose !== false) {
+      autoCloseCatchUp();
+      scheduleAutoClose();
+    }
+  });
+
   /* отправить в раздел «Смены» — там кнопка закрытия всегда доступна */
-  function goToShiftPanel() {
-    ui.view = 'journal';
+  function goToShiftPanel() {    ui.view = 'journal';
     ui.showShiftPanel = true;
     render();
     setTimeout(function () {
@@ -3391,6 +3935,110 @@
     var o = state.orders.filter(function (x) { return x.id === id; })[0];
     if (!o) return;
     setOrderStatus(id, o.status === 'done' ? 'new' : 'done');
+  }
+
+  /* оплата одним нажатием: не оплачен ⇄ оплачен.
+     «Не полностью» ставится в форме — там же указывается остаток. */
+  function toggleOrderPaid(id) {
+    var o = state.orders.filter(function (x) { return x.id === id; })[0];
+    if (!o) return;
+
+    if (o.paid === 'yes') {
+      o.paid = 'no';
+      o.due = 0;
+      save();
+      render();
+      toast('Отмечено: не оплачен');
+      return;
+    }
+
+    /* было «не полностью» — спрашиваем, закрыть ли остаток */
+    if (o.paid === 'partial' && num(o.due) > 0) {
+      ask({
+        title: 'Доплатили?',
+        text: 'Отметить заказ полностью оплаченным? Остаток был ' + money(num(o.due)) + '.',
+        ok: 'Да, оплачен',
+        icon: 'cash'
+      }).then(function (yes) {
+        if (!yes) { openOrder(id); return; }
+        o.paid = 'yes';
+        o.due = 0;
+        save();
+        render();
+        toast('Оплачен полностью');
+      });
+      return;
+    }
+
+    o.paid = 'yes';
+    o.due = 0;
+    save();
+    render();
+    toast('Отмечено: оплачен');
+  }
+
+  /* напомнить клиенту о долге: копируем готовый текст или шлём в мессенджер */
+  function remindAboutDebt(id) {
+    var o = state.orders.filter(function (x) { return x.id === id; })[0];
+    if (!o) return;
+    var debt = orderDebt(o);
+    if (debt <= 0) { toast('По этому заказу долга нет'); return; }
+
+    var parts = [];
+    if (o.customer) parts.push(o.customer);
+    parts.push('Заказ' + (o.number ? ' № ' + o.number : '') +
+      ' от ' + humanDate(o.date) + ': осталось доплатить ' + money(debt) + '.');
+    var text = parts.join(', ');
+
+    var tel = String(o.phone || '').replace(/\D/g, '');
+    var wa = tel ? 'https://wa.me/' + (tel.length === 11 ? tel : '7' + tel.slice(-10)) +
+      '?text=' + encodeURIComponent(text) : '';
+
+    var old = $('#remindRoot');
+    if (old) old.remove();
+
+    var root = document.createElement('div');
+    root.id = 'remindRoot';
+    root.className = 'ask-root';
+    root.innerHTML =
+      '<div class="ask-card remind-card" role="dialog" aria-modal="true">' +
+        '<div class="create-head">' +
+          '<span class="create-ico">' + icon('bell') + '</span>' +
+          '<h3>Напомнить о долге</h3>' +
+          '<p>' + esc(o.customer || 'Клиент') + ' · ' + money(debt) + '</p>' +
+        '</div>' +
+        '<div class="remind-text">' + esc(text) + '</div>' +
+        '<div class="modal-actions">' +
+          '<button type="button" class="btn primary" data-remind-copy>' + icon('copy') + 'Копировать</button>' +
+          (wa ? '<a class="btn" href="' + esc(wa) + '" target="_blank" rel="noopener">' + icon('phone') + 'WhatsApp</a>' : '') +
+          '<button type="button" class="btn ghost" data-remind-close>Закрыть</button>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(root);
+    requestAnimationFrame(function () { root.classList.add('on'); });
+
+    function close() {
+      root.classList.remove('on');
+      setTimeout(function () { root.remove(); }, 180);
+    }
+
+    root.querySelector('[data-remind-close]').addEventListener('click', close);
+    root.addEventListener('click', function (e) { if (e.target === root) close(); });
+    root.querySelector('[data-remind-copy]').addEventListener('click', function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { toast('Текст скопирован'); }).catch(function () {
+          toast('Не удалось скопировать');
+        });
+      } else { toast('Копирование не поддерживается'); }
+    });
+  }
+
+  /* сколько всего должны клиенты */
+  function totalDebt() {
+    var sum = 0;
+    state.orders.forEach(function (o) { sum += orderDebt(o); });
+    return Math.round(sum);
   }
 
   function copyOrderField(id) {
@@ -4307,10 +4955,11 @@
     var list = filteredOrders().list;
     if (!list.length) { toast('Заказов нет'); return; }
 
-    var rows = [['№ заказа', 'Дата', 'Заказчик', 'Телефон', 'Адрес', 'Метро', 'Сумма', 'Статус', 'В смене', 'Фото', 'Заметка']];
+    var rows = [['№ заказа', 'Дата', 'Заказчик', 'Телефон', 'Адрес', 'Метро', 'Сумма', 'Оплата', 'Долг', 'Статус', 'В смене', 'Фото', 'Заметка']];
     list.forEach(function (o) {
       rows.push([
         o.number, o.date, o.customer, formatPhone(o.phone), o.address, o.metro, num(o.amount),
+        PAID_LABEL[o.paid] || 'не оплачен', orderDebt(o),
         STATUS_LABEL[o.status] || 'в работе', o.logged ? 'да' : 'нет', o.photos.length, o.note
       ]);
     });
@@ -4320,6 +4969,7 @@
     rows.push(['Выдано (в накоплениях)', list.filter(function (o) { return o.status === 'done'; }).length, '', '', '', '', doneSum, '', '', '', '']);
     rows.push(['Ещё не в смене', list.filter(function (o) { return o.status === 'done' && !o.logged; }).length, '', '', '', '',
       list.reduce(function (a, o) { return a + (o.status === 'done' && !o.logged ? num(o.amount) : 0); }, 0), '', '', '', '']);
+    rows.push(['Должны клиенты', '', '', '', '', '', totalDebt(), '', '', '', '']);
 
     /* смены и снятия — чтобы сводка была полной */
     var s = stats();
@@ -4591,6 +5241,9 @@
       'td{padding:6px;border-bottom:1px solid #eef0f3;vertical-align:top}',
       'tr.total td{font-weight:800;border-top:2px solid #1b2130;border-bottom:0}',
       '.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}',
+      '.pay-yes{color:#12854b;font-weight:700}',
+      '.pay-no{color:#c81e3c;font-weight:700}',
+      '.pay-partial{color:#b06f00;font-weight:700}',
       '.inv-page{page-break-before:always;padding-top:10px}',
       '.inv{margin:0 auto 26px;max-width:640px;border:1px solid #d1d5db;border-radius:10px;',
       '  padding:22px 26px;background:#fff;page-break-inside:avoid}',
@@ -4654,10 +5307,13 @@
     if (orders.length) {
       out.push('<h2>Заказы</h2><table><thead><tr>' +
         '<th>№</th><th>Дата</th><th>Заказчик</th><th>Телефон</th><th>Адрес</th><th>Метро</th>' +
-        '<th class="num">Доставка</th><th class="num">Итого</th><th>Статус</th></tr></thead><tbody>');
+        '<th class="num">Доставка</th><th class="num">Итого</th><th>Оплата</th><th>Статус</th></tr></thead><tbody>');
       var oSum = 0;
       orders.forEach(function (o) {
         oSum += num(o.amount);
+        var payTxt = o.paid === 'yes' ? 'оплачен'
+          : o.paid === 'partial' ? 'не полностью · долг ' + money(num(o.due))
+          : 'не оплачен' + (orderSum(o) > 0 ? ' · ' + money(orderSum(o)) : '');
         out.push('<tr><td>' + esc(o.number || '—') + '</td>' +
           '<td>' + humanDate(o.date) + '</td>' +
           '<td>' + esc(o.customer || '') + '</td>' +
@@ -4666,10 +5322,15 @@
           '<td>' + esc(o.metro || '') + '</td>' +
           '<td class="num">' + (o.amount ? money(o.amount) : '') + '</td>' +
           '<td class="num">' + (o.total ? money(o.total) : '') + '</td>' +
+          '<td class="pay-' + esc(o.paid || 'no') + '">' + esc(payTxt) + '</td>' +
           '<td>' + (STATUS_LABEL[o.status] || 'в работе') + '</td></tr>');
       });
       out.push('<tr class="total"><td colspan="6">Итого доставка</td>' +
-        '<td class="num">' + money(oSum) + '</td><td colspan="2"></td></tr>');
+        '<td class="num">' + money(oSum) + '</td><td colspan="3"></td></tr>');
+      if (totalDebt() > 0) {
+        out.push('<tr class="total"><td colspan="8">Должны клиенты</td>' +
+          '<td class="num">' + money(totalDebt()) + '</td><td></td></tr>');
+      }
       out.push('</tbody></table>');
     }
 
@@ -5088,6 +5749,25 @@
       return;
     }
 
+    /* оплата: нажал на значок — переключил.
+       Проверяем ДО клика по карточке, иначе откроется просмотр. */
+    var payBtn = t.closest('[data-pay]');
+    if (payBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      toggleOrderPaid(payBtn.getAttribute('data-pay'));
+      return;
+    }
+
+    var ovPay = t.closest('[data-ovpay]');
+    if (ovPay) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeViewModal();
+      openOrder(ovPay.getAttribute('data-ovpay'));
+      return;
+    }
+
     /* адрес: клик по карточке открывает подробности, а не редактирование */
     var oDetail = t.closest('[data-odetail]');
     if (oDetail) {
@@ -5140,6 +5820,14 @@
 
     var oCopy = t.closest('[data-ocopy]');
     if (oCopy) { copyOrderField(oCopy.getAttribute('data-ocopy')); return; }
+
+    var remindBtn = t.closest('[data-remind]');
+    if (remindBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      remindAboutDebt(remindBtn.getAttribute('data-remind'));
+      return;
+    }
 
     var snapBtn = t.closest('[data-snap]');
     if (snapBtn) {
@@ -5207,8 +5895,9 @@
       var wrap = seg.closest('.seg');
       var key = wrap.getAttribute('data-seg');
       var val = seg.getAttribute('data-val');
-      /* статус заказа обрабатывается внутри модалки */
+      /* статус и оплата заказа обрабатываются внутри модалки */
       if (key === 'oStatus') return;
+      if (key === 'oPaid') return;
       if (key === 'theme') {
         applyTheme(val);
         $$('.seg[data-seg="theme"] button').forEach(function (b) { b.classList.toggle('on', b === seg); });
@@ -5222,6 +5911,14 @@
       if (key === 'notifyOrders') {
         if (val === 'on') enableNotif();
         else disableNotif();
+        return;
+      }
+      if (key === 'autoClose') {
+        state.autoClose = val !== 'off';
+        save();
+        scheduleAutoClose();
+        render();
+        toast(state.autoClose ? 'Смена будет закрываться в 23:59' : 'Смену закрываешь вручную');
         return;
       }
       if (key === 'syncAuto') {
@@ -5240,6 +5937,12 @@
     if (actBtn) {
       var a = actBtn.getAttribute('data-act');
       if (a === 'export') exportJSON();
+      else if (a === 'goto-debt') {
+        ui.view = 'orders';
+        ui.orderFilter = 'debt';
+        render();
+        toast('Показаны заказы с долгом');
+      }
       else if (a === 'backup') exportBackup();
       else if (a === 'csv') exportCSV();
       else if (a === 'csv-orders') openExportDialog();
@@ -5571,6 +6274,12 @@
   render();
   handleNotifLink();
 
+  /* автозакрытие смены: догоняем пропущенные дни и ставим таймер на 23:59:59 */
+  setTimeout(function () {
+    autoCloseCatchUp();
+    scheduleAutoClose();
+  }, 900);
+
   /* первый снимок текущего состояния — точка возврата на самый крайний случай */
   setTimeout(function () { autoSnapshot(); render(); }, 1200);
 
@@ -5626,6 +6335,20 @@
     refreshRouteLinks: refreshRouteLinks,
     openSpend: openSpend,
     openExportDialog: openExportDialog,
-    buildSummaryHTML: buildSummaryHTML
+    buildSummaryHTML: buildSummaryHTML,
+    /* новые возможности */
+    orderDebt: orderDebt,
+    orderSum: orderSum,
+    totalDebt: totalDebt,
+    toggleOrderPaid: toggleOrderPaid,
+    remindAboutDebt: remindAboutDebt,
+    splitBuyer: splitBuyer,
+    cleanAddress: cleanAddress,
+    cleanPersonName: cleanPersonName,
+    autoCloseDay: autoCloseDay,
+    autoCloseCatchUp: autoCloseCatchUp,
+    scheduleAutoClose: scheduleAutoClose,
+    msUntilEndOfDay: msUntilEndOfDay,
+    undoLastAutoClose: undoLastAutoClose
   };
 })();

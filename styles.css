@@ -1111,6 +1111,142 @@ svg{display:block}
 .spend-row .icon-btn{flex:none;width:26px;height:26px}
 
 /* ============================================================
+   ОПЛАТА ЗАКАЗА
+   ============================================================ */
+
+.pay-chip{
+  display:inline-flex;align-items:center;gap:4px;
+  margin-top:5px;padding:3px 9px 4px;
+  border-radius:8px;border:1px solid transparent;
+  font-size:10.5px;font-weight:800;line-height:1.2;
+  cursor:pointer;background:transparent;
+  font-family:inherit;text-align:left;max-width:100%;
+  transition:background .14s,border-color .14s,transform .1s;
+}
+.pay-chip:active{transform:scale(.97)}
+.pay-chip .ic{width:11px;height:11px;flex:none}
+.pay-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.pay-chip.yes{
+  color:var(--green);border-color:rgba(61,220,132,.32);
+  background:rgba(61,220,132,.10);
+}
+.pay-chip.yes:hover{background:rgba(61,220,132,.18)}
+
+.pay-chip.no{
+  color:var(--red);border-color:rgba(229,56,59,.32);
+  background:rgba(229,56,59,.09);
+}
+.pay-chip.no:hover{background:rgba(229,56,59,.17)}
+
+.pay-chip.partial{
+  color:var(--amber,#ffb020);border-color:rgba(255,176,32,.34);
+  background:rgba(255,176,32,.11);
+}
+.pay-chip.partial:hover{background:rgba(255,176,32,.2)}
+
+/* сегмент оплаты в форме */
+.pay-seg button{flex:1;min-width:0;padding:9px 6px;font-size:11px;gap:4px}
+.pay-seg button .ic{width:12px;height:12px;flex:none}
+.pay-seg button[data-val="yes"].on{color:var(--green);border-color:var(--green);background:rgba(61,220,132,.12)}
+.pay-seg button[data-val="no"].on{color:var(--red);border-color:var(--red);background:rgba(229,56,59,.12)}
+.pay-seg button[data-val="partial"].on{color:var(--amber,#ffb020);border-color:var(--amber,#ffb020);background:rgba(255,176,32,.12)}
+
+.pay-due{margin-top:9px}
+.pay-due .field{margin-bottom:0}
+
+/* «изменить» рядом с оплатой в просмотре */
+.ov-pay-edit{
+  margin-left:8px;padding:2px 8px;border-radius:7px;
+  border:1px solid var(--line);background:var(--panel-2);
+  font-size:10px;font-weight:800;color:var(--mu);
+  cursor:pointer;font-family:inherit;white-space:nowrap;
+}
+.ov-pay-edit:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ============================================================
+   ДИКТОВКА НАКЛАДНОЙ
+   ============================================================ */
+
+.voice-row{margin-top:9px}
+.voice-btn{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  width:100%;min-height:42px;padding:0 14px;
+  border-radius:11px;border:1px dashed var(--line);
+  background:var(--tint-1);color:var(--mu);
+  font-family:inherit;font-size:12px;font-weight:800;
+  cursor:pointer;transition:background .15s,border-color .15s,color .15s;
+}
+.voice-btn .ic{width:15px;height:15px;flex:none}
+.voice-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.voice-btn.on{
+  border-style:solid;border-color:var(--red);
+  color:var(--red);background:rgba(229,56,59,.1);
+}
+
+.voice-box{
+  margin-top:9px;padding:11px 13px;border-radius:12px;
+  border:1px solid var(--line);background:var(--panel-2);
+}
+.voice-box.listening{border-color:var(--red);background:rgba(229,56,59,.06)}
+.voice-head{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.voice-head b{font-size:11.5px;font-weight:800;flex:1;min-width:0}
+.voice-head .icon-btn{flex:none;width:26px;height:26px}
+
+.voice-pulse{
+  flex:none;width:9px;height:9px;border-radius:50%;
+  background:var(--fa);
+}
+.voice-box.listening .voice-pulse{
+  background:var(--red);
+  animation:vpulse 1.1s ease-in-out infinite;
+}
+@keyframes vpulse{
+  0%,100%{box-shadow:0 0 0 0 rgba(229,56,59,.5);opacity:1}
+  50%{box-shadow:0 0 0 7px rgba(229,56,59,0);opacity:.65}
+}
+
+.voice-text{
+  font-size:11.5px;line-height:1.55;color:var(--tx-2);
+  max-height:110px;overflow-y:auto;white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.voice-text:empty::before{
+  content:"Здесь появится распознанный текст";
+  color:var(--fa);font-style:italic;
+}
+
+/* красный значок в сводке */
+.pill.red{color:var(--red);background:rgba(229,56,59,.1);border-color:rgba(229,56,59,.3)}
+.pill-btn{
+  cursor:pointer;font-family:inherit;font-size:inherit;
+  transition:background .14s,border-color .14s;
+}
+.pill-btn:hover{background:rgba(229,56,59,.2);border-color:var(--red)}
+
+/* фильтр «Должны» */
+.chip.red{color:var(--red);border-color:rgba(229,56,59,.32);background:rgba(229,56,59,.08)}
+.chip.red.on{background:rgba(229,56,59,.2);border-color:var(--red);color:var(--red)}
+
+/* кнопка «Напомнить» */
+.oa-btn.remind{color:var(--amber,#ffb020);border-color:rgba(255,176,32,.34);background:rgba(255,176,32,.09)}
+.oa-btn.remind:hover{background:rgba(255,176,32,.18);border-color:var(--amber,#ffb020)}
+
+/* окно напоминания */
+.remind-card{width:min(400px,100%);padding:22px 18px 16px;text-align:left}
+.remind-text{
+  padding:12px 14px;border-radius:11px;
+  background:var(--tint-1);border:1px solid var(--line);
+  font-size:12.5px;line-height:1.55;color:var(--tx-2);
+  margin-bottom:4px;overflow-wrap:anywhere;
+}
+
+@media (max-width:420px){
+  .pay-seg button{font-size:10px;padding:8px 4px}
+  .pay-seg button .ic{display:none}
+}
+
+/* ============================================================
    ОКНО ВЫГРУЗКИ СВОДКИ
    ============================================================ */
 

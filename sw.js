@@ -1,19 +1,22 @@
 /* Kugoo · Накопления — service worker */
-const CACHE = 'kugoo-v3.6.0';
+const CACHE = 'kugoo-v3.7.0';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=3.6',
-  './app.js?v=3.6',
-  './photos.js?v=3.6',
-  './scan.js?v=3.6',
-  './metro.js?v=3.6',
-  './ocr.js?v=3.6',
-  './sync.js?v=3.6',
+  './styles.css?v=3.7',
+  './app.js?v=3.7',
+  './photos.js?v=3.7',
+  './scan.js?v=3.7',
+  './metro.js?v=3.7',
+  './ocr.js?v=3.7',
+  './sync.js?v=3.7',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './favicon-16.png',
+  './favicon-32.png',
+  './apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (e) => {
