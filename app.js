@@ -7453,6 +7453,19 @@
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     // регистрируем сразу, а не после load: иначе первый визит остаётся без офлайна
     navigator.serviceWorker.register('sw.js').catch(function () { /* офлайн-режим недоступен */ });
+
+    /* Новая версия сайта: как только свежий service worker забрал управление,
+       один раз перезагружаем страницу. Иначе после обновления остаётся
+       старый закэшированный интерфейс, и кажется, что ничего не изменилось.
+       При самой первой установке перезагрузка не нужна — страница и так свежая. */
+    var hadController = !!navigator.serviceWorker.controller;
+    var reloadedForUpdate = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController) { hadController = true; return; }
+      if (reloadedForUpdate) return;
+      reloadedForUpdate = true;
+      location.reload();
+    });
   }
 
   // отладочный доступ

@@ -1,16 +1,16 @@
 /* Kugoo · Накопления — service worker */
-const CACHE = 'kugoo-v4.0.0';
+const CACHE = 'kugoo-v4.0.1';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=4.0',
-  './app.js?v=4.0',
-  './addr.js?v=4.0',
-  './photos.js?v=4.0',
-  './scan.js?v=4.0',
-  './metro.js?v=4.0',
-  './ocr.js?v=4.0',
-  './sync.js?v=4.0',
+  './styles.css?v=4.0.1',
+  './app.js?v=4.0.1',
+  './addr.js?v=4.0.1',
+  './photos.js?v=4.0.1',
+  './scan.js?v=4.0.1',
+  './metro.js?v=4.0.1',
+  './ocr.js?v=4.0.1',
+  './sync.js?v=4.0.1',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
