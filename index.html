@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kugoo · Накопления</title>
-<meta name="description" content="Трекер накоплений: журнал смен, доля друга в дуо, цель и прогноз.">
-<meta name="theme-color" content="#07080b">
+<title>Учет · смены, заказы, накопления</title>
+<meta name="description" content="Учет смен и заказов: накладные с фото, оплата, накопления, цель и прогноз.">
+<meta name="theme-color" content="#070a10">
 <meta name="color-scheme" content="dark light">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="styles.css?v=3.8">
+<link rel="stylesheet" href="styles.css?v=4.0">
 </head>
 <body>
 
@@ -24,15 +24,17 @@
 <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
   <defs>
     <linearGradient id="g-ring" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ff7a1a"/>
-      <stop offset=".55" stop-color="#ffb020"/>
-      <stop offset="1" stop-color="#3ddc84"/>
+      <stop offset="0" stop-color="#7dd3fc"/>
+      <stop offset=".5" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#34d399"/>
     </linearGradient>
   </defs>
 
   <symbol id="i-logo" viewBox="0 0 24 24">
-    <path d="M8 5v14M8 12l6.6-7M8 12l6.6 7"/>
-    <circle cx="17.6" cy="6" r="1.5" fill="currentColor" stroke="none"/>
+    <!-- пачка соды: корпус, крышка и искры -->
+    <path d="M6.4 6.6h11.2l.9 13.1a1.6 1.6 0 0 1-1.6 1.7H7.1a1.6 1.6 0 0 1-1.6-1.7z"/>
+    <path d="M6.7 9.4h10.6"/>
+    <path d="M8.6 13.2h6.8M9.8 16h4.4"/>
   </symbol>
 
   <symbol id="i-dash" viewBox="0 0 24 24">
@@ -106,6 +108,12 @@
   <symbol id="i-debt" viewBox="0 0 24 24">
     <circle cx="12" cy="12" r="9"/>
     <path d="M12 7v10M9.2 9.4h4.2a1.9 1.9 0 0 1 0 3.8H10a1.9 1.9 0 0 0 0 3.8h4.4"/>
+  </symbol>
+
+  <symbol id="i-info" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9"/>
+    <path d="M12 11v6"/>
+    <circle cx="12" cy="7.6" r="1.15" fill="currentColor" stroke="none"/>
   </symbol>
 
   <symbol id="i-users" viewBox="0 0 24 24">
@@ -326,9 +334,9 @@
 <div class="app">
   <!-- ============ SIDEBAR ============ -->
   <aside class="sidebar" id="sidebar">
-    <a class="brand" href="#" data-view="dash" aria-label="Kugoo — на главную">
+    <a class="brand" href="#" data-view="dash" aria-label="Учет — на главную">
       <span class="logo-mark"><svg class="ic"><use href="#i-logo"/></svg></span>
-      <span class="brand-text"><b>Kugoo</b><i>накопления</i></span>
+      <span class="brand-text"><b>Учет</b><i>смены и заказы</i></span>
     </a>
 
     <nav class="nav" aria-label="Разделы">
@@ -378,7 +386,7 @@
       <button class="btn ghost sm" id="installBtn" hidden>
         <svg class="ic"><use href="#i-install"/></svg><span>Установить</span>
       </button>
-      <span class="ver">v3.8</span>
+      <span class="ver">v4.0</span>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -405,7 +413,7 @@
     <footer class="foot">
       <span id="footStorage">Данные хранятся в этом браузере</span>
       <span class="dot-sep"></span>
-      <span>Kugoo · Накопления</span>
+      <span>Учет · смены и заказы</span>
     </footer>
   </div>
 </div>
@@ -416,11 +424,12 @@
 <div class="sync-bar" id="syncBar" hidden></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 
-<script src="photos.js?v=3.8"></script>
-<script src="scan.js?v=3.8"></script>
-<script src="metro.js?v=3.8"></script>
-<script src="ocr.js?v=3.8"></script>
-<script src="sync.js?v=3.8"></script>
-<script src="app.js?v=3.8"></script>
+<script src="addr.js?v=4.0"></script>
+<script src="photos.js?v=4.0"></script>
+<script src="scan.js?v=4.0"></script>
+<script src="metro.js?v=4.0"></script>
+<script src="ocr.js?v=4.0"></script>
+<script src="sync.js?v=4.0"></script>
+<script src="app.js?v=4.0"></script>
 </body>
 </html>

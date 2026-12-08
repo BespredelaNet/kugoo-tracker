@@ -1,5 +1,5 @@
 /* ============================================================
-   Kugoo · Накопления — v2
+   Учет · смены и заказы
    Логика: журнал смен, доля друга в дуо, цель, прогноз
    ============================================================ */
 (function () {
@@ -17,6 +17,7 @@
 
   /* ---------- утилиты ---------- */
   var nf = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
+  var nf2 = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   var nf1 = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -29,9 +30,29 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  /* есть ли в сумме копейки */
+  function hasCents(v) { return Math.abs(num(v) - Math.round(num(v))) > 0.004; }
+
   function money(n) {
-    var v = Math.round(num(n));
-    return nf.format(v) + '\u00A0₽';
+    var v = num(n);
+    /* копейки показываем, когда они есть: 1 834,09 ₽ */
+    if (hasCents(v)) return nf2.format(v) + '\u00A0₽';
+    return nf.format(Math.round(v)) + '\u00A0₽';
+  }
+  /* сумма для CSV и выгрузок: число с копейками, без знака ₽ */
+  function csvNum(v) {
+    var n2 = num(v);
+    if (!n2) return '0';
+    if (hasCents(n2)) return String(Math.round(n2 * 100) / 100).replace('.', ',');
+    return String(Math.round(n2));
+  }
+
+  /* сумма для поля ввода: без знака ₽, копейки только если есть */
+  function moneyInput(v) {
+    var n2 = num(v);
+    if (!n2) return '';
+    if (hasCents(n2)) return nf2.format(n2);
+    return nf.format(Math.round(n2));
   }
   function moneyShort(n) {
     var v = Math.round(num(n));
@@ -40,8 +61,9 @@
     return nf.format(v);
   }
   function signed(n) {
-    var v = Math.round(num(n));
-    return (v > 0 ? '+' : v < 0 ? '−' : '') + nf.format(Math.abs(v)) + '\u00A0₽';
+    var v = num(n);
+    var body = hasCents(v) ? nf2.format(Math.abs(v)) : nf.format(Math.round(Math.abs(v)));
+    return (v > 0 ? '+' : v < 0 ? '−' : '') + body + '\u00A0₽';
   }
 
   function today() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
@@ -208,7 +230,7 @@
     return {
       id: w.id || uid(),
       date: /^\d{4}-\d{2}-\d{2}$/.test(w.date) ? w.date : iso(today()),
-      amount: Math.max(0, Math.round(num(w.amount))),
+      amount: Math.max(0, num(w.amount)),
       note: String(w.note || '').slice(0, 120)
     };
   }
@@ -226,7 +248,8 @@
     /* у заказов из старых версий поля оплаты нет — считаем оплаченными,
        иначе после обновления вся история разом станет «долгом» */
     var paid = PAID_STATES.indexOf(o.paid) > -1 ? o.paid : 'yes';
-    var due = Math.max(0, Math.round(num(o.due)));
+    /* копейки сохраняем: 1 834,09 ₽ — это настоящая сумма из накладной */
+    var due = Math.max(0, num(o.due));
     /* «оплачен» и «не оплачен» не держат остаток — он только у частичной оплаты */
     if (paid !== 'partial') due = 0;
     return {
@@ -235,7 +258,7 @@
       date: /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : iso(today()),
       customer: String(o.customer || '').slice(0, 80),
       phone: phones.slice(0, 20),
-      address: String(o.address || '').slice(0, 240),
+      address: String(o.address || '').slice(0, 500),
       metro: String(o.metro || '').slice(0, 60),
       amount: Math.max(0, num(o.amount)),
       total: Math.max(0, num(o.total)),
@@ -288,6 +311,88 @@
     return Math.min(total, Math.max(0, num(state.cut)));
   }
 
+  /* ============================================================
+     ПРОГНОЗ: успеваешь ли к дедлайну
+     Здесь считаются ВСЕ шаги, и ровно эти же числа показывает
+     окно «как считается». Никаких скрытых допущений:
+       1. осталось   = цель − накоплено
+       2. смен до конца срока = дней до дедлайна × смен в неделю / 7
+       3. средний за смену = сумма моих долей / число смен
+       4. норма за смену = осталось / смен до конца срока
+       5. смен нужно = осталось / средний (округление вверх)
+       6. прогноз финиша = сегодня + смен нужно × 7 / смен в неделю дней
+       7. успеваешь, если смен нужно ≤ смен до конца срока
+     ============================================================ */
+  function forecast(base) {
+    base = base || {};
+
+    var goal = Math.max(1, base.goal != null ? num(base.goal) : num(state.goal));
+    var savedNow = base.saved != null ? num(base.saved) : stats().saved;
+    var left = base.left != null ? Math.max(0, num(base.left)) : Math.max(0, goal - savedNow);
+
+    var todayD = today();
+    var dl = fromISO(state.deadline);
+    var daysLeft = Math.max(0, daysBetween(todayD, dl));
+
+    var pw = clamp(num(state.shiftsPerWeek) || 1, 1, 7);
+
+    /* сколько смен успеешь сделать до дедлайна */
+    var shiftsLeft = Math.max(0, Math.floor(daysLeft * pw / 7));
+
+    /* средний заработок за смену — по сменам из журнала */
+    var n = base.n != null ? num(base.n) : stats().n;
+    var mineTotal = base.mineTotal != null ? num(base.mineTotal) : stats().mineTotal;
+    var avg = n > 0 ? mineTotal / n : 0;
+
+    /* сколько нужно зарабатывать за смену, чтобы успеть */
+    var needPerShift = shiftsLeft > 0 ? left / shiftsLeft : left;
+
+    /* сколько смен нужно при текущем среднем */
+    var shiftsNeeded = left <= 0 ? 0 : (avg > 0 ? Math.ceil(left / avg) : null);
+
+    /* дата финиша: смены раскладываем по календарю с темпом pw в неделю */
+    var finishDays = null, finish = null;
+    if (left <= 0) {
+      finishDays = 0;
+      finish = todayD;
+    } else if (shiftsNeeded != null) {
+      finishDays = Math.ceil(shiftsNeeded * 7 / pw);
+      finish = new Date(todayD.getTime() + finishDays * 864e5);
+    }
+
+    /* вердикт */
+    var verdict;
+    if (left <= 0) verdict = 'done';            // цель уже закрыта
+    else if (n === 0 || avg <= 0) verdict = 'nodata';  // нет смен — нечего прогнозировать
+    else if (daysLeft <= 0) verdict = 'late';   // дедлайн прошёл, а цель не закрыта
+    else if (shiftsNeeded <= shiftsLeft) verdict = 'ok';
+    else verdict = 'behind';
+
+    /* насколько не хватает */
+    var deficitShifts = 0;     // смен не хватает
+    var deficitMoney = 0;      // денег не хватает при текущем темпе
+    var extraPerShift = 0;     // насколько поднять средний заработок
+    if (verdict === 'behind') {
+      deficitShifts = shiftsNeeded - shiftsLeft;
+      deficitMoney = Math.max(0, Math.round(left - avg * shiftsLeft));
+      extraPerShift = Math.max(0, needPerShift - avg);
+    }
+
+    /* сколько заработаешь до дедлайна, если темп не изменится */
+    var projected = Math.round(avg * shiftsLeft);
+
+    return {
+      goal: goal, saved: savedNow, left: left,
+      daysLeft: daysLeft, pw: pw, shiftsLeft: shiftsLeft,
+      n: n, mineTotal: mineTotal, avg: avg,
+      needPerShift: needPerShift, shiftsNeeded: shiftsNeeded,
+      finish: finish, finishDays: finishDays, deadline: dl,
+      verdict: verdict, deficitShifts: deficitShifts,
+      deficitMoney: deficitMoney, extraPerShift: extraPerShift,
+      projected: projected
+    };
+  }
+
   function stats() {
     var list = state.entries.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
     var saved = num(state.start), duoTotal = 0, friendTotal = 0, best = null, zeros = 0;
@@ -332,21 +437,28 @@
     var left = Math.max(0, goal - saved);
     var pct = clamp(saved / goal * 100, 0, 100);
 
-    var deadline = fromISO(state.deadline);
-    var daysLeft = Math.max(0, daysBetween(today(), deadline));
-    var pw = clamp(num(state.shiftsPerWeek) || 1, 1, 7);
-    var shiftsLeft = Math.max(0, Math.floor(daysLeft / 7 * pw));
-    var norm = shiftsLeft > 0 ? left / shiftsLeft : left;
-    var normDuo = norm + (state.mode === 'duo' ? (state.cutType === 'percent' ? 0 : num(state.cut)) : 0);
-
     var n = list.length;
     var avgMine = n ? (entriesSum - num(state.start)) / n : 0;
     var avgDuo = n ? duoTotal / n : 0;
 
-    var shiftsNeeded = avgMine > 0 ? Math.ceil(left / avgMine) : 0;
-    var weeksNeeded = avgMine > 0 ? shiftsNeeded / pw : 0;
-    var finish = avgMine > 0 && left > 0 ? new Date(today().getTime() + Math.round(weeksNeeded * 7) * 864e5) : (left <= 0 ? today() : null);
-    var onTrack = finish ? finish <= deadline : null;
+    /* все прогнозные числа считает одна функция — чтобы окно
+       «как считается» показывало ровно то же самое */
+    var f = forecast({
+      goal: goal, saved: saved, left: left,
+      n: n, mineTotal: entriesSum - num(state.start)
+    });
+
+    var deadline = f.deadline;
+    var daysLeft = f.daysLeft;
+    var pw = f.pw;
+    var shiftsLeft = f.shiftsLeft;
+    var norm = f.needPerShift;
+    var normDuo = norm + (state.mode === 'duo' ? (state.cutType === 'percent' ? 0 : num(state.cut)) : 0);
+    var shiftsNeeded = f.shiftsNeeded == null ? 0 : f.shiftsNeeded;
+    var finish = f.finish;
+    var onTrack = (f.verdict === 'done' || f.verdict === 'ok') ? true
+      : (f.verdict === 'behind' || f.verdict === 'late') ? false
+      : null;
 
     var now = today();
     var monthKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
@@ -397,12 +509,448 @@
       daysLeft: daysLeft, shiftsLeft: shiftsLeft, norm: norm, normDuo: normDuo,
       avgMine: avgMine, avgDuo: avgDuo, shiftsNeeded: shiftsNeeded,
       finish: finish, onTrack: onTrack, deadline: deadline,
+      /* полный разбор прогноза — для окна «как считается» */
+      forecast: f,
       monthSum: monthSum, weekSum: weekSum,
       weekShifts: weekShifts, weekEarned: weekEarned, weekPlan: weekPlan,
       weekPct: weekPct, prevWeekEarned: prevWeekEarned,
       streak: streak, bestWeek: bestWeek, bestWeekKey: bestWeekKey,
       hasEntryToday: !!state.entries.some(function (e) { return e.date === iso(now); })
     };
+  }
+
+  /* ============================================================
+     «КАК СЧИТАЕТСЯ»
+     Каждое число в приложении можно раскрыть: откуда оно взялось.
+     Шаги строятся из тех же самых значений, что и на экране,
+     поэтому объяснение всегда совпадает с цифрой.
+     ============================================================ */
+
+  function fmtN(n) { return nf.format(Math.round(num(n))); }
+  function fmtM(n) { return money(n); }
+  function fmtPct(n) { return Math.round(num(n) * 10) / 10 + '%'; }
+
+  function step(label, formula, value) {
+    return { label: label, formula: formula, value: value };
+  }
+
+  /* собираем объяснение по ключу метрики */
+  function explainData(key) {
+    var s = stats();
+    var f = s.forecast;
+    var st = state;
+    var pw = f.pw;
+
+    function ratio(a, b) { return b > 0 ? a / b : 0; }
+
+    if (key === 'saved') {
+      var inJournal = s.entriesSum;
+      var fromOrders = s.shiftSum;
+      return {
+        title: 'Накоплено',
+        intro: 'Сколько денег уже отложено к цели.',
+        steps: [
+          step('Смены в журнале', 'сумма твоих долей по всем сменам', fmtM(inJournal - num(st.start))),
+          step('Начальная сумма', 'что было отложено до приложения', fmtM(num(st.start))),
+          step('Закрытые заказы', 'выданы, но ещё не вошли в смену', fmtM(fromOrders)),
+          step('Снятия из копилки', 'то, что ты забрал (раздел «Расходы»)', '−' + fmtM(s.withdrawn)),
+          step('Итого накоплено', fmtN(inJournal - num(st.start)) + ' + ' + fmtN(num(st.start)) +
+            ' + ' + fmtN(fromOrders) + ' − ' + fmtN(s.withdrawn), fmtM(s.saved))
+        ],
+        result: { label: 'Накоплено', value: fmtM(s.saved) },
+        note: 'Снятие не уводит в минус: если забрать больше, чем накоплено, накопленное станет 0.'
+      };
+    }
+
+    if (key === 'left') {
+      return {
+        title: 'Осталось накопить',
+        intro: 'Сколько ещё нужно отложить, чтобы закрыть цель.',
+        steps: [
+          step('Цель', 'из настроек', fmtM(f.goal)),
+          step('Уже накоплено', 'смены + закрытые заказы − снятия', fmtM(f.saved)),
+          step('Осталось', fmtN(f.goal) + ' − ' + fmtN(f.saved), fmtM(f.left))
+        ],
+        result: { label: 'Осталось накопить', value: fmtM(f.left) },
+        note: f.left <= 0 ? 'Цель уже закрыта — можно поставить новую в настройках.' : ''
+      };
+    }
+
+    if (key === 'pct') {
+      return {
+        title: 'Прогресс к цели',
+        intro: 'Какая часть пути уже пройдена.',
+        steps: [
+          step('Накоплено', 'текущая сумма', fmtM(f.saved)),
+          step('Цель', 'из настроек', fmtM(f.goal)),
+          step('Прогресс', fmtN(f.saved) + ' / ' + fmtN(f.goal) + ' × 100', Math.round(f.saved / f.goal * 100) + '%')
+        ],
+        result: { label: 'Пройдено пути', value: Math.round(f.saved / f.goal * 100) + '%' },
+        note: 'Кольцо на главной показывает этот же процент.'
+      };
+    }
+
+    if (key === 'avg') {
+      return {
+        title: 'Средний заработок за смену',
+        intro: 'Сколько в среднем остаётся тебе за одну смену.',
+        steps: [
+          step('Смен в журнале', 'все смены, включая нулевые', fmtN(f.n)),
+          step('Сумма твоих долей', 'по всем сменам', fmtM(f.mineTotal)),
+          step('Средний', fmtN(f.mineTotal) + ' / ' + fmtN(f.n), fmtM(f.avg))
+        ],
+        result: { label: 'Средний за смену', value: fmtM(f.avg) },
+        note: 'Считаются только смены из журнала. Заказы, закрытые сегодня, но ещё не сведённые в смену, в средний не входят — они прибавятся, когда закроешь смену.'
+      };
+    }
+
+    if (key === 'norm') {
+      return {
+        title: 'Норма за смену',
+        intro: 'Сколько нужно делать за смену, чтобы успеть ровно к дедлайну.',
+        steps: [
+          step('Осталось накопить', 'цель минус накоплено', fmtM(f.left)),
+          step('Смен до дедлайна', f.daysLeft + ' дн × ' + pw + ' смен в неделю / 7', fmtN(f.shiftsLeft)),
+          step('Норма', fmtN(f.left) + ' / ' + fmtN(f.shiftsLeft), fmtM(f.needPerShift))
+        ],
+        result: { label: 'Нужно за смену', value: fmtM(f.needPerShift) },
+        note: 'Это средний минимум. Если делать больше — закроешь цель раньше дедлайна.'
+      };
+    }
+
+    if (key === 'shiftsLeft') {
+      return {
+        title: 'Смен осталось',
+        intro: 'Сколько смен ты успеешь сделать до дедлайна.',
+        steps: [
+          step('Сегодня', humanDate(iso(today())), ''),
+          step('Дедлайн', humanDate(st.deadline), fmtN(f.daysLeft) + ' дн'),
+          step('Смен в неделю', 'из настроек', String(pw)),
+          step('Смен осталось', fmtN(f.daysLeft) + ' × ' + pw + ' / 7', fmtN(f.shiftsLeft))
+        ],
+        result: { label: 'Смен до дедлайна', value: fmtN(f.shiftsLeft) },
+        note: 'Поменять «смен в неделю» можно в настройках — от этого зависят норма и прогноз.'
+      };
+    }
+
+    if (key === 'finish') {
+      if (f.left <= 0) {
+        return {
+          title: 'Прогноз финиша',
+          intro: 'Цель уже закрыта.',
+          steps: [step('Накоплено', 'больше или равно цели', fmtM(f.saved))],
+          result: { label: 'Финиш', value: 'сегодня' },
+          note: 'Можно поставить новую цель в настройках.'
+        };
+      }
+      if (f.verdict === 'nodata') {
+        return {
+          title: 'Прогноз финиша',
+          intro: 'Пока не по чему прогнозировать.',
+          steps: [step('Смен в журнале', 'нужна хотя бы одна', fmtN(f.n))],
+          result: { label: 'Прогноз', value: '—' },
+          note: 'Добавь первую смену — и появится прогноз.'
+        };
+      }
+      return {
+        title: 'Прогноз финиша',
+        intro: 'Когда закроешь цель, если средний заработок не изменится.',
+        steps: [
+          step('Осталось накопить', 'цель минус накоплено', fmtM(f.left)),
+          step('Средний за смену', 'по журналу смен', fmtM(f.avg)),
+          step('Смен нужно', fmtN(f.left) + ' / ' + fmtN(f.avg) + ' (вверх)', fmtN(f.shiftsNeeded)),
+          step('Дней нужно', fmtN(f.shiftsNeeded) + ' × 7 / ' + pw, fmtN(f.finishDays)),
+          step('Финиш', 'сегодня + ' + fmtN(f.finishDays) + ' дн', humanDate(iso(f.finish)))
+        ],
+        result: { label: 'Прогноз финиша', value: humanDate(iso(f.finish)) },
+        note: 'Дедлайн — ' + humanDate(st.deadline) + '. ' +
+          (f.verdict === 'ok'
+            ? 'Прогноз раньше дедлайна — успеваешь.'
+            : 'Прогноз позже дедлайна — не успеваешь на ' + fmtN(f.deficitShifts) + ' смен.')
+      };
+    }
+
+    if (key === 'onTrack') {
+      if (f.verdict === 'done') {
+        return {
+          title: 'Успеваешь к дедлайну?',
+          intro: 'Цель уже закрыта — успел.',
+          steps: [step('Накоплено', 'цель достигнута', fmtM(f.saved))],
+          result: { label: 'Результат', value: 'успеваешь' },
+          note: ''
+        };
+      }
+      if (f.verdict === 'nodata') {
+        return {
+          title: 'Успеваешь к дедлайну?',
+          intro: 'Недостаточно данных для ответа.',
+          steps: [step('Смен в журнале', 'нужна хотя бы одна', fmtN(f.n))],
+          result: { label: 'Результат', value: 'не знаю' },
+          note: 'Добавь смену — появится точный ответ.'
+        };
+      }
+      var ok = f.verdict === 'ok';
+      var steps = [
+        step('Дедлайн', humanDate(st.deadline), fmtN(f.daysLeft) + ' дн'),
+        step('Смен успеешь', fmtN(f.daysLeft) + ' × ' + pw + ' / 7', fmtN(f.shiftsLeft)),
+        step('Смен нужно', fmtN(f.left) + ' / ' + fmtN(f.avg) + ' (вверх)', fmtN(f.shiftsNeeded)),
+        step('Сравнение', fmtN(f.shiftsNeeded) + (ok ? ' ≤ ' : ' > ') + fmtN(f.shiftsLeft),
+          ok ? 'успеваешь' : 'не успеваешь')
+      ];
+      if (!ok) {
+        steps.push(step('Не хватает смен', fmtN(f.shiftsNeeded) + ' − ' + fmtN(f.shiftsLeft), fmtN(f.deficitShifts)));
+        steps.push(step('Не хватает денег', 'при текущем темпе', fmtM(f.deficitMoney)));
+        steps.push(step('Нужно за смену', fmtM(f.needPerShift) + ' вместо ' + fmtM(f.avg),
+          '+' + fmtM(f.extraPerShift)));
+      }
+      return {
+        title: 'Успеваешь к дедлайну?',
+        intro: 'Сравниваем, сколько смен нужно, и сколько ты успеешь сделать до дедлайна.',
+        steps: steps,
+        result: { label: 'Результат', value: ok ? 'успеваешь' : 'не успеваешь', bad: !ok },
+        note: ok
+          ? 'При среднем ' + fmtM(f.avg) + ' за смену цель закроется примерно ' + humanDate(iso(f.finish)) + ' — раньше дедлайна.'
+          : 'Чтобы успеть, нужно поднять средний заработок за смену до ' + fmtM(f.needPerShift) + ' (сейчас ' + fmtM(f.avg) + ').'
+      };
+    }
+
+    if (key === 'ordersDone') {
+      return {
+        title: 'Заказы закрыли',
+        intro: 'Сколько заказов ты уже выдал и сколько они принесли.',
+        steps: [
+          step('Закрытых заказов', 'из всех заказов', s.ordersDoneCount + ' из ' + (s.ordersDoneCount + s.ordersActiveCount)),
+          step('Сумма доставки', 'по закрытым заказам', fmtM(s.ordersDoneSum)),
+          step('Ещё не в смене', 'закрыты, но смена не закрыта', fmtM(s.shiftSum))
+        ],
+        result: { label: 'Заработано на заказах', value: fmtM(s.ordersDoneSum) },
+        note: 'Заказ считается закрытым, когда ты нажал «Закрыть заказ». Сумма идёт в накопления сразу.'
+      };
+    }
+
+    if (key === 'friend') {
+      var cutMode = st.cutType === 'percent'
+        ? 'процент от смены (' + num(st.cutPercent) + '%)'
+        : 'фиксированная сумма (' + fmtM(st.cut) + ')';
+      return {
+        title: 'Друг забрал',
+        intro: 'Сколько из общего заработка ушло другу в режиме «Дуо».',
+        steps: [
+          step('Общий заработок', 'сумма всех смен вдвоём', fmtM(s.duoTotal)),
+          step('Твоя доля', 'что осталось тебе', fmtM(s.mineTotal)),
+          step('Друг забрал', fmtN(s.duoTotal) + ' − ' + fmtN(s.mineTotal), fmtM(s.friendTotal)),
+          step('Как делите', 'из настроек', cutMode)
+        ],
+        result: { label: 'Друг забрал', value: fmtM(s.friendTotal) },
+        note: st.mode === 'solo'
+          ? 'Сейчас режим «Соло» — друг ничего не забирает.'
+          : 'В режиме «Дуо» друг забирает ' + cutMode + '.'
+      };
+    }
+
+    if (key === 'best') {
+      return {
+        title: 'Лучшая смена',
+        intro: 'Самая удачная смена по твоей доле.',
+        steps: [
+          step('Как считаем', 'максимум твоей доли среди смен', ''),
+          step('Смен просмотрено', 'все смены в журнале', fmtN(f.n)),
+          step('Лучшая', s.best ? humanDate(s.best.date) : 'ещё нет данных', s.best ? fmtM(s.best.mine) : '—')
+        ],
+        result: { label: 'Лучшая смена', value: s.best ? fmtM(s.best.mine) : '—' },
+        note: 'Сравниваются только твои доли — то, что осталось после вычета другу.'
+      };
+    }
+
+    if (key === 'week') {
+      var ws = weekStart(today());
+      var we = new Date(ws.getTime() + 6 * 864e5);
+      var weekAvg = s.weekShifts > 0 ? s.weekEarned / s.weekShifts : 0;
+      return {
+        title: 'Эта неделя',
+        intro: 'Смены с понедельника по сегодня.',
+        steps: [
+          step('Неделя', 'Пн–Вс', humanDate(iso(ws)).replace(' ' + ws.getFullYear(), '') + ' — ' + humanDate(iso(we))),
+          step('Смен сделано', 'из плана в настройках', s.weekShifts + ' из ' + s.weekPlan),
+          step('Заработано', 'твоя доля за неделю', fmtM(s.weekEarned)),
+          step('Среднее за смену', fmtN(s.weekEarned) + ' / ' + fmtN(s.weekShifts), fmtM(weekAvg))
+        ],
+        result: { label: 'Заработано за неделю', value: fmtM(s.weekEarned) },
+        note: 'План «смен в неделю» меняется в настройках. Прошлая неделя: ' + fmtM(s.prevWeekEarned) + '.'
+      };
+    }
+
+    if (key === 'streak') {
+      return {
+        title: 'Серия',
+        intro: 'Сколько смен подряд ты не уходишь с нулём.',
+        steps: [
+          step('Как считаем', 'идём с последней смены назад, пока доля больше 0', ''),
+          step('Смен подряд с результатом', 'сейчас', fmtN(s.streak)),
+          step('Всего смен', 'в журнале', fmtN(f.n))
+        ],
+        result: { label: 'Серия', value: fmtN(s.streak) },
+        note: s.zeros ? 'Нулевых смен за всё время: ' + s.zeros + '.' : 'Нулевых смен нет — отличный темп.'
+      };
+    }
+
+    if (key === 'plan') {
+      var days = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+      var planSteps = (st.plan || []).map(function (n2, i) {
+        return step(days[i], n2 + ' × ' + fmtM(st.rate), fmtM(num(n2) * num(st.rate)));
+      });
+      var totalOrders = (st.plan || []).reduce(function (a, x) { return a + num(x); }, 0);
+      return {
+        title: 'План по дням недели',
+        intro: 'Сколько заказов в какой день ты планируешь.',
+        steps: planSteps.concat([
+          step('Заказов в неделю', 'сумма по дням', fmtN(totalOrders)),
+          step('Доход в неделю', fmtN(totalOrders) + ' × ' + fmtM(st.rate), fmtM(totalOrders * num(st.rate)))
+        ]),
+        result: { label: 'План на неделю', value: fmtM(totalOrders * num(st.rate)) },
+        note: 'Ставка за заказ — ' + fmtM(st.rate) + '. Меняется в настройках.'
+      };
+    }
+
+    if (key === 'debt') {
+      var parts = state.orders.map(function (o) {
+        var d = orderDebt(o);
+        return d > 0 ? { o: o, d: d } : null;
+      }).filter(Boolean);
+      var debtSteps = parts.slice(0, 8).map(function (x) {
+        return step('Заказ ' + (x.o.number ? '№ ' + x.o.number : '—'),
+          x.o.paid === 'partial' ? 'не полностью оплачен' : 'не оплачен',
+          fmtM(x.d));
+      });
+      if (!debtSteps.length) debtSteps = [step('Долгов нет', 'все заказы оплачены', fmtM(0))];
+      return {
+        title: 'Долги клиентов',
+        intro: 'Сколько денег тебе ещё должны по заказам.',
+        steps: debtSteps,
+        result: { label: 'Должны', value: fmtM(totalDebt()) },
+        note: '«Не оплачен» — должны всю сумму заказа. «Не полностью» — только остаток. «Оплачен» — 0.'
+      };
+    }
+
+    if (key === 'goal') {
+      return {
+        title: 'Цель',
+        intro: 'Сумма, которую ты копишь.',
+        steps: [
+          step('Цель', 'из настроек', fmtM(f.goal)),
+          step('Дедлайн', 'к какой дате', humanDate(st.deadline)),
+          step('Дней осталось', 'до дедлайна', fmtN(f.daysLeft))
+        ],
+        result: { label: 'Цель', value: fmtM(f.goal) },
+        note: 'Цель и дедлайн меняются в настройках.'
+      };
+    }
+
+    if (key === 'calcOrders' || key === 'calcDays' || key === 'calcFinish' || key === 'calcDay') {
+      var c = calcData();
+      var rateTxt = fmtM(c.rate);
+      var perDayTxt = fmtM(c.perDaySum);
+
+      if (key === 'calcDay') {
+        return {
+          title: 'Заработаешь за день',
+          intro: 'Сколько выходит за один день работы.',
+          steps: [
+            step('Ставка за заказ', 'из калькулятора', rateTxt),
+            step('Заказов в день', 'из калькулятора', String(c.perDay)),
+            step('За день', c.perDay + ' × ' + rateTxt, perDayTxt)
+          ],
+          result: { label: 'За день', value: perDayTxt },
+          note: 'В дуо друг забирает ' + fmtM(st.cut) + ' за смену — тебе останется меньше.'
+        };
+      }
+      if (key === 'calcOrders') {
+        return {
+          title: 'Заказов до цели',
+          intro: 'Сколько заказов осталось сделать.',
+          steps: [
+            step('Осталось накопить', 'цель минус накоплено', fmtM(c.s.left)),
+            step('Ставка за заказ', 'из калькулятора', rateTxt),
+            step('Заказов нужно', fmtN(c.s.left) + ' / ' + fmtN(c.rate) + ' (вверх)', String(c.ordersNeeded))
+          ],
+          result: { label: 'Заказов до цели', value: String(c.ordersNeeded) },
+          note: 'Считается по ставке за заказ, без учёта чаевых.'
+        };
+      }
+      if (key === 'calcDays') {
+        return {
+          title: 'Дней работы',
+          intro: 'Сколько дней придётся работать.',
+          steps: [
+            step('Заказов до цели', 'осталось / ставка', String(c.ordersNeeded)),
+            step('Заказов в день', 'из калькулятора', String(c.perDay)),
+            step('Дней нужно', fmtN(c.ordersNeeded) + ' / ' + fmtN(c.perDay) + ' (вверх)', String(c.daysNeeded))
+          ],
+          result: { label: 'Дней работы', value: String(c.daysNeeded) },
+          note: 'Если работать без выходных по ' + c.perDay + ' ' +
+            plural(c.perDay, 'заказу', 'заказа', 'заказов') + ' в день.'
+        };
+      }
+      return {
+        title: 'Дата финиша',
+        intro: 'Когда закроешь цель при этом темпе.',
+        steps: [
+          step('Дней работы', 'из калькулятора', String(c.daysNeeded)),
+          step('Сегодня', '', humanDate(iso(today()))),
+          step('Финиш', 'сегодня + ' + fmtN(c.daysNeeded) + ' дн',
+            c.daysNeeded > 0 ? humanDate(iso(c.finish)) : 'цель уже закрыта'),
+          step('Дедлайн', 'из настроек', humanDate(st.deadline))
+        ],
+        result: { label: 'Финиш', value: c.daysNeeded > 0 ? humanDate(iso(c.finish)) : 'Готово', bad: !c.finshOk && c.daysNeeded > 0 },
+        note: c.daysNeeded > 0
+          ? (c.finshOk
+              ? 'Успеваешь к дедлайну.'
+              : 'Позже дедлайна — нужно больше заказов в день или выше ставка.')
+          : 'Цель уже закрыта.'
+      };
+    }
+
+    return null;
+  }
+
+  function openExplain(key) {
+    var d = explainData(key);
+    if (!d) return;
+
+    var stepsHTML = d.steps.map(function (st) {
+      return '<div class="calc-row">' +
+        '<span class="calc-label">' + esc(st.label) + '</span>' +
+        (st.formula ? '<span class="calc-formula">' + esc(st.formula) + '</span>' : '') +
+        (st.value ? '<b class="calc-val">' + esc(st.value) + '</b>' : '') +
+      '</div>';
+    }).join('');
+
+    modalRoot.innerHTML = '<div class="modal explain-modal" role="dialog" aria-modal="true" aria-labelledby="expTitle">' +
+      '<div class="modal-head">' +
+        '<div><h3 id="expTitle">Как считается</h3><p>' + esc(d.title) + '</p></div>' +
+        '<button class="icon-btn" data-close aria-label="Закрыть">' + icon('x') + '</button>' +
+      '</div>' +
+      (d.intro ? '<div class="exp-intro">' + esc(d.intro) + '</div>' : '') +
+      '<div class="calc-list">' + stepsHTML + '</div>' +
+      '<div class="calc-result' + (d.result.bad ? ' bad' : '') + '">' +
+        '<span>' + esc(d.result.label) + '</span>' +
+        '<b>' + esc(d.result.value) + '</b>' +
+      '</div>' +
+      (d.note ? '<div class="set-note">' + d.note + '</div>' : '') +
+      '<div class="modal-actions">' +
+        '<button class="btn primary" data-close>Понятно</button>' +
+      '</div>' +
+    '</div>';
+
+    modalRoot.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  /* маленькая кнопка «как считается» */
+  function infoBtn(key, title) {
+    return '<button type="button" class="info-btn" data-info="' + esc(key) + '" ' +
+      'aria-label="Как считается" title="' + esc(title || 'Как это считается') + '">' +
+      icon('info') + '</button>';
   }
 
   /* ---------- тосты ---------- */
@@ -606,19 +1154,29 @@
     /* HERO */
     html += '<section class="card hero">' +
       '<div class="hero-main">' +
-        '<span class="eyebrow">' + icon('target') + 'Цель · ' + money(s.goal) + '</span>' +
+        '<span class="eyebrow">' + icon('target') + 'Цель · ' + money(s.goal) +
+          infoBtn('goal', 'Как считается цель') + '</span>' +
         '<div class="hero-num">' + money(s.saved) + '</div>' +
         '<div class="hero-sub">' + (s.left > 0
-          ? 'Осталось накопить <b>' + money(s.left) + '</b>'
+          ? 'Осталось накопить <b>' + money(s.left) + '</b>' + infoBtn('left', 'Как считается остаток')
           : 'Цель закрыта — можно ставить новую') + '</div>' +
         '<div class="progress"><span style="width:' + s.pct.toFixed(2) + '%"></span></div>' +
         '<div class="pills">' +
-          '<span class="pill accent">' + icon('calendar') + 'до <b>' + humanDate(state.deadline) + '</b></span>' +
-          '<span class="pill">' + icon('clock') + '<b>' + s.shiftsLeft + '</b>&nbsp;' + plural(s.shiftsLeft, 'смена', 'смены', 'смен') + ' осталось</span>' +
-          '<span class="pill">' + icon('trend') + 'норма <b>' + money(s.norm) + '</b>/смена</span>' +
-          (s.onTrack === null ? '' : s.onTrack
-            ? '<span class="pill green">' + icon('check') + 'идёшь по графику</span>'
-            : '<span class="pill red">' + icon('alert') + 'отстаёшь от графика</span>') +
+          '<button type="button" class="pill pill-btn" data-info="shiftsLeft" title="Как считается">' +
+            icon('calendar') + 'до <b>' + humanDate(state.deadline) + '</b>' + icon('info') + '</button>' +
+          '<button type="button" class="pill pill-btn" data-info="shiftsLeft" title="Как считается">' +
+            icon('clock') + '<b>' + s.shiftsLeft + '</b>&nbsp;' + plural(s.shiftsLeft, 'смена', 'смены', 'смен') + ' осталось' +
+            icon('info') + '</button>' +
+          '<button type="button" class="pill pill-btn" data-info="norm" title="Как считается">' +
+            icon('trend') + 'норма <b>' + money(s.norm) + '</b>/смена' + icon('info') + '</button>' +
+          (s.onTrack === null
+            ? '<button type="button" class="pill pill-btn" data-info="onTrack" title="Как считается">' +
+                icon('alert') + 'мало данных для прогноза' + icon('info') + '</button>'
+            : s.onTrack
+              ? '<button type="button" class="pill green pill-btn" data-info="onTrack" title="Как считается">' +
+                  icon('check') + 'идёшь по графику' + icon('info') + '</button>'
+              : '<button type="button" class="pill red pill-btn" data-info="onTrack" title="Как считается">' +
+                  icon('alert') + 'отстаёшь от графика' + icon('info') + '</button>') +
           (totalDebt() > 0
             ? '<button type="button" class="pill red pill-btn" data-act="goto-debt">' +
                 icon('debt') + 'должны <b>' + money(totalDebt()) + '</b></button>'
@@ -637,12 +1195,12 @@
     /* KPI */
     var kpis = [
       {
-        icon: 'wallet', tone: 't-orange', label: 'Осталось накопить',
+        icon: 'wallet', tone: 't-orange', label: 'Осталось накопить', info: 'left',
         val: money(s.left), small: true,
         sub: s.left > 0 ? 'это ' + Math.round(leftPct) + '% пути' : 'цель достигнута'
       },
       {
-        icon: 'package', tone: 't-green', label: 'Заказы закрыли',
+        icon: 'package', tone: 't-green', label: 'Заказы закрыли', info: 'ordersDone',
         val: money(s.ordersDoneSum), small: true,
         sub: s.ordersDoneCount
           ? s.ordersDoneCount + ' ' + plural(s.ordersDoneCount, 'заказ', 'заказа', 'заказов') + ' из ' + (s.ordersDoneCount + s.ordersActiveCount) +
@@ -650,37 +1208,37 @@
           : 'выполни заказ — сумма придёт сюда'
       },
       {
-        icon: 'trend', tone: 't-cyan', label: 'Средний за смену',
+        icon: 'trend', tone: 't-cyan', label: 'Средний за смену', info: 'avg',
         val: money(s.avgMine), small: true,
         sub: 'за ' + s.n + ' ' + plural(s.n, 'смену', 'смены', 'смен') + ' · вдвоём ' + moneyShort(s.avgDuo)
       },
       {
-        icon: 'target', tone: 't-cyan', label: 'Норма за смену',
+        icon: 'target', tone: 't-cyan', label: 'Норма за смену', info: 'norm',
         val: money(s.norm), small: true,
         sub: 'нужно, чтобы успеть к сроку' + (state.mode === 'duo' ? ' · вдвоём ' + moneyShort(s.normDuo) : '')
       },
       {
-        icon: 'users', tone: 't-violet', label: 'Друг забрал',
+        icon: 'users', tone: 't-violet', label: 'Друг забрал', info: 'friend',
         val: money(s.friendTotal), small: true,
         sub: 'из ' + moneyShort(s.duoTotal) + ' общего заработка'
       },
       {
-        icon: 'clock', tone: 't-cyan', label: 'Смен осталось',
+        icon: 'clock', tone: 't-cyan', label: 'Смен осталось', info: 'shiftsLeft',
         val: String(s.shiftsLeft),
         sub: s.daysLeft + ' ' + plural(s.daysLeft, 'день', 'дня', 'дней') + ' до дедлайна'
       },
       {
-        icon: 'check', tone: 't-green', label: 'Смен сделано',
+        icon: 'check', tone: 't-green', label: 'Смен сделано', info: 'streak',
         val: String(s.n),
         sub: s.zeros ? s.zeros + ' ' + plural(s.zeros, 'нулевая', 'нулевые', 'нулевых') : 'все с результатом'
       },
       {
-        icon: 'trophy', tone: 't-orange', label: 'Лучшая смена',
+        icon: 'trophy', tone: 't-orange', label: 'Лучшая смена', info: 'best',
         val: s.best ? money(s.best.mine) : '—', small: true,
         sub: s.best ? humanDate(s.best.date) : 'ещё нет данных'
       },
       {
-        icon: 'sparkles', tone: 't-violet', label: 'Прогноз финиша',
+        icon: 'sparkles', tone: 't-violet', label: 'Прогноз финиша', info: 'finish',
         val: s.finish ? (s.left <= 0 ? 'Готово' : humanDate(iso(s.finish)).replace(' ' + s.finish.getFullYear(), '')) : '—',
         sub: s.left <= 0 ? 'цель закрыта' : (s.avgMine > 0 ? '≈ ' + s.shiftsNeeded + ' ' + plural(s.shiftsNeeded, 'смена', 'смены', 'смен') : 'добавь первую смену')
       }
@@ -688,7 +1246,10 @@
 
     html += '<section class="kpis">' + kpis.map(function (k) {
       return '<article class="kpi">' +
-        '<div class="kpi-top"><span class="kpi-ico ' + k.tone + '">' + icon(k.icon) + '</span></div>' +
+        '<div class="kpi-top">' +
+          '<span class="kpi-ico ' + k.tone + '">' + icon(k.icon) + '</span>' +
+          (k.info ? infoBtn(k.info, 'Как считается «' + k.label + '»') : '') +
+        '</div>' +
         '<div class="kpi-label">' + esc(k.label) + '</div>' +
         '<div class="kpi-val' + (k.small ? ' small' : '') + '">' + k.val + '</div>' +
         '<div class="kpi-sub">' + k.sub + '</div>' +
@@ -713,8 +1274,10 @@
         '<div><h2>Эта неделя</h2><p>Пн–Вс · план ' + s.weekPlan + ' ' + plural(s.weekPlan, 'смена', 'смены', 'смен') + '</p></div>' +
         '<div class="head-actions">' +
           (s.streak >= 2
-            ? '<span class="pill accent">' + icon('flame') + 'серия <b>' + s.streak + '</b></span>'
+            ? '<button type="button" class="pill accent pill-btn" data-info="streak" title="Как считается">' +
+                icon('flame') + 'серия <b>' + s.streak + '</b></button>'
             : '') +
+          infoBtn('week', 'Как считается «Эта неделя»') +
         '</div>' +
       '</div>' +
       '<div class="week-top">' +
@@ -733,7 +1296,9 @@
     '</section>';
 
     var duoCard = '<section class="card">' +
-      '<div class="card-head"><div><h2>Дуо-режим</h2><p>Как делится заработок</p></div></div>' +
+      '<div class="card-head"><div><h2>Дуо-режим</h2><p>Как делится заработок</p></div>' +
+        '<div class="head-actions">' + infoBtn('friend', 'Как делится заработок') + '</div>' +
+      '</div>' +
       (s.duoTotal > 0
         ? '<div class="split-bar">' +
             '<span class="mine" style="width:' + minePct.toFixed(1) + '%"></span>' +
@@ -862,14 +1427,14 @@
 
     return '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="График накоплений">' +
       '<defs><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">' +
-        '<stop offset="0" stop-color="#ffb020" stop-opacity=".30"/>' +
-        '<stop offset="1" stop-color="#ffb020" stop-opacity="0"/>' +
+        '<stop offset="0" stop-color="var(--accent-2)" stop-opacity=".30"/>' +
+        '<stop offset="1" stop-color="var(--accent-2)" stop-opacity="0"/>' +
       '</linearGradient></defs>' +
       grid + goalLine +
       '<path class="area" d="' + area + '"/>' +
       '<path class="line" d="' + line + '"/>' +
       dots +
-      '<circle cx="' + X(last.t).toFixed(1) + '" cy="' + Y(last.v).toFixed(1) + '" r="5" fill="#ffb020" opacity=".25"/>' +
+      '<circle cx="' + X(last.t).toFixed(1) + '" cy="' + Y(last.v).toFixed(1) + '" r="5" fill="var(--accent-2)" opacity=".25"/>' +
       labels +
     '</svg></div>';
   }
@@ -980,13 +1545,17 @@
           '<div class="search">' + icon('search') +
             '<input type="search" id="jSearch" placeholder="Поиск по журналу" value="' + esc(ui.query) + '">' +
           '</div>' +
+          infoBtn('saved', 'Как считается «тебе»') +
           '<button class="btn primary" data-act="add">' + icon('plus') + 'Добавить</button>' +
         '</div>' +
       '</div>' +
       '<div class="jsum">' +
-        '<span class="pill green">' + icon('wallet') + 'тебе <b>' + money(s.saved) + '</b></span>' +
-        '<span class="pill">' + icon('coins') + 'всего вдвоём <b>' + money(s.duoTotal) + '</b></span>' +
-        '<span class="pill accent">' + icon('users') + 'другу <b>' + money(s.friendTotal) + '</b></span>' +
+        '<button type="button" class="pill green pill-btn" data-info="saved" title="Как считается">' +
+          icon('wallet') + 'тебе <b>' + money(s.saved) + '</b>' + icon('info') + '</button>' +
+        '<button type="button" class="pill pill-btn" data-info="friend" title="Как считается">' +
+          icon('coins') + 'всего вдвоём <b>' + money(s.duoTotal) + '</b>' + icon('info') + '</button>' +
+        '<button type="button" class="pill accent pill-btn" data-info="friend" title="Как считается">' +
+          icon('users') + 'другу <b>' + money(s.friendTotal) + '</b>' + icon('info') + '</button>' +
         '<span class="pill">' + icon('journal') + '<b>' + s.n + '</b>&nbsp;' + plural(s.n, 'запись', 'записи', 'записей') + '</span>' +
       '</div>';
 
@@ -1292,16 +1861,16 @@
   }
 
   function calcKpisHTML(c) {    return kpiCard('package', 't-orange', 'Заказов до цели',
-        String(c.ordersNeeded), 'по ' + money(c.rate) + ' за штуку') +
+        String(c.ordersNeeded), 'по ' + money(c.rate) + ' за штуку', false, 'calcOrders') +
       kpiCard('clock', 't-cyan', 'Дней работы',
-        String(c.daysNeeded), 'по ' + c.perDay + ' ' + plural(c.perDay, 'заказу', 'заказа', 'заказов') + ' в день') +
+        String(c.daysNeeded), 'по ' + c.perDay + ' ' + plural(c.perDay, 'заказу', 'заказа', 'заказов') + ' в день', false, 'calcDays') +
       kpiCard('calendar', 't-green', 'Дата финиша',
         c.daysNeeded > 0 ? humanDate(iso(c.finish)) : 'Готово',
         c.daysNeeded > 0
           ? (c.finshOk ? 'успеваешь к дедлайну' : 'позже дедлайна ' + humanDate(state.deadline))
-          : 'цель уже закрыта', true) +
+          : 'цель уже закрыта', true, 'calcFinish') +
       kpiCard('wallet', 't-violet', 'Заработаешь за день',
-        money(c.perDaySum), c.perDay + ' ' + plural(c.perDay, 'заказ', 'заказа', 'заказов') + ' × ' + money(c.rate), true);
+        money(c.perDaySum), c.perDay + ' ' + plural(c.perDay, 'заказ', 'заказа', 'заказов') + ' × ' + money(c.rate), true, 'calcDay');
   }
 
   function calcOutHTML(c) {
@@ -1326,9 +1895,12 @@
     '<div class="calc-status ' + (c.overGoal >= 0 ? 'good' : 'warn') + '">' + status + '</div>';
   }
 
-  function kpiCard(ico, tone, label, val, sub, small) {
+  function kpiCard(ico, tone, label, val, sub, small, info) {
     return '<article class="kpi">' +
-      '<div class="kpi-top"><span class="kpi-ico ' + tone + '">' + icon(ico) + '</span></div>' +
+      '<div class="kpi-top">' +
+        '<span class="kpi-ico ' + tone + '">' + icon(ico) + '</span>' +
+        (info ? infoBtn(info, 'Как считается «' + label + '»') : '') +
+      '</div>' +
       '<div class="kpi-label">' + esc(label) + '</div>' +
       '<div class="kpi-val' + (small ? ' small' : '') + '">' + val + '</div>' +
       '<div class="kpi-sub">' + sub + '</div>' +
@@ -1409,8 +1981,9 @@
   }
 
   /* ---------- маршрут дня: все активные заказы одной ссылкой ----------
-     Яндекс.Карты принимают цепочку точек: rtext=A~B~C.
-     Пустая точка до первой «~» = я здесь, дальше — адреса заказов. */
+     Яндекс.Карты строят маршрут только когда точек ДВЕ и больше.
+     Если своё местоположение неизвестно — стартом становится первый
+     адрес, иначе ссылка «rtext=~адрес» открывает карту без маршрута. */
   function dayRoutePoints() {
     var todayKey = iso(today());
     var active = state.orders.filter(function (o) {
@@ -1426,11 +1999,29 @@
     });
   }
 
-  function dayRouteUrl(orders) {
-    var p = readPos();
-    var from = p && isFinite(p.lat) && isFinite(p.lon) ? p.lat.toFixed(6) + ',' + p.lon.toFixed(6) : '';
-    var pts = orders.map(function (o) { return encodeURIComponent(mapAddress(o.address)); }).join('~');
-    return 'https://yandex.ru/maps/?rtext=' + from + '~' + pts + '&rtt=mt&z=12';
+  function dayRouteUrl(orders, pos) {
+    var list = (orders || []).filter(function (o) { return o.address; });
+    if (!list.length) return '';
+
+    var p = pos || readPos();
+    var from = p && isFinite(p.lat) && isFinite(p.lon)
+      ? p.lat.toFixed(6) + ',' + p.lon.toFixed(6)
+      : '';
+
+    var addrs = list.map(function (o) { return encodeURIComponent(mapAddress(o.address)); });
+
+    var chain;
+    if (from) {
+      chain = from + '~' + addrs.join('~');
+    } else if (addrs.length >= 2) {
+      /* без геолокации стартуем с первого адреса — маршрут всё равно строится */
+      chain = addrs.join('~');
+    } else {
+      /* один адрес и нет геолокации: строить маршрут не из чего */
+      return mapUrl(list[0].address);
+    }
+
+    return 'https://yandex.ru/maps/?rtext=' + chain + '&rtt=mt&z=14';
   }
 
   function routeBarHTML() {
@@ -1444,10 +2035,41 @@
         '<b>Маршрут дня</b>' +
         '<span>' + pts.length + ' ' + plural(pts.length, 'адрес', 'адреса', 'адресов') + ' · ' + money(sum) + '</span>' +
       '</div>' +
-      '<a class="btn sm primary" href="' + esc(dayRouteUrl(pts)) + '" target="_blank" rel="noopener">' +
-        icon('map') + 'Открыть' +
-      '</a>' +
+      '<button type="button" class="btn sm primary" data-dayroute>' +
+        icon('map') + 'Построить' +
+      '</button>' +
     '</div>';
+  }
+
+  /* строим маршрут дня. Важно: вкладку открываем синхронно по клику,
+     иначе Android/Chrome блокирует window.open после ответа геолокации.
+     Сразу показываем рабочую цепочку адресов; если GPS доступен — обновляем старт. */
+  function openDayRoute() {
+    var pts = dayRoutePoints();
+    if (pts.length < 2) { toast('Нужно хотя бы два адреса в работе'); return; }
+
+    var cached = readPos();
+    var initialUrl = dayRouteUrl(pts, cached);
+    if (!initialUrl) { toast('Не получилось собрать маршрут'); return; }
+
+    /* открыть окно строго в том же событии клика, чтобы не сработал popup blocker */
+    var win = window.open('about:blank', '_blank');
+    if (!win) {
+      /* браузер запрещает новую вкладку — маршрут всё равно открываем здесь */
+      window.location.href = initialUrl;
+      return;
+    }
+
+    try { win.opener = null; win.location.href = initialUrl; }
+    catch (e) { window.location.href = initialUrl; return; }
+
+    /* Без координат адресная цепочка уже работает. GPS — улучшение, не условие. */
+    if (!cached && navigator.geolocation) {
+      getPos(function (pos) {
+        if (!pos) return;
+        try { win.location.href = dayRouteUrl(pts, pos); } catch (e) {}
+      });
+    }
   }
 
   function viewOrders() {
@@ -1465,9 +2087,18 @@
         '<span class="pill accent">' + icon('clock') + 'в работе <b>' + s.active + '</b></span>' +
         '<span class="pill green">' + icon('check') + 'выдано <b>' + s.done + '</b></span>' +
         '<span class="pill">' + icon('camera') + 'фото <b>' + s.photos + '</b></span>' +
-        (s.sumDone > 0 ? '<span class="pill green">' + icon('wallet') + 'заработано <b>' + money(s.sumDone) + '</b></span>' : '') +
-        (s.shiftCount > 0 ? '<span class="pill accent">' + icon('flame') + 'не в смене <b>' + money(s.shiftSum) + '</b></span>' : '') +
-        (s.debt > 0 ? '<span class="pill red">' + icon('debt') + 'должны <b>' + money(s.debt) + '</b></span>' : '') +
+        (s.sumDone > 0
+          ? '<button type="button" class="pill green pill-btn" data-info="ordersDone" title="Как считается">' +
+              icon('wallet') + 'заработано <b>' + money(s.sumDone) + '</b>' + icon('info') + '</button>'
+          : '') +
+        (s.shiftCount > 0
+          ? '<button type="button" class="pill accent pill-btn" data-info="ordersDone" title="Как считается">' +
+              icon('flame') + 'не в смене <b>' + money(s.shiftSum) + '</b>' + icon('info') + '</button>'
+          : '') +
+        (s.debt > 0
+          ? '<button type="button" class="pill red pill-btn" data-info="debt" title="Как считается">' +
+              icon('debt') + 'должны <b>' + money(s.debt) + '</b>' + icon('info') + '</button>'
+          : '') +
       '</div>';
 
     if (s.total > 0) {
@@ -2127,20 +2758,21 @@
 
       '<div class="field"><span>Цвет акцента</span>' +
         '<div class="accent-pick">' +
-          '<label class="ap-swatch" style="--sw:' + (acc.a || '#ff7a1a') + '">' +
-            '<input type="color" id="f-accA" value="' + (acc.a || '#ff7a1a') + '">' +
+          '<label class="ap-swatch" style="--sw:' + (acc.a || '#38bdf8') + '">' +
+            '<input type="color" id="f-accA" value="' + (acc.a || '#38bdf8') + '">' +
             '<span class="ap-dot"></span>' +
             '<small>первый</small>' +
           '</label>' +
-          '<label class="ap-swatch" style="--sw:' + (acc.b || '#ffb020') + '">' +
-            '<input type="color" id="f-accB" value="' + (acc.b || '#ffb020') + '">' +
+          '<label class="ap-swatch" style="--sw:' + (acc.b || '#7dd3fc') + '">' +
+            '<input type="color" id="f-accB" value="' + (acc.b || '#7dd3fc') + '">' +
             '<span class="ap-dot"></span>' +
             '<small>второй</small>' +
           '</label>' +
           '<div class="ap-preview"><span>градиент</span></div>' +
         '</div>' +
         '<div class="accent-presets">' +
-          ['#ff7a1a|#ffb020|Оранжевый',
+          ['#38bdf8|#7dd3fc|Голубой',
+           '#ff7a1a|#ffb020|Оранжевый',
            '#ff4d6d|#ff8fa3|Розовый',
            '#e5383b|#ff6b35|Красный',
            '#9b8cff|#c77dff|Фиолетовый',
@@ -2158,8 +2790,8 @@
             icon('refresh') + '</button>' +
         '</div>' +
         '<div class="accent-code">' +
-          '<label>первый <input type="text" id="f-accHexA" maxlength="7" value="' + (acc.a || '#ff7a1a') + '" placeholder="#ff7a1a"></label>' +
-          '<label>второй <input type="text" id="f-accHexB" maxlength="7" value="' + (acc.b || '#ffb020') + '" placeholder="#ffb020"></label>' +
+          '<label>первый <input type="text" id="f-accHexA" maxlength="7" value="' + (acc.a || '#38bdf8') + '" placeholder="#38bdf8"></label>' +
+          '<label>второй <input type="text" id="f-accHexB" maxlength="7" value="' + (acc.b || '#7dd3fc') + '" placeholder="#7dd3fc"></label>' +
         '</div>' +
       '</div>' +
     '</section>';
@@ -2305,7 +2937,7 @@
       '</div>' +
       '<div class="form-grid">' +
         '<label class="field"><span>Адрес сервера</span>' +
-          '<input type="url" id="srvUrl" placeholder="https://kugoo-sync.логин.workers.dev" value="' + esc(sc.url) + '">' +
+          '<input type="url" id="srvUrl" placeholder="https://sync.логин.workers.dev" value="' + esc(sc.url) + '">' +
         '</label>' +
         '<label class="field"><span>Ключ доступа</span>' +
           '<div class="key-row">' +
@@ -2338,6 +2970,45 @@
         '<b>Ключ — это пароль.</b> Никому не передавай: кто знает ключ, видит твои заказы. ' +
         'Папку <code>server/</code> можно поднять у себя или развернуть на Cloudflare Workers — ' +
         'инструкция в <code>server/README.md</code>.' +
+      '</div>' +
+    '</section>';
+
+    /* как всё считается — справочник по каждому числу */
+    var refRows = [
+      ['wallet', 'Накоплено', 'saved'],
+      ['target', 'Осталось накопить', 'left'],
+      ['trend', 'Прогресс к цели', 'pct'],
+      ['coins', 'Средний за смену', 'avg'],
+      ['target', 'Норма за смену', 'norm'],
+      ['clock', 'Смен осталось', 'shiftsLeft'],
+      ['sparkles', 'Прогноз финиша', 'finish'],
+      ['alert', 'Успеваешь к дедлайну', 'onTrack'],
+      ['package', 'Заказы закрыли', 'ordersDone'],
+      ['users', 'Друг забрал', 'friend'],
+      ['trophy', 'Лучшая смена', 'best'],
+      ['calendar', 'Эта неделя', 'week'],
+      ['flame', 'Серия', 'streak'],
+      ['percent', 'План по дням', 'plan'],
+      ['debt', 'Долги клиентов', 'debt'],
+      ['clock', 'Калькулятор: дней работы', 'calcDays'],
+      ['calendar', 'Калькулятор: дата финиша', 'calcFinish']
+    ];
+    html += '<section class="card" id="explainCard">' +
+      '<div class="card-head"><div><h2>Как всё считается</h2>' +
+        '<p>Нажми на i у любого числа — покажу формулу с твоими цифрами</p></div></div>' +
+      '<div class="ref-list">' +
+        refRows.map(function (r) {
+          return '<button type="button" class="ref-row" data-info="' + esc(r[2]) + '">' +
+            '<span class="ref-ico">' + icon(r[0]) + '</span>' +
+            '<span class="ref-name">' + esc(r[1]) + '</span>' +
+            icon('info') +
+          '</button>';
+        }).join('') +
+      '</div>' +
+      '<div class="set-note">' +
+        'Все числа считаются из твоих смен, заказов, снятий и настроек. ' +
+        'Окно «как считается» показывает каждый шаг с подставленными значениями — ' +
+        'можно проверить вручную.' +
       '</div>' +
     '</section>';
 
@@ -2812,160 +3483,30 @@
   }
 
   /* ---------- разбор строки «Покупатель: Имя, Адрес, тел. +7…» ----------
-  В накладных строка выглядит так:
-  Покупатель: Имя, ул. Такая-то, д. 5, корп. 2, кв. 85, тел. 8 (999) 999-99-99
-  Нужно разложить её на три поля: имя, адрес и телефон.
-  В «Адрес» должен остаться ТОЛЬКО адрес — без имени и телефона. */
-  var ADDR_WORDS = /(ул\.|улиц|просп|пр-т|проспект|пер\.|переул|шоссе|ш\.|наб\.|набережн|бульвар|б-р|проезд|пл\.|площад|мкр|микрорайон|д\.\s*\d|дом\s*\d|кв\.|квартир|офис|корп\.|корпус|стр\.|строен|г\.\s*[А-ЯЁ]|город|пос\.|посёлок|дер\.|деревн|обл\.|област|р-н|район|метро|\bм\.\s)/i;
+     Вся логика живёт в addr.js (window.KugooAddr) — она общая с ocr.js,
+     чтобы скан и ручной ввод разбирали адрес одинаково. */
+  var addr = window.KugooAddr || {};
 
-  /* телефон из 11 цифр в любом оформлении:
-  +7 999 123-45-67 · 8 (999) 999-99-99 · 89991234567 · 8-999-123-45-67 */
-  var PHONE_FULL = /(?:\+?7|\b8)?[\s\-]?\(?(\d{3})\)?[\s\-]?(\d{3})[\s\-]?(\d{2})[\s\-]?(\d{2})(?!\d)/;
+  function extractPhone(s) { return addr.extractPhone ? addr.extractPhone(s) : { phone: '', rest: String(s || '') }; }
+  function stripPhoneLabel(s) { return addr.stripPhoneLabel ? addr.stripPhoneLabel(s) : String(s || ''); }
+  function looksLikePersonName(s) { return addr.looksLikePersonName ? addr.looksLikePersonName(s) : false; }
+  function isCityPart(s) { return addr.isCityPart ? addr.isCityPart(s) : false; }
 
-  function extractPhone(s) {
-    var str = String(s || '');
-    var m = str.match(PHONE_FULL);
-    if (!m) return { phone: '', rest: str };
-    return {
-      phone: '+7' + m[1] + m[2] + m[3] + m[4],
-      rest: str.slice(0, m.index) + ' ' + str.slice(m.index + m[0].length)
-    };
-  }
-
-  /* подпись «тел.» и прочее — в адресе и имени она не нужна */
-  function stripPhoneLabel(s) {
-    return String(s || '').replace(/(?:^|[\s,;])(?:тел\.?|телефон|моб\.?|сот\.?|моб\.?\s*тел\.?)\s*[:.]?\s*/gi, ' ');
-  }
-
-  /* похоже ли на имя человека: без цифр, без адресных слов, 1–4 слова */
-  function looksLikePersonName(s) {
-    var t = String(s || '').trim();
-    if (!t || t.length < 2 || t.length > 60) return false;
-    if (/\d/.test(t)) return false;
-    if (ADDR_WORDS.test(t)) return false;
-    if (/(?:тел|телефон|моб|e-?mail|@)/i.test(t)) return false;
-    /* \b в JS не работает с кириллицей — проверяем начало слова вручную */
-    if (/^(?:ип|ооо|ао|зао|пао|склад|основной|адрес|доставка)(?:\s|\.|$)/i.test(t)) return false;
-    var words = t.split(/\s+/).filter(Boolean);
-    return words.length >= 1 && words.length <= 4;
-  }
-
-  /* где в строке начинается адрес: первое адресное слово или первая цифра */
-  function findAddrStart(s) {
-    var str = String(s || '');
-    var m = str.match(ADDR_WORDS);
-    var cands = [];
-    if (m && m.index > 0) cands.push(m.index);
-    var d = str.search(/\d/);
-    if (d > 0) cands.push(d);
-    return cands.length ? Math.min.apply(null, cands) : -1;
-  }
-
-  /* главный разбор: { name, address, phone } */
+  /* { name, address, phone } — имя, адрес и телефон по отдельности */
   function splitBuyer(raw) {
-    var s = String(raw || '').trim();
-    var out = { name: '', address: '', phone: '' };
-    if (!s) return out;
-
-    /* подпись в начале */
-    s = s.replace(/^\s*(?:покупател[а-яё]*|получател[а-яё]*|заказчик[а-яё]*|клиент[а-яё]*|кому|фио)\s*[:.\-]\s*/i, '');
-
-    /* телефон — сразу вынимаем, где бы он ни стоял */
-    var ph = extractPhone(s);
-    out.phone = ph.phone;
-    s = stripPhoneLabel(ph.rest);
-
-    /* делим по запятым: каждая часть — либо имя, либо кусок адреса */
-    var parts = s.split(/[,;]+/)
-    .map(function (p) { return p.replace(/\s+/g, ' ').trim(); })
-    .filter(Boolean);
-
-    /* бывает без запятой: «Сабина 1 Красногвардейский проезд 22с1» */
-    if (parts.length) {
-      var cut = findAddrStart(parts[0]);
-      if (cut > 1) {
-        var head = parts[0].slice(0, cut).trim();
-        if (looksLikePersonName(head)) {
-          out.name = head;
-          parts[0] = parts[0].slice(cut).trim();
-          if (!parts[0]) parts.shift();
-        }
-      }
-    }
-
-    var addr = [];
-    parts.forEach(function (p) {
-        if (!out.name && looksLikePersonName(p)) { out.name = p; return; }
-        addr.push(p);
-      });
-
-    out.address = addr.join(', ')
-    .replace(/\s*,\s*,+/g, ',')
-    .replace(/^[\s,.;:]+|[\s,.;:]+$/g, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-
-    /* имя всё ещё не нашли, а строка начинается с имени без запятой */
-    if (!out.name && out.address) {
-      var cut2 = findAddrStart(out.address);
-      if (cut2 > 1) {
-        var head2 = out.address.slice(0, cut2).trim();
-        if (looksLikePersonName(head2)) {
-          out.name = head2;
-          out.address = out.address.slice(cut2).trim();
-        }
-      }
-    }
-
-    return out;
+    if (addr.splitBuyer) return addr.splitBuyer(raw);
+    return { name: '', address: String(raw || ''), phone: '' };
   }
 
   function cleanPersonName(v) {
-    var s = String(v || '').trim();
-    if (!s) return '';
-
-    var split = splitBuyer(s);
-    if (split.name) return split.name;
-
-    /* имя отдельным полем: чистим от цифр и мусора */
-    s = s.replace(PHONE_FULL, ' ')
-    .replace(/\S+@\S+/g, ' ')
-    .replace(/^\s*(?:фио|заказчик|клиент|получатель|покупатель)\s*[:.\-]?\s*/i, '')
-    .replace(/[«»"'`]/g, '')
-    .replace(/[,;:]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-    if (s.length < 2 || s.length > 80) return '';
-    if (/\d/.test(s)) return '';
-    if (ADDR_WORDS.test(s)) return '';
-
-    var words = s.split(' ').filter(Boolean);
-    if (words.length > 4) return words.slice(0, 3).join(' ');
-
-    return s;
+    if (addr.cleanPersonName) return addr.cleanPersonName(v);
+    return String(v || '').trim().slice(0, 80);
   }
 
   /* адрес: только адрес — имя и телефон вырезаны */
   function cleanAddress(v) {
-    var s = String(v || '').trim();
-    if (!s) return '';
-
-    s = s.replace(/^\s*(?:адрес(?:\s+доставки)?|доставка|куда|пункт\s+назначения|покупатель|получатель)\s*[:.\-]\s*/i, '');
-
-    var split = splitBuyer(s);
-    s = split.address || '';
-
-    /* если разбор ничего не дал — чистим напрямую */
-    if (!s) {
-      s = stripPhoneLabel(s.replace(PHONE_FULL, ' '));
-      s = s.replace(/\s+/g, ' ').trim();
-    }
-
-    s = s.replace(/^[\s,.;:]+|[\s,.;:]+$/g, '').replace(/\s+/g, ' ').trim();
-    if (s.length < 5) return '';
-
-    return s.slice(0, 240);
+    if (addr.cleanAddress) return addr.cleanAddress(v);
+    return String(v || '').trim().slice(0, 240);
   }
 
   function openOrder(id, presetDate) {
@@ -3040,7 +3581,7 @@
       '</div>' +
 
       '<label class="field"><span>Адрес</span>' +
-        '<input type="text" id="oAddress" maxlength="240" placeholder="улица, дом, квартира" value="' + esc(o.address) + '">' +
+        '<input type="text" id="oAddress" maxlength="500" placeholder="улица, дом, квартира" value="' + esc(o.address) + '">' +
       '</label>' +
 
       '<label class="field"><span>Метро <em class="auto-mark">само</em></span>' +
@@ -3053,11 +3594,11 @@
 
       '<div class="form-grid">' +
         '<label class="field"><span>Доставка, ₽</span>' +
-          '<input type="text" id="oAmount" inputmode="numeric" placeholder="0" value="' +
-            (o.amount ? nf.format(o.amount) : nf.format(Math.round(num(state.rate) || 700))) + '">' +
+          '<input type="text" id="oAmount" inputmode="decimal" placeholder="0" value="' +
+            moneyInput(o.amount || Math.round(num(state.rate) || 700)) + '">' +
         '</label>' +
         '<label class="field"><span>Итого по накладной, ₽</span>' +
-          '<input type="text" id="oTotal" inputmode="numeric" placeholder="из накладной" value="' + (o.total ? nf.format(o.total) : '') + '">' +
+          '<input type="text" id="oTotal" inputmode="decimal" placeholder="из накладной" value="' + moneyInput(o.total) + '">' +
         '</label>' +
       '</div>' +
 
@@ -3073,7 +3614,7 @@
         '</div>' +
         '<div class="pay-due" id="payDue"' + (o.paid === 'partial' ? '' : ' hidden') + '>' +
           '<label class="field"><span>Сколько осталось доплатить, ₽</span>' +
-            '<input type="text" id="oDue" inputmode="numeric" placeholder="0" value="' + (o.due ? nf.format(o.due) : '') + '">' +
+            '<input type="text" id="oDue" inputmode="decimal" placeholder="0" value="' + moneyInput(o.due) + '">' +
           '</label>' +
         '</div>' +
       '</div>' +
@@ -3170,16 +3711,16 @@
 
       /* «Итого» — это сумма по накладной (товары + доставка) */
       var invoiceTotal = p.total || p.amount || 0;
-      if (invoiceTotal && setField('#oTotal', nf.format(invoiceTotal))) {
+      if (invoiceTotal && setField('#oTotal', moneyInput(invoiceTotal))) {
         found.push('итого ' + money(invoiceTotal));
       }
 
       /* доставка: из накладной, а если там нет — ставка из настроек */
       var rate = Math.round(num(state.rate) || 700);
-      var deliveryAmount = p.amount && p.amount > 0 ? Math.round(p.amount) : rate;
+      var deliveryAmount = p.amount && p.amount > 0 ? num(p.amount) : rate;
       var amountEl = $('#oAmount');
       if (amountEl) {
-        amountEl.value = nf.format(deliveryAmount);
+        amountEl.value = moneyInput(deliveryAmount);
         amountEl.dispatchEvent(new Event('input', { bubbles: true }));
         found.push('доставка ' + money(deliveryAmount));
       }
@@ -3632,8 +4173,8 @@
       if (payState === 'partial') {
         var dueEl = $('#oDue');
         if (dueEl && !parseNum(dueEl.value)) {
-          var sum = Math.round(parseNum($('#oTotal').value)) || Math.round(parseNum($('#oAmount').value));
-          if (sum > 0) dueEl.value = nf.format(sum);
+          var sum = parseNum($('#oTotal').value) || parseNum($('#oAmount').value);
+          if (sum > 0) dueEl.value = moneyInput(sum);
         }
       }
     }
@@ -3653,15 +4194,15 @@
     if (dueInput) {
       dueInput.addEventListener('input', function () {
         var v = parseNum(dueInput.value);
-        dueInput.value = v ? nf.format(v) : '';
+        dueInput.value = v ? moneyInput(v) : '';
       });
     }
     paintPay();
 
     $('[data-osave]', modalRoot).addEventListener('click', function () {
-      var amount = Math.max(0, Math.round(parseNum($('#oAmount').value)));
+      var amount = Math.max(0, parseNum($('#oAmount').value));
       var totalEl = $('#oTotal');
-      var total = totalEl ? Math.max(0, Math.round(parseNum(totalEl.value))) : 0;
+      var total = totalEl ? Math.max(0, parseNum(totalEl.value)) : 0;
       var data = normalizeOrder({
         id: orderFormId || ('o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
         number: $('#oNumber').value.trim(),
@@ -3673,7 +4214,7 @@
         amount: amount,
         total: total,
         paid: payState,
-        due: payState === 'partial' ? Math.max(0, Math.round(parseNum($('#oDue').value))) : 0,
+        due: payState === 'partial' ? Math.max(0, parseNum($('#oDue').value)) : 0,
         note: existing ? existing.note : '',
         photos: orderPhotos,
         status: orderStatus,
@@ -3748,6 +4289,16 @@
   }
 
   /* «Выдан»: заказ закрывается, деньги сразу идут в накопления */
+  /* закрыл заказ = выдал его и получил деньги.
+     Поэтому любой переход в «выдан» автоматически делает заказ оплаченным. */
+  function markOrderPaid(o) {
+    if (!o) return false;
+    var changed = o.paid !== 'yes' || num(o.due) !== 0;
+    o.paid = 'yes';
+    o.due = 0;
+    return changed;
+  }
+
   function setOrderStatus(id, status) {
     if (['new', 'done'].indexOf(status) < 0) return;
     var o = state.orders.filter(function (x) { return x.id === id; })[0];
@@ -3755,19 +4306,27 @@
     var was = o.status;
     if (was === status) return;
 
+    /* запоминаем оплату, чтобы «Отменить» вернуло как было */
+    var prevPaid = o.paid, prevDue = num(o.due);
+
     o.status = status;
     o.done = status === 'done';
     if (status !== 'done') o.logged = false;
+    var paidNow = status === 'done' ? markOrderPaid(o) : false;
     save();
     render();
 
     var after = stats();
     if (status === 'done') {
-      toast('Выдан · +' + money(o.amount) + '. Осталось ' + money(after.left), {
+      toast('Выдан · +' + money(o.amount) +
+        (paidNow ? ' · отмечен оплаченным' : '') +
+        '. Осталось ' + money(after.left), {
         label: 'Отменить',
         run: function () {
           o.status = was;
           o.done = was === 'done';
+          o.paid = prevPaid;
+          o.due = prevDue;
           if (was !== 'done') o.logged = false;
           save();
           render();
@@ -3861,6 +4420,7 @@
       o.logged = true;
       o.shiftId = id;
       if (o.status !== 'done') { o.status = 'done'; o.done = true; }
+      markOrderPaid(o);          // закрытый заказ = оплачен
     });
 
     return { id: id, sum: sum, count: list.length, dayKey: dayKey };
@@ -4086,7 +4646,7 @@
   function totalDebt() {
     var sum = 0;
     state.orders.forEach(function (o) { sum += orderDebt(o); });
-    return Math.round(sum);
+    return Math.max(0, sum);
   }
 
   function copyOrderField(id) {
@@ -4495,15 +5055,29 @@
     var ids = list.map(function (o) { return o.id; });
     var sum = list.reduce(function (a, o) { return a + num(o.amount); }, 0);
 
-    list.forEach(function (o) { o.status = 'done'; o.done = true; o.logged = false; });
+    /* запоминаем оплату для отмены */
+    var prev = {};
+    list.forEach(function (o) {
+      prev[o.id] = { paid: o.paid, due: num(o.due) };
+      o.status = 'done';
+      o.done = true;
+      o.logged = false;
+      markOrderPaid(o);          // выдан = оплачен
+    });
     save();
     render();
 
-    toast('Выдано ' + ids.length + ' ' + plural(ids.length, 'заказ', 'заказа', 'заказов') + ' · +' + money(sum), {
+    toast('Выдано ' + ids.length + ' ' + plural(ids.length, 'заказ', 'заказа', 'заказов') +
+      ' · +' + money(sum) + ' · отмечены оплаченными', {
       label: 'Отменить',
       run: function () {
         state.orders.forEach(function (o) {
-          if (ids.indexOf(o.id) > -1) { o.status = 'new'; o.done = false; o.logged = false; }
+          if (ids.indexOf(o.id) > -1) {
+            o.status = 'new';
+            o.done = false;
+            o.logged = false;
+            if (prev[o.id]) { o.paid = prev[o.id].paid; o.due = prev[o.id].due; }
+          }
         });
         save();
         render();
@@ -4975,18 +5549,18 @@
     var rows = [['№ заказа', 'Дата', 'Заказчик', 'Телефон', 'Адрес', 'Метро', 'Сумма', 'Оплата', 'Долг', 'Статус', 'В смене', 'Фото', 'Заметка']];
     list.forEach(function (o) {
       rows.push([
-        o.number, o.date, o.customer, formatPhone(o.phone), o.address, o.metro, num(o.amount),
-        PAID_LABEL[o.paid] || 'не оплачен', orderDebt(o),
+        o.number, o.date, o.customer, formatPhone(o.phone), o.address, o.metro, csvNum(o.amount),
+        PAID_LABEL[o.paid] || 'не оплачен', csvNum(orderDebt(o)),
         STATUS_LABEL[o.status] || 'в работе', o.logged ? 'да' : 'нет', o.photos.length, o.note
       ]);
     });
     var doneSum = list.reduce(function (a, o) { return a + (o.status === 'done' ? num(o.amount) : 0); }, 0);
     rows.push([]);
-    rows.push(['Итого', list.length, '', '', '', '', list.reduce(function (a, o) { return a + num(o.amount); }, 0), '', '', '', '']);
-    rows.push(['Выдано (в накоплениях)', list.filter(function (o) { return o.status === 'done'; }).length, '', '', '', '', doneSum, '', '', '', '']);
+    rows.push(['Итого', list.length, '', '', '', '', csvNum(list.reduce(function (a, o) { return a + num(o.amount); }, 0)), '', '', '', '']);
+    rows.push(['Выдано (в накоплениях)', list.filter(function (o) { return o.status === 'done'; }).length, '', '', '', '', csvNum(doneSum), '', '', '', '']);
     rows.push(['Ещё не в смене', list.filter(function (o) { return o.status === 'done' && !o.logged; }).length, '', '', '', '',
-      list.reduce(function (a, o) { return a + (o.status === 'done' && !o.logged ? num(o.amount) : 0); }, 0), '', '', '', '']);
-    rows.push(['Должны клиенты', '', '', '', '', '', totalDebt(), '', '', '', '']);
+      csvNum(list.reduce(function (a, o) { return a + (o.status === 'done' && !o.logged ? num(o.amount) : 0); }, 0)), '', '', '', '']);
+    rows.push(['Должны клиенты', '', '', '', '', '', csvNum(totalDebt()), '', '', '', '']);
 
     /* смены и снятия — чтобы сводка была полной */
     var s = stats();
@@ -5279,10 +5853,10 @@
     var out = [];
     out.push('<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">');
     out.push('<meta name="viewport" content="width=device-width,initial-scale=1">');
-    out.push('<title>Kugoo · сводка ' + humanDate(iso(today())) + '</title>');
+    out.push('<title>Учет · сводка ' + humanDate(iso(today())) + '</title>');
     out.push('<style>' + css + '</style></head><body><div class="wrap">');
 
-    out.push('<h1>Kugoo · сводка</h1>');
+    out.push('<h1>Учет · сводка</h1>');
     out.push('<div class="sub">' + humanDate(iso(today())) + ' · смен: ' + shifts.length +
       ' · заказов: ' + orders.length + '</div>');
 
@@ -6117,6 +6691,43 @@
   document.addEventListener('click', function (ev) {
     var t = ev.target;
 
+    /* «как считается» — маленькая кнопка с i */
+    var infoEl = t.closest('[data-info]');
+    if (infoEl) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openExplain(infoEl.getAttribute('data-info'));
+      return;
+    }
+
+    /* «Построить маршрут дня» — сначала узнаём, где я */
+    var dayRouteBtn = t.closest('[data-dayroute]');
+    if (dayRouteBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openDayRoute();
+      return;
+    }
+
+    /* «Маршрут» на заказе: без координат ссылка не построит маршрут */
+    var routeLink = t.closest('[data-route]');
+    if (routeLink && !readPos()) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var routeAddr = routeLink.getAttribute('data-route');
+      toast('Определяю, где ты…');
+      getPos(function (pos) {
+        if (pos && isFinite(pos.lat) && isFinite(pos.lon)) {
+          window.open(routeUrl(routeAddr, pos), '_blank', 'noopener');
+        } else {
+          /* геолокация недоступна — показываем хотя бы адрес на карте */
+          toast('Нет доступа к геолокации — открываю адрес на карте');
+          window.open(mapUrl(routeAddr), '_blank', 'noopener');
+        }
+      });
+      return;
+    }
+
     var nav = t.closest('[data-view]');
     if (nav) { ev.preventDefault(); setView(nav.getAttribute('data-view')); return; }
 
@@ -6691,8 +7302,8 @@
 
     /* свой цвет акцента */
     if (key === 'accA' || key === 'accB' || key === 'accHexA' || key === 'accHexB') {
-      var a = $('#f-accA') ? $('#f-accA').value : '#ff7a1a';
-      var b = $('#f-accB') ? $('#f-accB').value : '#ffb020';
+      var a = $('#f-accA') ? $('#f-accA').value : '#38bdf8';
+      var b = $('#f-accB') ? $('#f-accB').value : '#7dd3fc';
       if (key === 'accHexA' && /^#[0-9a-f]{6}$/i.test(val)) a = val;
       if (key === 'accHexB' && /^#[0-9a-f]{6}$/i.test(val)) b = val;
       applyAccent({ a: a, b: b });
@@ -6728,8 +7339,8 @@
 
     /* живой перекрас при выборе цвета в палитре */
     if (id === 'f-accA' || id === 'f-accB') {
-      var a = $('#f-accA') ? $('#f-accA').value : '#ff7a1a';
-      var b = $('#f-accB') ? $('#f-accB').value : '#ffb020';
+      var a = $('#f-accA') ? $('#f-accA').value : '#38bdf8';
+      var b = $('#f-accB') ? $('#f-accB').value : '#7dd3fc';
       applyAccent({ a: a, b: b });
       var hx = $('#f-accHexA'), hy = $('#f-accHexB');
       if (hx && id === 'f-accA') hx.value = a;
@@ -6822,6 +7433,11 @@
   /* первый снимок текущего состояния — точка возврата на самый крайний случай */
   setTimeout(function () { autoSnapshot(); render(); }, 1200);
 
+  /* прогреваем координаты: тогда «Маршрут» и «Маршрут дня» сразу строятся */
+  setTimeout(function () {
+    if (!readPos()) getPos(function () { refreshRouteLinks(); });
+  }, 1800);
+
   /* сервер: при старте подтягиваем данные, если локально пусто */
   if (syncOn()) {
     renderSyncBar();
@@ -6863,6 +7479,9 @@
     mapAddress: mapAddress,
     mapUrl: mapUrl,
     routeUrl: routeUrl,
+    dayRouteUrl: dayRouteUrl,
+    dayRoutePoints: dayRoutePoints,
+    openDayRoute: openDayRoute,
     readPos: readPos,
     getPos: getPos,
     setPos: function (lat, lon) {
@@ -6891,6 +7510,11 @@
     orderSum: orderSum,
     totalDebt: totalDebt,
     toggleOrderPaid: toggleOrderPaid,
+    markOrderPaid: markOrderPaid,
+    /* прозрачные расчёты */
+    forecast: forecast,
+    explainData: explainData,
+    openExplain: openExplain,
     remindAboutDebt: remindAboutDebt,
     splitBuyer: splitBuyer,
     cleanAddress: cleanAddress,

@@ -1,36 +1,58 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1a1f29"/>
-      <stop offset="1" stop-color="#080a0e"/>
+      <stop offset="0" stop-color="#1a2232"/>
+      <stop offset="1" stop-color="#0b0f16"/>
     </linearGradient>
-    <linearGradient id="b1" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ff7a1a"/>
-      <stop offset="1" stop-color="#ffb020"/>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbfdff"/>
+      <stop offset="1" stop-color="#d6e4f0"/>
     </linearGradient>
-    <linearGradient id="b2" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffb020"/>
-      <stop offset="1" stop-color="#ffb020"/>
+    <linearGradient id="cap" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2f8fd0"/>
+      <stop offset="1" stop-color="#1f6fa8"/>
     </linearGradient>
-    <linearGradient id="b3" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffb020"/>
-      <stop offset="1" stop-color="#3ddc84"/>
+    <linearGradient id="side" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bcd2e4"/>
+      <stop offset="1" stop-color="#9db8cf"/>
     </linearGradient>
   </defs>
 
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
   <rect x="2" y="2" width="508" height="508" rx="110" fill="none"
-        stroke="#ff7a1a" stroke-opacity=".28" stroke-width="4"/>
+        stroke="#38bdf8" stroke-opacity=".24" stroke-width="4"/>
 
-  <!-- три растущих столбика -->
-  <rect x="116" y="322" width="76" height="110" rx="14" fill="url(#b1)"/>
-  <rect x="218" y="268" width="76" height="164" rx="14" fill="url(#b2)"/>
-  <rect x="320" y="214" width="76" height="218" rx="14" fill="url(#b3)"/>
+  <!-- тень под пачкой -->
+  <ellipse cx="256" cy="446" rx="136" ry="22" fill="#0a0d12" opacity=".55"/>
 
-  <!-- стрелка роста -->
-  <g stroke="#3ddc84" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" fill="none">
-    <path d="M112 252 L316 112"/>
-    <path d="M316 112 L316 184"/>
-    <path d="M316 112 L244 112"/>
+  <!-- корпус пачки -->
+  <path d="M158 150 H354 L372 424 H140 Z" fill="url(#paper)"/>
+
+  <!-- голубая нижняя половина -->
+  <path d="M150 300 H362 L372 424 H140 Z" fill="#e2f0fa"/>
+
+  <!-- боковая грань для объёма -->
+  <path d="M354 150 L372 424 L392 404 L374 132 Z" fill="url(#side)"/>
+
+  <!-- крышка -->
+  <path d="M158 150 H354 L348 186 H164 Z" fill="url(#cap)"/>
+  <path d="M164 186 H348" stroke="#1f6fa8" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- надпись СОДА -->
+  <text x="256" y="252" text-anchor="middle"
+        font-family="Segoe UI, Arial, sans-serif" font-size="64" font-weight="800"
+        fill="#1f6fa8" letter-spacing="2">СОДА</text>
+
+  <!-- искры соды -->
+  <g fill="#2f8fd0" opacity=".55">
+    <circle cx="196" cy="350" r="9"/>
+    <circle cx="240" cy="372" r="6"/>
+    <circle cx="300" cy="344" r="7"/>
+    <circle cx="330" cy="384" r="5"/>
+    <circle cx="268" cy="336" r="4"/>
+    <circle cx="212" cy="392" r="4"/>
   </g>
+
+  <!-- акцентная полоска снизу -->
+  <rect x="140" y="410" width="232" height="14" fill="#38bdf8"/>
 </svg>

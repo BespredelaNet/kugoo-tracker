@@ -255,16 +255,26 @@
     return s;
   }
 
+  /* адрес: берём строку с подписью целиком и отдаём общему разборщику.
+     Он оставляет ВЕСЬ адрес (город, улица, дом, корпус, строение,
+     подъезд, этаж, домофон, квартира) и убирает только имя и телефон. */
   function findAddress(text) {
+    var A = window.KugooAddr;
+
+    function viaShared(raw) {
+      if (A && A.splitBuyer) return A.splitBuyer(raw).address || '';
+      return cleanAddrText(raw);
+    }
+
     var lines = text.split('\n');
     var found = [];
-    var addrKeys = /(?:адрес(?:\s+доставки)?|куда|пункт\s+назначения|покупатель|получатель)\s*[:.\-]?\s*(.+)$/i;
+    var addrKeys = /(?:адрес(?:\s+доставки)?|куда|пункт\s+назначения|покупатель|получатель|клиент)\s*[:.\-]?\s*(.+)$/i;
 
     for (var i = 0; i < lines.length; i++) {
       var m = lines[i].match(addrKeys);
       if (m && m[1] && m[1].length > 6) {
-        var cleaned = cleanAddrText(m[1]);
-        if (looksLikeAddress(cleaned)) found.push(cleaned);
+        var cleaned = viaShared(m[1]);
+        if (cleaned && cleaned.length > 5) found.push(cleaned);
       }
     }
 
@@ -272,31 +282,40 @@
       for (var j = 0; j < lines.length; j++) {
         var L = lines[j];
         if (L.length < 8) continue;
-        if (ADDR_HINT.test(L) && /\d/.test(L) && !/накладн|заказ|итого|сумма|подпис|печат/i.test(L)) {
-          var c2 = cleanAddrText(L);
-          if (c2.length > 6) found.push(c2);
-          if (found.length >= 2 && found[0].length < 25) found = [found.join(', ')];
-          else break;
-        }
+        if (/накладн|заказ|итого|сумма|подпис|печат|поставщик|склад/i.test(L)) continue;
+        if (!ADDR_HINT.test(L) || !/\d/.test(L)) continue;
+        var c2 = viaShared(L);
+        if (c2 && c2.length > 6) found.push(c2);
+        if (found.length >= 2) break;
       }
     }
 
     if (!found.length) {
-      /* индекс + город */
       var m3 = text.match(/\b(\d{6})\s*[, ]\s*([А-ЯЁ][^\n]{5,60})/);
       if (m3) found.push(m3[1] + ', ' + m3[2].trim());
     }
 
-    return found.join(', ')
+    /* склеиваем части без повторов */
+    var out = [];
+    found.forEach(function (f) {
+      var parts = f.split(/,\s*/);
+      parts.forEach(function (p) {
+        if (!p) return;
+        if (out.indexOf(p) < 0) out.push(p);
+      });
+    });
+
+    return out.join(', ')
       .replace(/\s*[,;]\s*/g, ', ')
       .replace(/\s{2,}/g, ' ')
       .replace(/[\s,;.]+$/g, '')
-      .slice(0, 240);
+      .slice(0, 400);
   }
 
   /* имя получателя / заказчика */
   function findCustomer(text) {
     var lines = text.split('\n');
+    var A = window.KugooAddr;
 
     /* «Покупатель: Сабина, 1 Красногвардейский…» — берём только имя */
     var keys = /(?:получател[а-яё]*|заказчик[а-яё]*|клиент[а-яё]*|покупател[а-яё]*|ф\.?\s*и\.?\s*о\.?)\s*[:.\-]?\s*(.+)$/i;
@@ -305,6 +324,13 @@
       var m = lines[i].match(keys);
       if (!m || !m[1]) continue;
 
+      /* общий разбор: имя, адрес и телефон по отдельности */
+      if (A && A.splitBuyer) {
+        var sp = A.splitBuyer(m[1]);
+        if (sp.name && sp.name.length >= 2) return sp.name;
+        if (sp.address) continue;      // это была строка адреса, не имени
+      }
+
       var val = m[1].trim();
       /* имя заканчивается на первой запятой или на слове «тел» */
       val = val.split(',')[0];
@@ -312,14 +338,14 @@
       val = val.replace(/[|:;«»"'`]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
 
       /* «Покупатель: ИП Винокурова Е. С.» — это поставщик, не берём */
-      if (/^(?:ип|ооо|ао|зао|пао)\b/i.test(val)) continue;
+      if (/^(?:ип|ооо|ао|зао|пао)(?![а-яёa-z])/i.test(val)) continue;
 
       /* если в куске остались цифры или адрес — имя не годится */
       if (val.length >= 2 && val.length <= 80 && !/\d/.test(val) && !ADDR_HINT.test(val)) return val;
     }
 
     /* ФИО в три слова подряд */
-    var m2 = text.match(/\b([А-ЯЁ][а-яё]{2,})\s+([А-ЯЁ][а-яё]{2,})\s+([А-ЯЁ][а-яё]{2,})\b/);
+    var m2 = text.match(/(?:^|\s)([А-ЯЁ][а-яё]{2,})\s+([А-ЯЁ][а-яё]{2,})\s+([А-ЯЁ][а-яё]{2,})(?![а-яё])/);
     if (m2) return m2[1] + ' ' + m2[2] + ' ' + m2[3];
 
     return '';
@@ -341,7 +367,8 @@
     var delivered = 0;
     if (mDel) {
       var dv = parseMoney(mDel[1]);
-      if (dv > 0) delivered = Math.round(dv);
+      /* копейки сохраняем: в накладной бывает 700,00 или 1 834,09 */
+      if (dv > 0) delivered = round2(dv);
     }
 
     /* 2. «Итого 6100,00» / «на сумму 6100,00» / «к оплате» */
@@ -356,7 +383,7 @@
       var mt = text.match(totalKeys[k]);
       if (mt) {
         var tv = parseMoney(mt[1]);
-        if (tv > 0) total = Math.round(tv);
+        if (tv > 0) total = round2(tv);
       }
     }
 
@@ -367,7 +394,7 @@
       var mm;
       while ((mm = re.exec(text))) {
         var v = parseMoney(mm[1]);
-        if (v >= 10) money.push(Math.round(v));
+        if (v >= 10) money.push(round2(v));
       }
       if (money.length) total = Math.max.apply(null, money);
     }
@@ -390,6 +417,13 @@
   }
 
   /* «6 100,00» → 6100.00 */
+  /* округление до копеек — суммы в накладной бывают с копейками */
+  function round2(v) {
+    var n = Number(v);
+    if (!isFinite(n)) return 0;
+    return Math.round(n * 100) / 100;
+  }
+
   function parseMoney(s) {
     var raw = String(s || '')
       .replace(/\s/g, '')
