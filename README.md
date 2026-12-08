@@ -15,9 +15,6 @@
 **Проверка закрытия заказа:** при нажатии «Закрыть заказ» статус оплаты становится «оплачен», непогашенный остаток обнуляется. Действие можно отменить.
 
 **Живой сайт:** https://bespredelanet.github.io/kugoo-tracker/
-**Репозиторий:** https://github.com/BespredelaNet/kugoo-tracker.
-
-**Живой сайт:** https://bespredelanet.github.io/kugoo-tracker/
 **Репозиторий:** https://github.com/BespredelaNet/kugoo-tracker
 
 ![Обзор](preview/01-dashboard-dark.jpg)
