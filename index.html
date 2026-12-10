@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="dark">
+<html lang="ru" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Учет · смены, заказы, накопления</title>
 <meta name="description" content="Учет смен и заказов: накладные с фото, оплата, накопления, цель и прогноз.">
-<meta name="theme-color" content="#070a10">
+<meta name="theme-color" content="#f4f0e6">
 <meta name="color-scheme" content="dark light">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="styles.css?v=4.0.1">
+<link rel="stylesheet" href="styles.css?v=4.1">
 </head>
 <body>
 
@@ -24,17 +24,19 @@
 <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
   <defs>
     <linearGradient id="g-ring" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#7dd3fc"/>
-      <stop offset=".5" stop-color="#38bdf8"/>
-      <stop offset="1" stop-color="#34d399"/>
+      <stop offset="0" stop-color="#2b8cc4"/>
+      <stop offset=".6" stop-color="#17679f"/>
+      <stop offset="1" stop-color="#1c7a4f"/>
     </linearGradient>
   </defs>
 
   <symbol id="i-logo" viewBox="0 0 24 24">
-    <!-- пачка соды: корпус, крышка и искры -->
-    <path d="M6.4 6.6h11.2l.9 13.1a1.6 1.6 0 0 1-1.6 1.7H7.1a1.6 1.6 0 0 1-1.6-1.7z"/>
-    <path d="M6.7 9.4h10.6"/>
-    <path d="M8.6 13.2h6.8M9.8 16h4.4"/>
+    <!-- пачка пищевой соды: гребёнка, полоса, корпус -->
+    <path d="M7 6.6 L7.7 4.4 L8.6 6.6 L9.5 4.4 L10.4 6.6 L11.3 4.4 L12.2 6.6
+             L13.1 4.4 L14 6.6 L14.9 4.4 L15.8 6.6 L16.7 4.4 L17 6.6"/>
+    <path d="M7 6.6h10l1.5 12.6a1.4 1.4 0 0 1-1.4 1.6H6.9a1.4 1.4 0 0 1-1.4-1.6z"/>
+    <path d="M7 9.6h10"/>
+    <path d="M9.4 13.2h5.2M10.2 16.2h3.6"/>
   </symbol>
 
   <symbol id="i-dash" viewBox="0 0 24 24">
@@ -355,6 +357,9 @@
       <button class="nav-item" data-view="spend">
         <svg class="ic"><use href="#i-wallet"/></svg><span>Расходы</span>
       </button>
+      <button class="nav-item" data-act="deposit-add">
+        <svg class="ic"><use href="#i-plus"/></svg><span>Приход</span>
+      </button>
       <button class="nav-item" data-view="calc">
         <svg class="ic"><use href="#i-calc"/></svg><span>Калькулятор</span>
       </button>
@@ -386,7 +391,7 @@
       <button class="btn ghost sm" id="installBtn" hidden>
         <svg class="ic"><use href="#i-install"/></svg><span>Установить</span>
       </button>
-      <span class="ver">v4.0.1</span>
+      <span class="ver">v4.1</span>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -424,12 +429,12 @@
 <div class="sync-bar" id="syncBar" hidden></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 
-<script src="addr.js?v=4.0.1"></script>
-<script src="photos.js?v=4.0.1"></script>
-<script src="scan.js?v=4.0.1"></script>
-<script src="metro.js?v=4.0.1"></script>
-<script src="ocr.js?v=4.0.1"></script>
-<script src="sync.js?v=4.0.1"></script>
-<script src="app.js?v=4.0.1"></script>
+<script src="addr.js?v=4.1"></script>
+<script src="photos.js?v=4.1"></script>
+<script src="scan.js?v=4.1"></script>
+<script src="metro.js?v=4.1"></script>
+<script src="ocr.js?v=4.1"></script>
+<script src="sync.js?v=4.1"></script>
+<script src="app.js?v=4.1"></script>
 </body>
 </html>
