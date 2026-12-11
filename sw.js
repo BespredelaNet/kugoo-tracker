@@ -1,16 +1,16 @@
 /* Kugoo · Накопления — service worker */
-const CACHE = 'kugoo-v4.1';
+const CACHE = 'ozon-v5.0';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=4.1',
-  './app.js?v=4.1',
-  './addr.js?v=4.1',
-  './photos.js?v=4.1',
-  './scan.js?v=4.1',
-  './metro.js?v=4.1',
-  './ocr.js?v=4.1',
-  './sync.js?v=4.1',
+  './styles.css?v=5.0',
+  './app.js?v=5.0',
+  './addr.js?v=5.0',
+  './photos.js?v=5.0',
+  './scan.js?v=5.0',
+  './metro.js?v=5.0',
+  './ocr.js?v=5.0',
+  './sync.js?v=5.0',
   './manifest.json',
   './icon.svg',
   './icon-192.png',

@@ -1,59 +1,64 @@
 /* ============================================================
-   Учет · смены и заказы
+   OZON · смены и заказы
    ------------------------------------------------------------
-   Оформление в духе культовой пачки пищевой соды:
-   бумажный фон, тонкие линии, чернильный текст, содовый синий
-   и классическая красная полоса. Ничего лишнего и светящегося.
+   Фирменная пара: синий #005AFF и розовый #F0117E.
+   Чистые поверхности, крупные радиусы, мягкие тени.
    ============================================================ */
 
 :root{
-  --sidebar: 252px;
+  --sidebar: 256px;
 
-  /* тёмная тема — чернильная */
-  --bg: #0f151b;
-  --bg-soft: #131b22;
-  --panel: #17212a;
-  --panel-2: #1c2731;
-  --panel-3: #22303c;
-  --line: #2b3945;
-  --line-soft: #222e39;
+  /* тёмная тема */
+  --bg: #0a0e17;
+  --bg-soft: #0d1220;
+  --panel: #131a2a;
+  --panel-2: #18202f;
+  --panel-3: #1e2739;
+  --line: #26314a;
+  --line-soft: #1d2537;
 
-  --tx: #eef2f5;
-  --tx-2: #c2ccd5;
-  --mu: #93a0ac;
-  --fa: #73828f;
+  --tx: #f2f5fb;
+  --tx-2: #c8d2e4;
+  --mu: #97a3ba;
+  --fa: #7a869c;
 
-  --accent: #4aa8dd;
-  --accent-2: #7cc6ef;
-  --accent-ink: #06151f;
-  --accent-rgb: 74,168,221;
-  --accent-soft: rgba(74,168,221,.14);
-  --accent-line: rgba(74,168,221,.34);
+  --accent: #2f7bff;
+  --accent-2: #6ea1ff;
+  --accent-ink: #04122b;
+  --accent-rgb: 47,123,255;
+  --accent-soft: rgba(47,123,255,.15);
+  --accent-line: rgba(47,123,255,.36);
 
-  --green: #56c98d;
-  --green-rgb: 86,201,141;
-  --green-soft: rgba(86,201,141,.14);
-  --red: #ef7b72;
-  --red-rgb: 239,123,114;
-  --red-soft: rgba(239,123,114,.14);
-  --amber: #e2b04a;
-  --amber-rgb: 226,176,74;
-  --amber-soft: rgba(226,176,74,.14);
-  --cyan: #45c8d8;
-  --cyan-soft: rgba(69,200,216,.14);
-  --violet: #a99bf0;
-  --violet-soft: rgba(169,155,240,.14);
+  --pink: #f0388f;
+  --pink-rgb: 240,56,143;
+  --pink-soft: rgba(240,56,143,.15);
+  --pink-line: rgba(240,56,143,.34);
 
-  --tint-1: rgba(255,255,255,.035);
-  --tint-2: rgba(255,255,255,.06);
-  --tint-3: rgba(255,255,255,.095);
+  --green: #3ddc97;
+  --green-rgb: 61,220,151;
+  --green-soft: rgba(61,220,151,.14);
+  --red: #ff6b7a;
+  --red-rgb: 255,107,122;
+  --red-soft: rgba(255,107,122,.14);
+  --amber: #ffc14d;
+  --amber-rgb: 255,193,77;
+  --amber-soft: rgba(255,193,77,.14);
+  --cyan: #37d5f0;
+  --cyan-soft: rgba(55,213,240,.14);
+  --violet: #a78bfa;
+  --violet-soft: rgba(167,139,250,.15);
 
-  --side-bg: #131b22;
-  --radius: 14px;
-  --radius-sm: 9px;
-  --radius-lg: 18px;
-  --shadow: 0 1px 2px rgba(0,0,0,.32);
-  --shadow-lg: 0 26px 64px -36px rgba(0,0,0,.92);
+  --tint-1: rgba(255,255,255,.04);
+  --tint-2: rgba(255,255,255,.07);
+  --tint-3: rgba(255,255,255,.11);
+
+  --side-bg: #0d1220;
+  --grad: linear-gradient(135deg,#005aff 0%,#f0117e 100%);
+  --radius: 20px;
+  --radius-sm: 12px;
+  --radius-lg: 26px;
+  --shadow: 0 2px 8px rgba(0,0,0,.28), 0 18px 40px -28px rgba(0,0,0,.8);
+  --shadow-lg: 0 30px 80px -40px rgba(0,0,0,.95);
   --font: "Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"Inter",Roboto,"Helvetica Neue",Arial,sans-serif;
   --mono: "Cascadia Mono","Segoe UI Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 
@@ -61,48 +66,53 @@
 }
 
 [data-theme="light"]{
-  /* светлая тема — бумажная упаковка */
-  --bg: #f4f0e6;
-  --bg-soft: #efeade;
-  --panel: #fffdf7;
-  --panel-2: #faf6ec;
-  --panel-3: #f2ecdf;
-  --line: #ddd5c3;
-  --line-soft: #e8e2d3;
+  --bg: #f7f8fa;
+  --bg-soft: #eef1f6;
+  --panel: #ffffff;
+  --panel-2: #f6f8fb;
+  --panel-3: #eef2f8;
+  --line: #e2e7f0;
+  --line-soft: #edf1f7;
 
-  --tx: #17242f;
-  --tx-2: #3b4c5b;
-  --mu: #5c6d7c;
-  --fa: #83919d;
+  --tx: #10182b;
+  --tx-2: #35405a;
+  --mu: #5b6680;
+  --fa: #7d879c;
 
-  --accent: #17679f;
-  --accent-2: #2b8cc4;
+  --accent: #005aff;
+  --accent-2: #3d7dff;
   --accent-ink: #ffffff;
-  --accent-rgb: 23,103,159;
-  --accent-soft: rgba(23,103,159,.09);
-  --accent-line: rgba(23,103,159,.24);
+  --accent-rgb: 0,90,255;
+  --accent-soft: rgba(0,90,255,.09);
+  --accent-line: rgba(0,90,255,.26);
 
-  --green: #1c7a4f;
-  --green-rgb: 28,122,79;
-  --green-soft: rgba(28,122,79,.09);
-  --red: #bf3f35;
-  --red-rgb: 191,63,53;
-  --red-soft: rgba(191,63,53,.08);
-  --amber: #9a6412;
-  --amber-rgb: 154,100,18;
-  --amber-soft: rgba(154,100,18,.09);
-  --cyan: #0d7181;
-  --cyan-soft: rgba(13,113,129,.09);
-  --violet: #5b4bbd;
-  --violet-soft: rgba(91,75,189,.09);
+  --pink: #f0117e;
+  --pink-rgb: 240,17,126;
+  --pink-soft: rgba(240,17,126,.09);
+  --pink-line: rgba(240,17,126,.26);
 
-  --tint-1: rgba(23,36,47,.03);
-  --tint-2: rgba(23,36,47,.055);
-  --tint-3: rgba(23,36,47,.085);
+  --green: #12a05f;
+  --green-rgb: 18,160,95;
+  --green-soft: rgba(18,160,95,.10);
+  --red: #e0243c;
+  --red-rgb: 224,36,60;
+  --red-soft: rgba(224,36,60,.09);
+  --amber: #b8730a;
+  --amber-rgb: 184,115,10;
+  --amber-soft: rgba(184,115,10,.10);
+  --cyan: #0b8ea8;
+  --cyan-soft: rgba(11,142,168,.10);
+  --violet: #6b4ff0;
+  --violet-soft: rgba(107,79,240,.10);
 
-  --side-bg: #fffdf7;
-  --shadow: 0 1px 2px rgba(60,45,20,.07);
-  --shadow-lg: 0 30px 70px -40px rgba(60,45,20,.42);
+  --tint-1: rgba(16,24,43,.028);
+  --tint-2: rgba(16,24,43,.055);
+  --tint-3: rgba(16,24,43,.09);
+
+  --side-bg: #ffffff;
+  --grad: linear-gradient(135deg,#005aff 0%,#f0117e 100%);
+  --shadow: 0 1px 2px rgba(16,24,43,.06), 0 12px 32px -22px rgba(16,24,43,.35);
+  --shadow-lg: 0 30px 70px -38px rgba(16,24,43,.42);
 
   color-scheme: light;
 }
@@ -732,7 +742,7 @@ svg{display:block}
   box-shadow:0 40px 110px -30px #000;
   animation:pop .22s cubic-bezier(.2,.9,.3,1);
 }
-[data-theme="light"] .modal{background:linear-gradient(180deg,#fff,#faf8f4);box-shadow:0 40px 110px -40px rgba(60,45,20,.45)}
+[data-theme="light"] .modal{background:linear-gradient(180deg,#fff,var(--panel-2));box-shadow:0 40px 110px -40px rgba(60,45,20,.45)}
 .modal-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:16px;min-width:0}
 .modal-head>div{min-width:0;flex:1}
 .modal-head h3{font-size:18px;font-weight:800;letter-spacing:-.02em;line-height:1.25;overflow-wrap:anywhere}
@@ -1597,7 +1607,7 @@ svg{display:block}
   overflow:hidden;
   animation:pop .18s cubic-bezier(.2,.9,.3,1);
 }
-[data-theme="light"] .palette{background:linear-gradient(180deg,#fff,#faf8f4);box-shadow:0 40px 110px -40px rgba(60,45,20,.45)}
+[data-theme="light"] .palette{background:linear-gradient(180deg,#fff,var(--panel-2));box-shadow:0 40px 110px -40px rgba(60,45,20,.45)}
 
 .palette-input{
   display:flex;align-items:center;gap:10px;
@@ -1942,7 +1952,7 @@ body.has-dock .toast{bottom:auto;top:16px;transform:translate(-50%,0)}
   transition:transform .2s cubic-bezier(.2,.9,.3,1),opacity .2s;
 }
 [data-theme="light"] .ask-card{
-  background:linear-gradient(180deg,#fff,#faf8f4);
+  background:linear-gradient(180deg,#fff,var(--panel-2));
   box-shadow:0 30px 80px -30px rgba(60,45,20,.4);
 }
 .ask-root.on .ask-card{transform:none;opacity:1}
@@ -2390,7 +2400,7 @@ body.has-dock .toast{bottom:auto;top:16px;transform:translate(-50%,0)}
 }
 .src-sheet.on .src-card{transform:none}
 [data-theme="light"] .src-card{
-  background:linear-gradient(180deg,#fff,#faf8f4);
+  background:linear-gradient(180deg,#fff,var(--panel-2));
   box-shadow:0 -20px 60px -25px rgba(60,45,20,.4);
 }
 .src-head{
@@ -2497,7 +2507,7 @@ input.autofilled{animation:autoFill .9s ease}
   box-shadow:-30px 0 80px -30px rgba(0,0,0,.85);
   animation:slideIn .24s cubic-bezier(.2,.9,.3,1);
 }
-[data-theme="light"] .notif-drawer{background:linear-gradient(180deg,#fff,#faf8f4);box-shadow:-30px 0 80px -40px rgba(60,45,20,.4)}
+[data-theme="light"] .notif-drawer{background:linear-gradient(180deg,#fff,var(--panel-2));box-shadow:-30px 0 80px -40px rgba(60,45,20,.4)}
 /* выезд панели без выхода за экран: раскрываем справа налево,
    поэтому даже в середине анимации ничего не вылезает */
 @keyframes slideIn{
@@ -2622,85 +2632,91 @@ input.autofilled{animation:autoFill .9s ease}
 }
 
 /* ============================================================
-   Учет · оформление «пачка соды»
+   OZON · визуальный слой
    ------------------------------------------------------------
-   Бумажные поверхности, тонкие линии, чернильный текст.
-   Содовый синий — основной, красная полоса — акцент-предупреждение.
-   Никаких свечений и градиентных заливок: всё как на печати.
+   Градиентная обложка, белые карточки с крупными радиусами,
+   мягкие тени и фирменная пара синий→розовый.
    ============================================================ */
 
-/* ---------- фон: лист бумаги ---------- */
+/* ---------- фон ---------- */
 body{
   background:
-    radial-gradient(900px 520px at 100% -10%, rgba(var(--accent-rgb),.07), transparent 62%),
-    radial-gradient(700px 460px at -10% 108%, rgba(var(--red-rgb),.045), transparent 62%),
+    radial-gradient(1100px 620px at 100% -8%, rgba(var(--accent-rgb),.10), transparent 62%),
+    radial-gradient(900px 560px at -8% 106%, rgba(var(--pink-rgb),.07), transparent 62%),
     var(--bg);
 }
 [data-theme="light"] body{
   background:
-    radial-gradient(900px 520px at 100% -10%, rgba(var(--accent-rgb),.07), transparent 62%),
-    radial-gradient(700px 460px at -10% 108%, rgba(var(--red-rgb),.05), transparent 62%),
+    radial-gradient(1100px 620px at 100% -8%, rgba(var(--accent-rgb),.09), transparent 62%),
+    radial-gradient(900px 560px at -8% 106%, rgba(var(--pink-rgb),.07), transparent 62%),
     var(--bg);
 }
-::selection{background:rgba(var(--accent-rgb),.22)}
+::selection{background:rgba(var(--accent-rgb),.22);color:var(--tx)}
 
-/* ---------- сайдбар: книжный корешок ---------- */
+/* ---------- сайдбар ---------- */
 .sidebar{
   background:var(--side-bg);
-  border-right:1px solid var(--line);
+  border-right:1px solid var(--line-soft);
   padding:20px 12px 14px;
 }
 .sidebar::after{content:none}
 
-.brand{padding:4px 8px 20px;gap:11px}
+.brand{padding:4px 8px 22px;gap:11px}
 .logo-mark{
-  width:38px;height:38px;border-radius:8px;
-  background:linear-gradient(180deg,#2b8cc4 0%,#17679f 100%);
+  width:40px;height:40px;border-radius:13px;
+  background:var(--grad);
   color:#fff;
-  box-shadow:inset 0 -3px 0 #bf3f35;
+  box-shadow:0 10px 24px -12px rgba(var(--accent-rgb),.85);
 }
-.logo-mark .ic{width:21px;height:21px;stroke-width:1.8}
-.brand-text b{font-size:17px;font-weight:800;letter-spacing:-.02em}
+.logo-mark .ic{width:22px;height:22px;stroke-width:1.9}
+.brand-text b{
+  font-size:18px;font-weight:900;letter-spacing:.02em;
+  background:var(--grad);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
 .brand-text i{
-  font-size:9px;letter-spacing:.22em;margin-top:3px;
+  font-size:9px;letter-spacing:.2em;margin-top:3px;
   color:var(--fa);font-weight:800;
 }
 
-.nav{gap:1px}
+.nav{gap:3px}
 .nav-item{
-  height:40px;border-radius:8px;font-size:13px;font-weight:600;
-  color:var(--mu);padding:0 11px;
+  height:42px;border-radius:12px;font-size:13px;font-weight:650;
+  color:var(--mu);padding:0 12px;
+  transition:background .16s,color .16s,transform .12s;
 }
-.nav-item .ic{width:17px;height:17px;stroke-width:1.8}
+.nav-item .ic{width:18px;height:18px;stroke-width:1.85;color:var(--fa)}
 .nav-item:hover{background:var(--tint-2);color:var(--tx)}
+.nav-item:hover .ic{color:var(--tx)}
 .nav-item.on{
-  background:var(--accent);color:#fff;
-  box-shadow:none;
+  background:var(--grad);
+  color:#fff;
+  box-shadow:0 10px 24px -14px rgba(var(--accent-rgb),.9);
 }
-.nav-item.on .ic{color:#fff;stroke-width:2}
+.nav-item.on .ic{color:#fff;stroke-width:2.1}
 .nav-item.on::before{content:none}
+.nav-item:active{transform:scale(.985)}
 .nav-badge{
-  border-radius:5px;font-size:10px;height:18px;min-width:20px;
-  background:var(--tint-2);border:1px solid var(--line);color:var(--mu);
-  font-weight:800;
+  margin-left:auto;border-radius:7px;font-size:10px;height:19px;min-width:21px;
+  background:var(--tint-2);border:1px solid var(--line);color:var(--mu);font-weight:800;
 }
 .nav-item.on .nav-badge{
-  background:rgba(255,255,255,.22);border-color:transparent;color:#fff;
+  background:rgba(255,255,255,.24);border-color:transparent;color:#fff;
 }
 
 .side-goal{
-  border-radius:10px;padding:13px;
+  border-radius:18px;padding:14px;
   background:var(--panel-2);
   border:1px solid var(--line);
   box-shadow:none;
-  border-top:3px solid var(--accent);
 }
 .side-goal-top{font-size:9.5px;letter-spacing:.13em;color:var(--fa);font-weight:800}
 .side-goal-top b{color:var(--accent);font-size:10.5px;letter-spacing:.04em}
-.side-goal-sum{font-size:21px;letter-spacing:-.03em;margin:5px 0 9px;font-variant-numeric:tabular-nums}
-.side-foot .ver{font-size:10px;letter-spacing:.08em;font-weight:800}
+.side-goal-sum{font-size:22px;letter-spacing:-.035em;margin:5px 0 10px;font-variant-numeric:tabular-nums;font-weight:850}
+.side-goal .progress{height:8px}
+.side-foot .ver{font-size:10px;letter-spacing:.06em;font-weight:800;color:var(--fa)}
 
-/* ---------- карточки: печатная страница ---------- */
+/* ---------- карточки ---------- */
 .card{
   background:var(--panel);
   border:1px solid var(--line);
@@ -2708,155 +2724,184 @@ body{
   box-shadow:var(--shadow);
   padding:20px 20px 22px;
 }
-[data-theme="light"] .card{box-shadow:var(--shadow)}
-
 .card-head{
-  margin-bottom:14px;padding-bottom:11px;
-  border-bottom:1px solid var(--line-soft);
-  align-items:center;
+  margin-bottom:16px;align-items:center;
 }
-.card-head h2{font-size:13.5px;font-weight:800;letter-spacing:.01em}
-.card-head p{font-size:11px;color:var(--fa);margin-top:2px}
+.card-head h2{font-size:14px;font-weight:800;letter-spacing:-.01em}
+.card-head p{font-size:11.5px;color:var(--fa);margin-top:2px}
 
-/* ---------- шапка страницы ---------- */
-.topbar{border-bottom:1px solid var(--line);background:transparent}
-.page-title{font-size:20px;font-weight:800;letter-spacing:-.02em}
+/* ---------- шапка ---------- */
+.topbar{border-bottom:1px solid var(--line-soft);background:transparent}
+.page-title{font-size:21px;font-weight:850;letter-spacing:-.03em}
 
-/* ---------- hero: обложка ---------- */
+/* ---------- HERO: фирменная обложка ---------- */
 .hero{
-  background:var(--panel);
-  border:1px solid var(--line);
-  border-top:4px solid var(--accent);
-  border-radius:var(--radius);
-  box-shadow:var(--shadow);
-  padding:24px 24px 22px;
-  gap:22px;
+  position:relative;
+  background:var(--grad);
+  border:none;
+  border-radius:var(--radius-lg);
+  box-shadow:0 24px 60px -30px rgba(var(--accent-rgb),.75);
+  padding:26px 26px 24px;
+  gap:24px;
+  overflow:hidden;
+  color:#fff;
 }
+.hero::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(520px 320px at 88% -20%, rgba(255,255,255,.22), transparent 62%),
+    radial-gradient(420px 300px at -10% 120%, rgba(255,255,255,.12), transparent 62%);
+}
+.hero .hero-main,.hero .ring{position:relative;z-index:1}
 .hero .eyebrow{
-  color:var(--accent);font-size:10px;letter-spacing:.18em;font-weight:800;
+  color:#fff;opacity:.94;font-size:10px;letter-spacing:.18em;font-weight:800;
 }
+.hero .eyebrow .ic{color:#fff}
 .hero-num{
-  font-size:clamp(32px,4.2vw,46px);font-weight:800;letter-spacing:-.04em;
-  font-variant-numeric:tabular-nums;line-height:1;
-  margin:10px 0 6px;
+  font-size:clamp(34px,4.6vw,50px);font-weight:900;letter-spacing:-.045em;
+  font-variant-numeric:tabular-nums;line-height:1;margin:10px 0 8px;
+  color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.18);
 }
-.hero-sub{font-size:12.5px;color:var(--mu)}
-.hero .progress{margin-top:14px;max-width:520px;height:8px;border-radius:2px}
-.hero .progress>span{
-  background:var(--accent);
-  border-radius:2px;
-  box-shadow:none;
+.hero-sub{font-size:13px;color:rgba(255,255,255,.9)}
+.hero-sub b{color:#fff}
+.hero .progress{
+  margin-top:16px;max-width:540px;height:9px;border-radius:99px;
+  background:rgba(255,255,255,.26);
 }
+.hero .progress>span{background:#fff;border-radius:99px;box-shadow:none}
+.hero .pills{margin-top:16px}
+.hero .pill{
+  background:rgba(255,255,255,.17);
+  border-color:rgba(255,255,255,.28);
+  color:#fff;
+  backdrop-filter:blur(6px);
+}
+.hero .pill b{color:#fff}
+.hero .pill .ic{color:#fff}
+.hero .pill:hover{background:rgba(255,255,255,.26);border-color:rgba(255,255,255,.42);color:#fff}
+.hero .pill.green,.hero .pill.red,.hero .pill.accent{
+  background:rgba(255,255,255,.92);border-color:transparent;color:var(--tx);
+}
+.hero .pill.green b,.hero .pill.red b,.hero .pill.accent b{color:var(--tx)}
+.hero .pill.green .ic{color:var(--green)}
+.hero .pill.red .ic{color:var(--red)}
+.hero .pill.accent .ic{color:var(--accent)}
+.hero .info-btn{color:#fff;background:rgba(255,255,255,.2);border-color:transparent}
+.hero .info-btn:hover{background:rgba(255,255,255,.32);color:#fff}
 
-/* кольцо: тонкий приборный циферблат */
-.ring{width:140px;height:140px}
-.ring circle{stroke-width:8}
-.ring .ring-bg{stroke:var(--line)}
+/* кольцо на обложке */
+.ring{width:148px;height:148px}
+.ring circle{stroke-width:9}
+.ring .ring-bg{stroke:rgba(255,255,255,.28)}
 .ring .ring-fg{
-  stroke:var(--accent);
-  filter:none;
+  stroke:#fff;
+  filter:drop-shadow(0 0 10px rgba(255,255,255,.5));
 }
-.ring-center b{font-size:25px;font-weight:800;letter-spacing:-.03em}
-.ring-center span{font-size:9px;letter-spacing:.16em;font-weight:800;color:var(--fa)}
+.ring-center b{font-size:26px;font-weight:900;letter-spacing:-.03em;color:#fff}
+.ring-center span{font-size:9px;letter-spacing:.16em;font-weight:800;color:rgba(255,255,255,.82)}
 
-/* ---------- KPI: строки ведомости ---------- */
+/* ---------- KPI ---------- */
 .kpi{
-  padding:14px 15px;border-radius:10px;
+  padding:15px 16px;border-radius:16px;
   background:var(--panel);
   border:1px solid var(--line);
-  gap:7px;
-  box-shadow:none;
+  gap:8px;
+  box-shadow:var(--shadow);
+  transition:transform .18s,box-shadow .18s,border-color .18s;
 }
 .kpi:hover{
   border-color:var(--accent-line);
-  transform:none;
-  box-shadow:none;
+  transform:translateY(-2px);
+  box-shadow:0 18px 36px -26px rgba(var(--accent-rgb),.6);
 }
 .kpi-ico{
-  width:28px;height:28px;border-radius:7px;
-  background:var(--tint-2);color:var(--mu);
-  box-shadow:none;
+  width:32px;height:32px;border-radius:10px;
+  display:grid;place-items:center;
 }
-.kpi-ico .ic{width:15px;height:15px}
-.kpi-label{font-size:9.5px;letter-spacing:.11em;font-weight:800;color:var(--fa)}
-.kpi-val{font-size:21px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.kpi-val.small{font-size:16px}
+.kpi-ico .ic{width:16px;height:16px}
+.kpi-label{font-size:9.5px;letter-spacing:.1em;font-weight:800;color:var(--fa)}
+.kpi-val{font-size:22px;font-weight:900;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.kpi-val.small{font-size:17px}
 .kpi-sub{font-size:11px;color:var(--mu)}
 
-/* ---------- кнопки: печатные плашки ---------- */
+/* ---------- кнопки ---------- */
 .btn{
-  border-radius:var(--radius-sm);font-weight:700;height:40px;
+  border-radius:12px;font-weight:750;height:42px;
   border:1px solid var(--line);
   background:var(--panel-2);
   color:var(--tx);
-  letter-spacing:0;
+  transition:background .15s,border-color .15s,transform .12s,box-shadow .15s,filter .15s;
 }
 .btn:hover{background:var(--panel-3);border-color:var(--line)}
-.btn:active{transform:none}
+.btn:active{transform:scale(.985)}
 .btn.primary{
-  background:var(--accent);
-  border-color:var(--accent);
+  background:var(--grad);
+  border-color:transparent;
   color:#fff;
-  box-shadow:none;
-  font-weight:700;
+  box-shadow:0 12px 28px -14px rgba(var(--accent-rgb),.9);
+  font-weight:800;
 }
 .btn.primary:hover{
-  background:var(--accent-2);border-color:var(--accent-2);
-  filter:none;transform:none;
-  box-shadow:none;
+  filter:brightness(1.06);transform:translateY(-1px);
+  box-shadow:0 18px 34px -16px rgba(var(--accent-rgb),1);
 }
-.btn.primary:active{transform:none}
+.btn.primary:active{transform:translateY(0) scale(.99)}
 .btn.ghost{background:transparent}
 .btn.ghost:hover{background:var(--tint-2)}
-.btn.danger{color:var(--red);border-color:rgba(var(--red-rgb),.34);background:transparent}
+.btn.danger{
+  color:var(--red);border-color:rgba(var(--red-rgb),.32);background:transparent;
+}
 .btn.danger:hover{background:var(--red-soft);border-color:var(--red)}
-.btn.sm{height:32px;border-radius:7px;font-size:11.5px}
+.btn.sm{height:34px;border-radius:10px;font-size:11.5px}
+.btn.block{width:100%}
 
-.icon-btn{border-radius:7px}
+.icon-btn{border-radius:10px;transition:background .14s,color .14s}
 .icon-btn:hover{background:var(--tint-2)}
 
-/* ---------- поля ввода ---------- */
+/* ---------- поля ---------- */
 .field>span{
-  font-size:9.5px;font-weight:800;letter-spacing:.1em;
-  color:var(--fa);
+  font-size:9.5px;font-weight:800;letter-spacing:.1em;color:var(--fa);
 }
 .field input,.field select,.field textarea{
-  border-radius:8px;
+  border-radius:12px;
   background:var(--panel-2);
   border:1px solid var(--line);
   box-shadow:none;
+  transition:border-color .15s,box-shadow .15s,background .15s;
 }
-.field input:hover,.field select:hover{border-color:var(--line)}
+.field input:hover,.field select:hover{border-color:var(--tint-3)}
 .field input:focus,.field select:focus,.field textarea:focus{
   border-color:var(--accent);
-  box-shadow:0 0 0 2px var(--accent-soft);
+  box-shadow:0 0 0 3px var(--accent-soft);
   background:var(--panel);
+  outline:none;
 }
 
 /* ---------- сегменты ---------- */
 .seg{
-  border-radius:9px;background:var(--panel-2);border:1px solid var(--line);
-  padding:2px;box-shadow:none;
+  border-radius:12px;background:var(--panel-2);border:1px solid var(--line);
+  padding:3px;box-shadow:none;
 }
-.seg button{border-radius:6px;font-weight:700;font-size:12px}
+.seg button{border-radius:9px;font-weight:750;font-size:12px;transition:background .14s,color .14s}
 .seg button.on{
   background:var(--accent);color:#fff;
-  box-shadow:none;
+  box-shadow:0 6px 14px -8px rgba(var(--accent-rgb),.9);
 }
-[data-theme="light"] .seg button.on{background:var(--accent);color:#fff;box-shadow:none}
+[data-theme="light"] .seg button.on{background:var(--accent);color:#fff;box-shadow:0 6px 14px -8px rgba(var(--accent-rgb),.8)}
 
 /* ---------- чипы и плашки ---------- */
 .chip{
-  border-radius:6px;font-weight:700;font-size:11.5px;
+  border-radius:99px;font-weight:750;font-size:11.5px;
   border:1px solid var(--line);background:transparent;
+  transition:background .14s,border-color .14s,color .14s;
 }
+.chip:hover{border-color:var(--accent-line);color:var(--accent)}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .pill{
-  border-radius:6px;font-weight:700;font-size:11px;
-  border:1px solid var(--line);background:transparent;
-  padding:5px 9px;
+  border-radius:99px;font-weight:750;font-size:11px;
+  border:1px solid var(--line);background:var(--tint-1);
+  padding:5px 10px;
 }
-.pill .ic{color:var(--fa)}
 .pill.accent{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
 .pill.green{background:var(--green-soft);border-color:rgba(var(--green-rgb),.3);color:var(--green)}
 .pill.red{background:var(--red-soft);border-color:rgba(var(--red-rgb),.3);color:var(--red)}
@@ -2864,36 +2909,37 @@ body{
 
 /* ---------- прогресс ---------- */
 .progress{
-  border-radius:2px;background:var(--tint-2);border:none;
-  box-shadow:none;height:7px;
+  border-radius:99px;background:var(--tint-2);border:none;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.12);height:9px;
 }
-.progress.sm{height:5px}
+.progress.sm{height:6px}
 .progress>span{
-  border-radius:2px;background:var(--accent);box-shadow:none;
+  border-radius:99px;background:var(--grad);box-shadow:none;
+  transition:width .6s cubic-bezier(.22,1,.36,1);
 }
 
-/* ---------- модальные окна: лист ---------- */
+/* ---------- модалки ---------- */
 .modal{
   border-radius:var(--radius-lg);
   background:var(--panel);
   border:1px solid var(--line);
   box-shadow:var(--shadow-lg);
 }
-.modal-head{padding-bottom:12px;border-bottom:1px solid var(--line-soft)}
-.modal-head h3{font-size:16px;font-weight:800;letter-spacing:-.015em}
+.modal-head{padding-bottom:12px;border-bottom:1px solid var(--line-soft);margin-bottom:4px}
+.modal-head h3{font-size:16px;font-weight:850;letter-spacing:-.02em}
 .modal-actions{
   border-top:1px solid var(--line-soft);
   padding-top:14px;margin-top:16px;
 }
 .modal-actions .btn{
-  height:auto;min-height:42px;padding:10px 14px;
+  height:auto;min-height:44px;padding:10px 14px;
   white-space:normal;line-height:1.25;text-align:center;
   min-width:0;max-width:100%;
 }
 .modal-actions .btn .ic{flex:none}
-.modal-root.open{backdrop-filter:blur(2px)}
+.modal-root.open{backdrop-filter:blur(4px)}
 
-/* ---------- таблицы: ведомость ---------- */
+/* ---------- таблицы ---------- */
 .table th{
   font-size:9.5px;letter-spacing:.1em;font-weight:800;color:var(--fa);
   border-bottom:1px solid var(--line);
@@ -2901,104 +2947,187 @@ body{
 .table td,.table th{border-color:var(--line-soft)}
 .table tbody tr:hover{background:var(--tint-1)}
 
-/* ---------- док: корешок снизу ---------- */
+/* ---------- док ---------- */
 .dock-inner{
   border-radius:var(--radius);
   background:var(--panel);
   border:1px solid var(--line);
-  border-top:3px solid var(--accent);
   box-shadow:var(--shadow-lg);
 }
 @media (max-width:760px){
-  .dock-inner{border-radius:12px 12px 10px 10px;border-top-width:3px}
+  .dock-inner{border-radius:20px 20px 16px 16px}
 }
-.dock-badge{background:var(--accent);color:#fff}
+.dock-badge{background:var(--grad);color:#fff;border:none}
+.dock-btn.close-order{background:var(--grad);color:#fff;border:none}
 
 /* ---------- записи журнала ---------- */
 .entry{
-  border-radius:10px;
+  border-radius:14px;
   background:var(--panel-2);
   border:1px solid var(--line-soft);
+  transition:border-color .14s,transform .14s;
 }
-.entry:hover{border-color:var(--accent-line)}
-.entry-amt b{font-variant-numeric:tabular-nums}
+.entry:hover{border-color:var(--accent-line);transform:translateX(2px)}
+.entry-amt b{font-variant-numeric:tabular-nums;font-weight:850}
+.date-badge{
+  background:var(--accent-soft);color:var(--accent);
+  border-radius:11px;
+}
+[data-theme="dark"] .date-badge{background:var(--accent-soft);color:var(--accent-2)}
 
 /* ---------- карточки заказов ---------- */
 .order-card{
-  border-radius:10px;
+  border-radius:16px;
   background:var(--panel);
   border:1px solid var(--line);
-  box-shadow:none;
+  box-shadow:var(--shadow);
+  transition:border-color .16s,box-shadow .16s,transform .16s;
 }
-.order-card:hover{border-color:var(--accent-line);box-shadow:none}
-.order-card.st-done{opacity:1;border-left:3px solid var(--green)}
-.order-amt{font-variant-numeric:tabular-nums}
+.order-card:hover{
+  border-color:var(--accent-line);
+  box-shadow:0 18px 40px -30px rgba(var(--accent-rgb),.6);
+  transform:translateY(-1px);
+}
+.order-card.st-done{border-left:3px solid var(--green)}
+.order-amt{font-variant-numeric:tabular-nums;font-weight:800}
 
 /* ---------- футер ---------- */
 .foot{color:var(--fa);border-top:1px solid var(--line-soft);font-size:11px}
 
+/* ---------- расходы ---------- */
+.spend-hero{
+  background:var(--panel);
+  border:1px solid var(--line);
+}
+.sh-sum{font-variant-numeric:tabular-nums;letter-spacing:-.04em;font-weight:900}
+
+/* ---------- уведомления и тосты ---------- */
+.toast{
+  border-radius:14px;
+  box-shadow:var(--shadow-lg);
+}
+.notif-drawer{border-radius:var(--radius-lg) 0 0 var(--radius-lg)}
+
 /* ---------- мелочи ---------- */
 a:hover{color:var(--accent)}
-.delta{border-radius:5px;font-weight:800}
-.week-top b{font-variant-numeric:tabular-nums}
-.week-top em{border-radius:5px;font-weight:800}
-.info-btn{border-radius:5px}
-.calc-result{border-radius:10px}
-.ref-row{border-radius:8px}
-.snaps-count{border-radius:5px}
-.exp-card{border-radius:10px}
-.orphan-row,.pick-row{border-radius:8px}
-.orphan-thumb{border-radius:6px}
+.delta{border-radius:8px;font-weight:800}
+.week-top b{font-variant-numeric:tabular-nums;font-weight:900}
+.week-top em{border-radius:8px;font-weight:800}
+.info-btn{border-radius:7px}
+.calc-result{border-radius:14px}
+.ref-row{border-radius:12px}
+.snaps-count{border-radius:7px}
+.exp-card{border-radius:14px}
+.orphan-row,.pick-row{border-radius:12px}
+.orphan-thumb{border-radius:9px}
+.tips-choice{border-radius:14px}
+.dep-ico{border-radius:10px}
 
-/* светлая тема: чуть плотнее линии, чтобы «печать» читалась */
-[data-theme="light"] .card,
-[data-theme="light"] .kpi,
-[data-theme="light"] .modal{background:var(--panel)}
-[data-theme="light"] .nav-item.on{background:var(--accent);color:#fff}
-[data-theme="light"] .progress{background:rgba(23,36,47,.09)}
+/* плавное появление разделов */
+.view{animation:fadeUp .32s cubic-bezier(.22,1,.36,1) both}
 
-/* ---------- телефон: теснее, но та же бумага ---------- */
+/* ---------- мобильные уточнения ---------- */
 @media (max-width:760px){
-  .hero{padding:18px 16px 16px;gap:16px}
-  .hero-num{font-size:32px}
+  .hero{padding:20px 18px 18px;gap:16px}
+  .hero-num{font-size:33px}
+  .hero .ring{width:118px;height:118px}
   .card{padding:16px 15px 18px}
-  .kpi{padding:12px 12px}
+  .kpi{padding:13px}
   .kpi-val{font-size:19px}
   .sidebar{padding:16px 10px 12px}
   .brand{padding:2px 6px 16px}
+  .page-title{font-size:19px}
 }
-/* ---------- чаевые после закрытия заказа ---------- */
-.tips-modal{max-width:420px}
-.tips-choices{display:flex;gap:8px;margin:2px 0 14px}
-.tips-choice{
-  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
-  padding:12px 10px;border-radius:10px;cursor:pointer;
-  border:1px solid var(--line);background:var(--panel-2);color:var(--mu);
-  transition:border-color .14s,background .14s,color .14s;
-}
-.tips-choice .ic{width:20px;height:20px}
-.tips-choice b{font-size:13px;font-weight:800;color:var(--tx)}
-.tips-choice span{font-size:10.5px;color:var(--fa)}
-.tips-choice:hover{border-color:var(--accent-line)}
-.tips-choice.on{
-  border-color:var(--accent);background:var(--accent-soft);color:var(--accent);
-}
-.tips-choice.on b{color:var(--accent)}
-.tips-amount[hidden]{display:none}
 
-/* метки прихода и расхода в строке смены */
-.day-plus{color:var(--green);font-weight:700}
-.day-minus{color:var(--red);font-weight:700}
+/* светлая тема: чуть плотнее тени, чтобы карточки читались */
+[data-theme="light"] .card,
+[data-theme="light"] .kpi,
+[data-theme="light"] .order-card{box-shadow:var(--shadow)}
+[data-theme="light"] .hero{box-shadow:0 24px 60px -34px rgba(var(--accent-rgb),.55)}
 
-/* приход в списке расходов */
-.dep-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-soft)}
-.dep-row:last-child{border-bottom:0}
-.dep-ico{
-  width:30px;height:30px;border-radius:8px;flex:none;display:grid;place-items:center;
-  background:var(--green-soft);color:var(--green);
+/* ---------- полоса «Сегодня» ---------- */
+.today-strip{
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  padding:15px 18px;margin:0 0 16px;
+  border-radius:var(--radius);
+  background:var(--panel);
+  border:1px solid var(--line);
+  box-shadow:var(--shadow);
 }
-.dep-ico .ic{width:15px;height:15px}
-.dep-body{flex:1;min-width:0}
-.dep-body b{display:block;font-size:12.5px;font-weight:700}
-.dep-body small{font-size:10.5px;color:var(--fa)}
-.dep-amt{font-weight:800;font-variant-numeric:tabular-nums;color:var(--green);white-space:nowrap}
+.ts-main{display:flex;align-items:baseline;gap:11px;flex-wrap:wrap;flex:1;min-width:0}
+.ts-label{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:10px;letter-spacing:.13em;font-weight:800;color:var(--fa);
+}
+.ts-label .ic{width:14px;height:14px;color:var(--amber)}
+.ts-sum{
+  font-size:23px;font-weight:900;letter-spacing:-.035em;
+  font-variant-numeric:tabular-nums;color:var(--tx);
+}
+.ts-meta{font-size:11.5px;color:var(--mu)}
+.ts-actions{display:flex;gap:8px;flex:none}
+.ts-actions .btn{display:inline-flex;align-items:center;gap:6px}
+.ts-actions .btn .ic{width:14px;height:14px}
+
+/* ---------- конфетти ---------- */
+.confetti{
+  position:fixed;inset:0;z-index:9999;pointer-events:none;
+}
+
+@media (max-width:760px){
+  .today-strip{padding:13px 14px;gap:11px}
+  .ts-sum{font-size:20px}
+  .ts-actions{width:100%}
+  .ts-actions .btn{flex:1;justify-content:center}
+}
+/* обложка: белые плашки всегда с тёмным текстом (иначе в тёмной теме
+   белое на белом — плашка «по графику» и «должны» становились пустыми) */
+.hero .pill.green,
+.hero .pill.red,
+.hero .pill.accent,
+.hero .pill.green b,
+.hero .pill.red b,
+.hero .pill.accent b{color:#10182b}
+.hero .pill.green .ic,
+.hero .pill.red .ic,
+.hero .pill.accent .ic{color:#10182b;opacity:.72}
+.hero .pill.green:hover,
+.hero .pill.red:hover,
+.hero .pill.accent:hover{background:#fff;color:#10182b}
+.hero .pill.green:hover b,
+.hero .pill.red:hover b,
+.hero .pill.accent:hover b{color:#10182b}
+/* обложка на телефоне: сумма слева, кольцо справа — без пустоты внизу */
+@media (max-width:760px){
+  .hero{
+    display:grid;
+    grid-template-columns:1fr auto;
+    grid-template-areas:"main ring" "pills pills";
+    align-items:center;
+    gap:12px 14px;
+    padding:18px 16px 16px;
+  }
+  .hero .hero-main{grid-area:main;min-width:0}
+  .hero .ring{grid-area:ring;width:96px;height:96px}
+  .hero .ring-center b{font-size:19px}
+  .hero .ring-center span{font-size:7px;letter-spacing:.12em}
+  .hero .pills{grid-area:pills;margin-top:2px}
+  .hero-num{font-size:30px;margin:7px 0 6px}
+  .hero-sub{font-size:12px}
+  .hero .progress{margin-top:12px;height:8px}
+  .hero .eyebrow{font-size:9px}
+}
+@media (max-width:400px){
+  .hero .ring{width:78px;height:78px}
+  .hero .ring-center b{font-size:16px}
+  .hero .ring-center span{font-size:6.5px}
+  .hero-num{font-size:27px}
+}
+/* полоса прогресса внутри обложки: своя строка в сетке телефона */
+.hero-bar{width:100%}
+@media (max-width:760px){
+  .hero{grid-template-areas:"main ring" "bar bar" "pills pills"}
+  .hero .hero-bar{grid-area:bar;margin-top:2px}
+  .hero .hero-bar .progress{margin-top:0}
+  .hero .pills{margin-top:0}
+}

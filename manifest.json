@@ -1,7 +1,7 @@
 {
-  "name": "Учет · смены и заказы",
-  "short_name": "Учет",
-  "description": "Учет смен и заказов: накладные с фото, оплата, накопления, цель и прогноз.",
+  "name": "OZON · смены и заказы",
+  "short_name": "OZON",
+  "description": "OZON: учет смен и заказов — накладные с фото, оплата, накопления, цель и прогноз.",
   "lang": "ru",
   "dir": "ltr",
   "start_url": "./index.html",
@@ -9,8 +9,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui", "browser"],
   "orientation": "portrait-primary",
-  "background_color": "#f4f0e6",
-  "theme_color": "#17679f",
+  "background_color": "#f7f8fa",
+  "theme_color": "#005aff",
   "categories": ["finance", "productivity", "utilities"],
   "prefer_related_applications": false,
   "icons": [
@@ -41,6 +41,13 @@
       "short_name": "Заказ",
       "description": "Сфотографировать накладную",
       "url": "./index.html?go=orders&add=order",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Приход",
+      "short_name": "Приход",
+      "description": "Записать чаевые или перевод",
+      "url": "./index.html?go=spend",
       "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
     },
     {

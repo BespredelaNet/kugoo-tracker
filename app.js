@@ -1,5 +1,5 @@
 /* ============================================================
-   Учет · смены и заказы
+   OZON · смены и заказы
    Логика: журнал смен, доля друга в дуо, цель, прогноз
    ============================================================ */
 (function () {
@@ -1238,7 +1238,9 @@
         '<div class="hero-sub">' + (s.left > 0
           ? 'Осталось накопить <b>' + money(s.left) + '</b>' + infoBtn('left', 'Как считается остаток')
           : 'Цель закрыта — можно ставить новую') + '</div>' +
-        '<div class="progress"><span style="width:' + s.pct.toFixed(2) + '%"></span></div>' +
+        '<div class="hero-bar">' +
+          '<div class="progress"><span style="width:' + s.pct.toFixed(2) + '%"></span></div>' +
+        '</div>' +
         '<div class="pills">' +
           '<button type="button" class="pill pill-btn" data-info="shiftsLeft" title="Как считается">' +
             icon('calendar') + 'до <b>' + humanDate(state.deadline) + '</b>' + icon('info') + '</button>' +
@@ -1333,6 +1335,36 @@
         '<div class="kpi-sub">' + k.sub + '</div>' +
       '</article>';
     }).join('') + '</section>';
+
+    /* СЕГОДНЯ: быстрый взгляд на текущий день + поделиться итогом */
+    var todayKey = iso(today());
+    var todayEntry = state.entries.filter(function (e) { return e.date === todayKey; })[0];
+    var todayEarned = todayEntry ? mineOfDay(todayEntry) : 0;
+    var todayOrders = state.orders.filter(function (o) {
+      return o.date === todayKey && o.status === 'done';
+    }).length;
+    var todayTips = depositsOf(todayKey);
+    var todaySpent = withdrawnOf(todayKey);
+
+    html += '<section class="today-strip">' +
+      '<div class="ts-main">' +
+        '<span class="ts-label">' + icon('sun') + 'Сегодня</span>' +
+        '<b class="ts-sum">' + (todayEarned > 0 ? '+' : '') + money(todayEarned) + '</b>' +
+        '<span class="ts-meta">' +
+          todayOrders + ' ' + plural(todayOrders, 'заказ', 'заказа', 'заказов') +
+          (todayTips > 0 ? ' · чаевые ' + money(todayTips) : '') +
+          (todaySpent > 0 ? ' · расход ' + money(todaySpent) : '') +
+        '</span>' +
+      '</div>' +
+      '<div class="ts-actions">' +
+        '<button type="button" class="btn sm" data-act="share-day" title="Скопировать итог дня">' +
+          icon('copy') + 'Поделиться' +
+        '</button>' +
+        '<button type="button" class="btn sm primary" data-act="deposit-add">' +
+          icon('plus') + 'Приход' +
+        '</button>' +
+      '</div>' +
+    '</section>';
 
     /* CHART + DUO */
     html += '<div class="dash-grid">';
@@ -2719,6 +2751,130 @@
     });
   }
 
+  /* ---------- «Поделиться»: короткий итог дня в буфер ----------
+     Одна кнопка — готовый текст для чата с другом или менеджером. */
+  function shareDay() {
+    var dayKey = iso(today());
+    var e = state.entries.filter(function (x) { return x.date === dayKey; })[0];
+    var earned = e ? mineOfDay(e) : 0;
+    var orders = state.orders.filter(function (o) { return o.date === dayKey && o.status === 'done'; });
+    var sumOrders = orders.reduce(function (a, o) { return a + num(o.amount); }, 0);
+    var tips = depositsOf(dayKey);
+    var spent = withdrawnOf(dayKey);
+    var st = stats();
+
+    var lines = [];
+    lines.push('OZON · ' + humanDate(dayKey));
+    lines.push('Заработал: ' + money(earned));
+    if (orders.length) {
+      lines.push('Заказов: ' + orders.length + ' · ' + money(sumOrders));
+    }
+    if (tips > 0) lines.push('Чаевые: +' + money(tips));
+    if (spent > 0) lines.push('Расход: −' + money(spent));
+    lines.push('В копилке: ' + money(st.saved) + ' из ' + money(st.goal));
+    if (st.left > 0) lines.push('До цели: ' + money(st.left));
+
+    var text = lines.join('\n');
+
+    var done = function () {
+      toast('Итог дня скопирован — вставь в чат', { label: 'Готово' });
+    };
+    var fail = function () {
+      ask({
+        title: 'Итог дня',
+        text: text.replace(/\n/g, '<br>'),
+        ok: 'Закрыть',
+        icon: 'copy'
+      });
+    };
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(fail);
+    } else {
+      fail();
+    }
+  }
+
+  /* ---------- праздник, когда цель закрыта ----------
+     Показываем один раз за сессию: короткое поздравление и конфетти. */
+  var goalCelebrated = false;
+
+  function celebrateGoal() {
+    if (goalCelebrated) return;
+    var s = stats();
+    if (s.left > 0) return;
+    if (s.saved <= 0) return;
+
+    goalCelebrated = true;
+    confettiBurst();
+    toast('Цель закрыта! ' + money(s.saved) + ' — можно ставить новую', { label: 'Ура' });
+  }
+
+  /* конфетти в фирменных цветах: без библиотек, только canvas */
+  function confettiBurst() {
+    if (document.getElementById('confetti')) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    var c = document.createElement('canvas');
+    c.id = 'confetti';
+    c.className = 'confetti';
+    document.body.appendChild(c);
+
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var W = window.innerWidth, H = window.innerHeight;
+    c.width = W * dpr;
+    c.height = H * dpr;
+    c.style.width = W + 'px';
+    c.style.height = H + 'px';
+    var ctx = c.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    var colors = ['#005aff', '#f0117e', '#7a3bff', '#ffc14d', '#3ddc97'];
+    var parts = [];
+    for (var i = 0; i < 110; i++) {
+      parts.push({
+        x: W / 2 + (Math.random() - 0.5) * W * 0.5,
+        y: H * 0.28 + Math.random() * 40,
+        vx: (Math.random() - 0.5) * 7,
+        vy: -4 - Math.random() * 7,
+        r: 3 + Math.random() * 5,
+        rot: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 0.3,
+        col: colors[(Math.random() * colors.length) | 0],
+        life: 1
+      });
+    }
+
+    var start = performance.now();
+    function frame(t) {
+      var dt = Math.min(40, t - start);
+      start = t;
+      ctx.clearRect(0, 0, W, H);
+      var alive = 0;
+      parts.forEach(function (p) {
+        p.vy += 0.16 * (dt / 16);
+        p.vx *= 0.995;
+        p.x += p.vx * (dt / 16);
+        p.y += p.vy * (dt / 16);
+        p.rot += p.vr;
+        p.life -= 0.0055 * (dt / 16);
+        if (p.life <= 0 || p.y > H + 40) return;
+        alive++;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.col;
+        ctx.fillRect(-p.r, -p.r * 0.6, p.r * 2, p.r * 1.2);
+        ctx.restore();
+      });
+      if (alive > 0) requestAnimationFrame(frame);
+      else { c.remove(); }
+    }
+    requestAnimationFrame(frame);
+    setTimeout(function () { if (c.parentNode) c.remove(); }, 6000);
+  }
+
   /* ---------- ПРИХОД: деньги пришли не заказом ----------
      Чаевые, перевод от друга, возврат, продажа чего-то — всё, что
      добавилось в копилку. Сумма идёт и в копилку, и в смену этого дня. */
@@ -3010,28 +3166,28 @@
 
       '<div class="field"><span>Цвет акцента</span>' +
         '<div class="accent-pick">' +
-          '<label class="ap-swatch" style="--sw:' + (acc.a || '#17679f') + '">' +
-            '<input type="color" id="f-accA" value="' + (acc.a || '#17679f') + '">' +
+          '<label class="ap-swatch" style="--sw:' + (acc.a || '#005aff') + '">' +
+            '<input type="color" id="f-accA" value="' + (acc.a || '#005aff') + '">' +
             '<span class="ap-dot"></span>' +
             '<small>первый</small>' +
           '</label>' +
-          '<label class="ap-swatch" style="--sw:' + (acc.b || '#2b8cc4') + '">' +
-            '<input type="color" id="f-accB" value="' + (acc.b || '#2b8cc4') + '">' +
+          '<label class="ap-swatch" style="--sw:' + (acc.b || '#3d7dff') + '">' +
+            '<input type="color" id="f-accB" value="' + (acc.b || '#3d7dff') + '">' +
             '<span class="ap-dot"></span>' +
             '<small>второй</small>' +
           '</label>' +
           '<div class="ap-preview"><span>градиент</span></div>' +
         '</div>' +
         '<div class="accent-presets">' +
-          ['#17679f|#2b8cc4|Содовый',
+          ['#005aff|#3d7dff|OZON синий',
+           '#f0117e|#ff5ba7|OZON розовый',
            '#ff7a1a|#ffb020|Оранжевый',
-           '#ff4d6d|#ff8fa3|Розовый',
-           '#e5383b|#ff6b35|Красный',
+           '#ff4d6d|#ff8fa3|Красный',
            '#9b8cff|#c77dff|Фиолетовый',
            '#3ddc84|#7ef0a8|Зелёный',
-           '#0d7181|#45c8d8|Бирюзовый',
+           '#38d6e8|#6ee7f5|Голубой',
            '#f5c518|#ffe066|Золотой',
-           '#5b8def|#8ab4f8|Синий'
+           '#5b8def|#8ab4f8|Небесный'
           ].map(function (p) {
             var parts = p.split('|');
             return '<button type="button" class="ap-preset" data-accent="' + parts[0] + '|' + parts[1] + '"' +
@@ -3042,8 +3198,8 @@
             icon('refresh') + '</button>' +
         '</div>' +
         '<div class="accent-code">' +
-          '<label>первый <input type="text" id="f-accHexA" maxlength="7" value="' + (acc.a || '#17679f') + '" placeholder="#17679f"></label>' +
-          '<label>второй <input type="text" id="f-accHexB" maxlength="7" value="' + (acc.b || '#2b8cc4') + '" placeholder="#2b8cc4"></label>' +
+          '<label>первый <input type="text" id="f-accHexA" maxlength="7" value="' + (acc.a || '#005aff') + '" placeholder="#005aff"></label>' +
+          '<label>второй <input type="text" id="f-accHexB" maxlength="7" value="' + (acc.b || '#3d7dff') + '" placeholder="#3d7dff"></label>' +
         '</div>' +
       '</div>' +
     '</section>';
@@ -3434,6 +3590,9 @@
     }
 
     bindEntries();
+
+    /* цель закрыта — поздравляем один раз */
+    if (ui.view === 'dash') celebrateGoal();
   }
 
   function bindEntries() {
@@ -5802,7 +5961,7 @@
       var raw = JSON.parse(localStorage.getItem(ACCENT_KEY) || 'null');
       if (raw && raw.a && raw.b) return raw;
     } catch (e) {}
-    return { a: '', b: '' };      /* пусто = фирменный содовый синий */
+    return { a: '', b: '' };      /* пусто = фирменный синий OZON */
   }
 
   function hexToRgb(hex) {
@@ -5844,7 +6003,7 @@
     }
     document.documentElement.setAttribute('data-theme', resolved);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', resolved === 'light' ? '#f4f0e6' : '#0f151b');
+    if (meta) meta.setAttribute('content', resolved === 'light' ? '#005aff' : '#0a0e17');
     var btn = $('#themeBtn');
     if (btn) btn.innerHTML = icon(resolved === 'light' ? 'moon' : 'sun');
     try { localStorage.setItem(THEME_KEY, mode); } catch (e) { /* ignore */ }
@@ -6207,10 +6366,10 @@
     var out = [];
     out.push('<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">');
     out.push('<meta name="viewport" content="width=device-width,initial-scale=1">');
-    out.push('<title>Учет · сводка ' + humanDate(iso(today())) + '</title>');
+    out.push('<title>OZON · сводка ' + humanDate(iso(today())) + '</title>');
     out.push('<style>' + css + '</style></head><body><div class="wrap">');
 
-    out.push('<h1>Учет · сводка</h1>');
+    out.push('<h1>OZON · сводка</h1>');
     out.push('<div class="sub">' + humanDate(iso(today())) + ' · смен: ' + shifts.length +
       ' · заказов: ' + orders.length + '</div>');
 
@@ -6425,6 +6584,28 @@
         if (src.rate != null) state.rate = Math.max(1, num(src.rate) || 700);
         if (src.perDay != null) state.perDay = clamp(num(src.perDay) || 20, 1, 200);
         if (src.countOrders != null) state.countOrders = src.countOrders !== false;
+
+        /* остальные настройки: план, распознавание, уведомления, автозакрытие */
+        if (Array.isArray(src.plan) && src.plan.length === 7) {
+          state.plan = src.plan.map(function (n) { return clamp(Math.round(num(n)), 0, 50); });
+        }
+        if (src.planOn != null) state.planOn = src.planOn === true;
+        if (src.calcDate != null) state.calcDate = String(src.calcDate || '');
+        if (src.scanPhotos != null) state.scanPhotos = src.scanPhotos !== false;
+        if (src.autoOcr != null) state.autoOcr = src.autoOcr !== false;
+        if (src.notifyOrders != null) state.notifyOrders = src.notifyOrders === true;
+        if (src.autoClose != null) state.autoClose = src.autoClose !== false;
+
+        /* оформление: тема и свой цвет акцента */
+        var look = o.appearance || {};
+        if (look.theme === 'dark' || look.theme === 'light' || look.theme === 'auto') {
+          applyTheme(look.theme);
+        }
+        if (look.accent && (look.accent.a || look.accent.b)) {
+          applyAccent({ a: String(look.accent.a || ''), b: String(look.accent.b || '') });
+        } else if (look.accent) {
+          applyAccent({ a: '', b: '' });
+        }
 
         /* фото из полного бэкапа: восстанавливаем по тем же id */
         var photoMap = isFull ? o.photos : null;
@@ -6933,16 +7114,30 @@
 
       return chain.then(function () {
         return {
-          app: 'kugoo-tracking',
-          version: 7,
+          app: 'ozon-tracking',
+          version: 8,
           kind: 'full-backup',
           exportedAt: new Date().toISOString(),
+          /* ВСЕ настройки: и суммы, и вид, и поведение приложения.
+             Бэкап должен возвращать приложение ровно таким, каким оно было. */
           settings: {
             goal: state.goal, deadline: state.deadline, start: state.start,
             mode: state.mode, cutType: state.cutType, cut: state.cut,
             cutPercent: state.cutPercent, shiftsPerWeek: state.shiftsPerWeek,
             rate: state.rate, perDay: state.perDay,
-            countOrders: state.countOrders !== false
+            countOrders: state.countOrders !== false,
+            plan: (state.plan || []).slice(),
+            planOn: state.planOn === true,
+            calcDate: state.calcDate || '',
+            scanPhotos: state.scanPhotos !== false,
+            autoOcr: state.autoOcr !== false,
+            notifyOrders: state.notifyOrders === true,
+            autoClose: state.autoClose !== false
+          },
+          /* оформление хранится отдельно от данных — тоже сохраняем */
+          appearance: {
+            theme: getTheme(),
+            accent: getAccent()
           },
           entries: state.entries,
           orders: state.orders,
@@ -7493,6 +7688,7 @@
       else if (a === 'goto-shift') goToShiftPanel();
       else if (a === 'spend-add') openSpend();
     else if (a === 'deposit-add') openDeposit();
+      else if (a === 'share-day') shareDay();
       else if (a === 'plan-recalc') {
         save();
         refreshCalc();
@@ -7607,7 +7803,7 @@
         var snaps = snapshots();
         if (!snaps.length) { toast('Точек возврата пока нет'); return; }
         download(new Blob([JSON.stringify({
-          app: 'kugoo-tracking',
+          app: 'ozon-tracking',
           kind: 'snapshots',
           exportedAt: new Date().toISOString(),
           snapshots: snaps
@@ -7752,8 +7948,8 @@
 
     /* свой цвет акцента */
     if (key === 'accA' || key === 'accB' || key === 'accHexA' || key === 'accHexB') {
-      var a = $('#f-accA') ? $('#f-accA').value : '#17679f';
-      var b = $('#f-accB') ? $('#f-accB').value : '#2b8cc4';
+      var a = $('#f-accA') ? $('#f-accA').value : '#005aff';
+      var b = $('#f-accB') ? $('#f-accB').value : '#3d7dff';
       if (key === 'accHexA' && /^#[0-9a-f]{6}$/i.test(val)) a = val;
       if (key === 'accHexB' && /^#[0-9a-f]{6}$/i.test(val)) b = val;
       applyAccent({ a: a, b: b });
@@ -7789,8 +7985,8 @@
 
     /* живой перекрас при выборе цвета в палитре */
     if (id === 'f-accA' || id === 'f-accB') {
-      var a = $('#f-accA') ? $('#f-accA').value : '#17679f';
-      var b = $('#f-accB') ? $('#f-accB').value : '#2b8cc4';
+      var a = $('#f-accA') ? $('#f-accA').value : '#005aff';
+      var b = $('#f-accB') ? $('#f-accB').value : '#3d7dff';
       applyAccent({ a: a, b: b });
       var hx = $('#f-accHexA'), hy = $('#f-accHexB');
       if (hx && id === 'f-accA') hx.value = a;
@@ -7978,6 +8174,13 @@
     forecast: forecast,
     explainData: explainData,
     openExplain: openExplain,
+    shareDay: shareDay,
+    celebrateGoal: celebrateGoal,
+    /* оформление: тема и свой цвет */
+    getTheme: getTheme,
+    applyTheme: applyTheme,
+    getAccent: getAccent,
+    applyAccent: applyAccent,
     remindAboutDebt: remindAboutDebt,
     splitBuyer: splitBuyer,
     cleanAddress: cleanAddress,
