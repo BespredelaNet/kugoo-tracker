@@ -115,6 +115,8 @@
     scanPhotos: true,
     autoOcr: true,
     notifyOrders: false,
+    /* подсказка «с чего начать» на обзоре — её можно скрыть */
+    checklistHidden: false,
     /* смена закрывается сама в 23:59:59, все заказы за день уходят в накопления */
     autoClose: true,
     entries: [],
@@ -964,6 +966,23 @@
       };
     }
 
+    if (key === 'ordersNeed') {
+      var rate = Math.max(1, num(st.rate) || 700);
+      var need = Math.ceil(s.left / rate);
+      return {
+        title: 'Заказов до цели',
+        intro: 'Сколько заказов осталось развезти, чтобы закрыть цель.',
+        steps: [
+          step('Осталось накопить', 'цель минус накопленное', fmtM(s.left)),
+          step('Ставка за заказ', 'из настроек', fmtM(rate)),
+          step('Делёж', 'остаток ÷ ставка', fmtN(s.left) + ' ÷ ' + fmtN(rate)),
+          step('Округляем вверх', 'половину заказа не считаем', String(need))
+        ],
+        result: { label: 'Заказов', value: String(need) },
+        note: 'Если работаешь вдвоём, до тебя доходит не вся ставка — тогда ориентируйся на «Осталось накопить».'
+      };
+    }
+
     return null;
   }
 
@@ -1098,53 +1117,46 @@
 
   /* ---------- выбор: новую смену или новый заказ ---------- */
   function openCreateChooser(presetDate) {
-    var old = $('#createRoot');
-    if (old) old.remove();
-
     var date = presetDate || iso(today());
-    var nice = humanDate(date);
+    var hasDay = state.entries.some(function (e) { return e.date === date; });
 
-    var root = document.createElement('div');
-    root.id = 'createRoot';
-    root.className = 'ask-root create-root';
-    root.innerHTML =
-      '<div class="ask-card create-card" role="dialog" aria-modal="true">' +
-        '<div class="create-head">' +
-          '<span class="create-ico">' + icon('plus') + '</span>' +
-          '<h3>Что создаём?</h3>' +
-          '<p>' + esc(nice) + '</p>' +
-        '</div>' +
-        '<div class="create-list">' +
-          '<button type="button" class="create-item" data-create="shift">' +
-            '<span class="ci-ico shift">' + icon('journal') + '</span>' +
-            '<span class="ci-text"><b>Смена</b><small>записать заработок за день</small></span>' +
-            '<span class="ci-go">' + icon('chevron-right') + '</span>' +
-          '</button>' +
-          '<button type="button" class="create-item" data-create="order">' +
-            '<span class="ci-ico order">' + icon('package') + '</span>' +
-            '<span class="ci-text"><b>Заказ</b><small>адрес, телефон, накладная</small></span>' +
-            '<span class="ci-go">' + icon('chevron-right') + '</span>' +
-          '</button>' +
-        '</div>' +
-        '<button type="button" class="src-cancel" data-create="cancel">Отмена</button>' +
-      '</div>';
+    var sheet = openSheet(
+      '<div class="quick-head"><b>Что добавить?</b>' +
+        '<button type="button" class="icon-btn" data-sheetclose aria-label="Закрыть">' + icon('x') + '</button>' +
+      '</div>' +
+      '<div class="quick-grid">' +
+        '<button type="button" class="quick-tile" data-create="shift">' +
+          '<span class="qt-ico t-orange">' + icon('journal') + '</span>' +
+          '<span class="qt-body"><b>Смену</b><small>' +
+            (hasDay ? 'на этот день уже есть' : 'итог дня') + '</small></span>' +
+        '</button>' +
+        '<button type="button" class="quick-tile" data-create="order">' +
+          '<span class="qt-ico t-green">' + icon('package') + '</span>' +
+          '<span class="qt-body"><b>Заказ</b><small>с фото накладной</small></span>' +
+        '</button>' +
+        '<button type="button" class="quick-tile" data-create="deposit">' +
+          '<span class="qt-ico t-cyan">' + icon('coins') + '</span>' +
+          '<span class="qt-body"><b>Приход</b><small>чаевые, перевод</small></span>' +
+        '</button>' +
+        '<button type="button" class="quick-tile" data-create="spend">' +
+          '<span class="qt-ico t-red">' + icon('minus') + '</span>' +
+          '<span class="qt-body"><b>Расход</b><small>взять из копилки</small></span>' +
+        '</button>' +
+      '</div>' +
+      '<button type="button" class="quick-cancel" data-sheetclose>Отмена</button>',
+      { id: 'createRoot' }
+    );
 
-    document.body.appendChild(root);
-    requestAnimationFrame(function () { root.classList.add('on'); });
-
-    function close() {
-      root.classList.remove('on');
-      setTimeout(function () { root.remove(); }, 180);
-    }
-
-    root.addEventListener('click', function (e) {
-      if (e.target === root) { close(); return; }
+    sheet.box.addEventListener('click', function (e) {
+      if (e.target.closest('[data-sheetclose]')) { sheet.close(); return; }
       var b = e.target.closest('[data-create]');
       if (!b) return;
       var what = b.getAttribute('data-create');
-      close();
+      sheet.close();
       if (what === 'shift') openEntry(date);
       else if (what === 'order') openOrder(null, date);
+      else if (what === 'deposit') openDeposit();
+      else if (what === 'spend') openSpend();
     });
   }
 
@@ -1272,6 +1284,56 @@
       '</div>' +
     '</section>';
 
+    /* С ЧЕГО НАЧАТЬ: подсказка, пока данных мало */
+    var steps = [
+      {
+        done: state.deadline !== DEFAULTS.deadline,
+        title: 'Поставь цель и срок',
+        hint: 'сумма и дата, к которой копишь',
+        icon: 'target',
+        act: 'check-goal'
+      },
+      {
+        done: s.n > 0,
+        title: 'Запиши первую смену',
+        hint: 'сколько заработал за день',
+        icon: 'journal',
+        act: 'check-entry'
+      },
+      {
+        done: state.orders.length > 0,
+        title: 'Добавь заказ',
+        hint: 'можно сразу с фото накладной',
+        icon: 'package',
+        act: 'check-order'
+      }
+    ];
+    var doneCount = steps.filter(function (x) { return x.done; }).length;
+
+    if (!state.checklistHidden && doneCount < steps.length) {
+      html += '<section class="checklist">' +
+        '<div class="cl-head">' +
+          '<div><b>С чего начать</b><span>' +
+            (doneCount === 0 ? 'Три шага — и приложение начнёт считать' : 'Осталось ' + (steps.length - doneCount) + ' шаг(а)') +
+          '</span></div>' +
+          '<div class="cl-actions">' +
+            '<span class="cl-count">' + doneCount + ' / ' + steps.length + '</span>' +
+            '<button type="button" class="icon-btn" data-act="check-hide" aria-label="Скрыть">' + icon('x') + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="cl-steps">' +
+          steps.map(function (st) {
+            return '<button type="button" class="cl-step' + (st.done ? ' done' : '') + '" data-act="' + st.act + '">' +
+              '<span class="cl-mark">' + (st.done ? icon('check') : icon(st.icon)) + '</span>' +
+              '<span><span class="cl-title">' + st.title + '</span>' +
+                '<span class="cl-hint">' + st.hint + '</span></span>' +
+              (st.done ? '' : icon('chevron-right')) +
+            '</button>';
+          }).join('') +
+        '</div>' +
+      '</section>';
+    }
+
     /* KPI */
     var kpis = [
       {
@@ -1321,6 +1383,13 @@
         icon: 'sparkles', tone: 't-violet', label: 'Прогноз финиша', info: 'finish',
         val: s.finish ? (s.left <= 0 ? 'Готово' : humanDate(iso(s.finish)).replace(' ' + s.finish.getFullYear(), '')) : '—',
         sub: s.left <= 0 ? 'цель закрыта' : (s.avgMine > 0 ? '≈ ' + s.shiftsNeeded + ' ' + plural(s.shiftsNeeded, 'смена', 'смены', 'смен') : 'добавь первую смену')
+      },
+      {
+        icon: 'route', tone: 't-green', label: 'Заказов до цели', info: 'ordersNeed',
+        val: s.left <= 0 ? '0' : String(Math.ceil(s.left / Math.max(1, num(state.rate) || 700))),
+        sub: s.left <= 0
+          ? 'цель уже закрыта'
+          : 'по ' + moneyShort(num(state.rate) || 700) + ' за заказ'
       }
     ];
 
@@ -2829,7 +2898,7 @@
     var ctx = c.getContext('2d');
     ctx.scale(dpr, dpr);
 
-    var colors = ['#005aff', '#f0117e', '#7a3bff', '#ffc14d', '#3ddc97'];
+    var colors = ['#0b8a56', '#f0117e', '#7a3bff', '#ffc14d', '#3ddc97'];
     var parts = [];
     for (var i = 0; i < 110; i++) {
       parts.push({
@@ -2873,6 +2942,85 @@
     }
     requestAnimationFrame(frame);
     setTimeout(function () { if (c.parentNode) c.remove(); }, 6000);
+  }
+
+  /* ============================================================
+     БЫСТРЫЕ ДЕЙСТВИЯ
+     Одна кнопка «Добавить» и одно меню «Ещё» — чтобы не держать
+     пять разных кнопок в шапке и не искать нужную по разделам.
+     ============================================================ */
+  function openSheet(html, opts) {
+    opts = opts || {};
+    var back = document.createElement('div');
+    back.className = 'sheet-back';
+    var box = document.createElement('div');
+    box.className = 'quick-sheet';
+    if (opts.id) box.id = opts.id;
+    /* содержимое живёт в карточке — она центрируется и не растягивается
+       на весь широкий экран */
+    var inner = document.createElement('div');
+    inner.className = 'quick-inner';
+    inner.innerHTML = html;
+    box.appendChild(inner);
+    document.body.appendChild(back);
+    document.body.appendChild(box);
+
+    requestAnimationFrame(function () {
+      back.classList.add('open');
+      box.classList.add('open');
+      if (opts.id) box.classList.add('on');
+    });
+
+    var closed = false;
+    function close() {
+      if (closed) return;
+      closed = true;
+      back.classList.remove('open');
+      box.classList.remove('open');
+      document.removeEventListener('keydown', onKey);
+      setTimeout(function () {
+        if (back.parentNode) back.remove();
+        if (box.parentNode) box.remove();
+      }, 260);
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+
+    document.addEventListener('keydown', onKey);
+    back.addEventListener('click', close);
+
+    return { box: box, close: close };
+  }
+
+  function openMenu() {
+    var items = [
+      { act: 'export', icon: 'table', label: 'Экспорт CSV', hint: 'смены в таблицу' },
+      { act: 'print-orders', icon: 'printer', label: 'Печать списка', hint: 'заказы и накладные' },
+      { act: 'backup', icon: 'download', label: 'Резервная копия', hint: 'всё, включая фото' },
+      { act: 'import', icon: 'upload', label: 'Импорт из файла', hint: 'восстановить из копии' },
+      { act: 'snap-now', icon: 'sparkles', label: 'Точка возврата', hint: 'сохранить сейчас' },
+      { act: 'photo-check', icon: 'image', label: 'Проверить фото', hint: 'потерянные снимки' }
+    ];
+
+    var sheet = openSheet(
+      '<div class="quick-head"><b>Ещё</b>' +
+        '<button type="button" class="icon-btn" data-sheetclose aria-label="Закрыть">' + icon('x') + '</button>' +
+      '</div>' +
+      '<div class="menu-list">' +
+        items.map(function (it) {
+          return '<button type="button" class="menu-row" data-act="' + it.act + '">' +
+            '<span class="qt-ico t-muted">' + icon(it.icon) + '</span>' +
+            '<span class="qt-body"><b>' + it.label + '</b><small>' + it.hint + '</small></span>' +
+            icon('chevron-right') +
+          '</button>';
+        }).join('') +
+      '</div>' +
+      '<button type="button" class="quick-cancel" data-sheetclose>Отмена</button>'
+    );
+
+    sheet.box.addEventListener('click', function (e) {
+      if (e.target.closest('[data-sheetclose]')) sheet.close();
+      else if (e.target.closest('[data-act]')) sheet.close();
+    });
   }
 
   /* ---------- ПРИХОД: деньги пришли не заказом ----------
@@ -3166,28 +3314,28 @@
 
       '<div class="field"><span>Цвет акцента</span>' +
         '<div class="accent-pick">' +
-          '<label class="ap-swatch" style="--sw:' + (acc.a || '#005aff') + '">' +
-            '<input type="color" id="f-accA" value="' + (acc.a || '#005aff') + '">' +
+          '<label class="ap-swatch" style="--sw:' + (acc.a || '#0b8a56') + '">' +
+            '<input type="color" id="f-accA" value="' + (acc.a || '#0b8a56') + '">' +
             '<span class="ap-dot"></span>' +
             '<small>первый</small>' +
           '</label>' +
-          '<label class="ap-swatch" style="--sw:' + (acc.b || '#3d7dff') + '">' +
-            '<input type="color" id="f-accB" value="' + (acc.b || '#3d7dff') + '">' +
+          '<label class="ap-swatch" style="--sw:' + (acc.b || '#12a86b') + '">' +
+            '<input type="color" id="f-accB" value="' + (acc.b || '#12a86b') + '">' +
             '<span class="ap-dot"></span>' +
             '<small>второй</small>' +
           '</label>' +
           '<div class="ap-preview"><span>градиент</span></div>' +
         '</div>' +
         '<div class="accent-presets">' +
-          ['#005aff|#3d7dff|OZON синий',
-           '#f0117e|#ff5ba7|OZON розовый',
-           '#ff7a1a|#ffb020|Оранжевый',
-           '#ff4d6d|#ff8fa3|Красный',
-           '#9b8cff|#c77dff|Фиолетовый',
-           '#3ddc84|#7ef0a8|Зелёный',
-           '#38d6e8|#6ee7f5|Голубой',
-           '#f5c518|#ffe066|Золотой',
-           '#5b8def|#8ab4f8|Небесный'
+          ['#0b8a56|#12a86b|Зелёный (по умолчанию)',
+           '#111820|#35414f|Графит',
+           '#0e7490|#0ea5a5|Бирюзовый',
+           '#6d4aff|#a78bfa|Фиолетовый',
+           '#c2185b|#e8578f|Малиновый',
+           '#b45309|#d97706|Янтарный',
+           '#b91c1c|#e02424|Красный',
+           '#1d4ed8|#3b82f6|Синий',
+           '#0b8a56|#7c8794|Спокойный'
           ].map(function (p) {
             var parts = p.split('|');
             return '<button type="button" class="ap-preset" data-accent="' + parts[0] + '|' + parts[1] + '"' +
@@ -3198,8 +3346,8 @@
             icon('refresh') + '</button>' +
         '</div>' +
         '<div class="accent-code">' +
-          '<label>первый <input type="text" id="f-accHexA" maxlength="7" value="' + (acc.a || '#005aff') + '" placeholder="#005aff"></label>' +
-          '<label>второй <input type="text" id="f-accHexB" maxlength="7" value="' + (acc.b || '#3d7dff') + '" placeholder="#3d7dff"></label>' +
+          '<label>первый <input type="text" id="f-accHexA" maxlength="7" value="' + (acc.a || '#0b8a56') + '" placeholder="#0b8a56"></label>' +
+          '<label>второй <input type="text" id="f-accHexB" maxlength="7" value="' + (acc.b || '#12a86b') + '" placeholder="#12a86b"></label>' +
         '</div>' +
       '</div>' +
     '</section>';
@@ -3483,6 +3631,19 @@
         : '<div class="set-actions" style="margin-top:10px">' +
             '<button class="btn" data-act="snap-now">' + icon('check') + 'Сохранить точку возврата</button>' +
           '</div>') +
+    '</section>';
+
+    /* подсказки */
+    html += '<section class="card">' +
+      '<div class="card-head"><div><h2>Подсказки</h2><p>Помощь на главном экране</p></div></div>' +
+      '<div class="set-note">' +
+        (state.checklistHidden
+          ? 'Список «С чего начать» скрыт.'
+          : 'Список «С чего начать» показывается на обзоре, пока не сделаны три первых шага.') +
+      '</div>' +
+      '<div class="set-actions" style="margin-top:10px">' +
+        '<button class="btn" data-act="check-show">' + icon('list-check') + 'Показать подсказку</button>' +
+      '</div>' +
     '</section>';
 
     html += '</div>';
@@ -5508,6 +5669,7 @@
       dock.hidden = true;
       dock.innerHTML = '';
       document.body.classList.remove('has-dock');
+      document.body.style.removeProperty('--dock-h');
       return;
     }
 
@@ -5547,6 +5709,12 @@
       '</div>';
 
     dock.innerHTML = '<div class="dock-inner">' + head + body + '</div>';
+
+    /* высоту дока отдаём в CSS — чтобы тост вставал ровно над ним */
+    requestAnimationFrame(function () {
+      var h = dock.getBoundingClientRect().height;
+      document.body.style.setProperty('--dock-h', Math.round(h) + 'px');
+    });
   }
 
   /* свернуть / развернуть док */
@@ -6003,7 +6171,7 @@
     }
     document.documentElement.setAttribute('data-theme', resolved);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', resolved === 'light' ? '#005aff' : '#0a0e17');
+    if (meta) meta.setAttribute('content', resolved === 'light' ? '#f6f7f9' : '#0e1116');
     var btn = $('#themeBtn');
     if (btn) btn.innerHTML = icon(resolved === 'light' ? 'moon' : 'sun');
     try { localStorage.setItem(THEME_KEY, mode); } catch (e) { /* ignore */ }
@@ -7659,7 +7827,38 @@
     var actBtn = t.closest('[data-act]');
     if (actBtn) {
       var a = actBtn.getAttribute('data-act');
-      if (a === 'export') exportJSON();
+      if (a === 'menu') openMenu();
+      else if (a === 'check-hide') {
+        state.checklistHidden = true;
+        save();
+        render();
+        toast('Подсказку можно вернуть в настройках');
+      }
+      else if (a === 'check-show') {
+        state.checklistHidden = false;
+        save();
+        render();
+        toast('Подсказка снова на обзоре');
+      }
+      else if (a === 'check-goal') {
+        ui.view = 'settings';
+        render();
+        setTimeout(function () {
+          var el = $('#f-goal');
+          if (el) { el.focus(); el.select && el.select(); }
+        }, 150);
+      }
+      else if (a === 'check-entry') {
+        ui.view = 'journal';
+        render();
+        setTimeout(function () { openEntry(iso(today())); }, 120);
+      }
+      else if (a === 'check-order') {
+        ui.view = 'orders';
+        render();
+        setTimeout(function () { openOrder(); }, 120);
+      }
+      else if (a === 'export') exportJSON();
       else if (a === 'goto-debt') {
         ui.view = 'orders';
         ui.orderFilter = 'debt';
@@ -7948,8 +8147,8 @@
 
     /* свой цвет акцента */
     if (key === 'accA' || key === 'accB' || key === 'accHexA' || key === 'accHexB') {
-      var a = $('#f-accA') ? $('#f-accA').value : '#005aff';
-      var b = $('#f-accB') ? $('#f-accB').value : '#3d7dff';
+      var a = $('#f-accA') ? $('#f-accA').value : '#0b8a56';
+      var b = $('#f-accB') ? $('#f-accB').value : '#12a86b';
       if (key === 'accHexA' && /^#[0-9a-f]{6}$/i.test(val)) a = val;
       if (key === 'accHexB' && /^#[0-9a-f]{6}$/i.test(val)) b = val;
       applyAccent({ a: a, b: b });
@@ -7985,8 +8184,8 @@
 
     /* живой перекрас при выборе цвета в палитре */
     if (id === 'f-accA' || id === 'f-accB') {
-      var a = $('#f-accA') ? $('#f-accA').value : '#005aff';
-      var b = $('#f-accB') ? $('#f-accB').value : '#3d7dff';
+      var a = $('#f-accA') ? $('#f-accA').value : '#0b8a56';
+      var b = $('#f-accB') ? $('#f-accB').value : '#12a86b';
       applyAccent({ a: a, b: b });
       var hx = $('#f-accHexA'), hy = $('#f-accHexB');
       if (hx && id === 'f-accA') hx.value = a;
