@@ -2262,7 +2262,7 @@
     var html = '<section class="card">' +
       '<div class="card-head compact">' +
         '<div class="search grow">' + icon('search') +
-          '<input type="search" id="oSearch" placeholder="Поиск: адрес, телефон, имя, номер" value="' + esc(ui.orderQuery) + '">' +
+          '<input type="search" id="oSearch" placeholder="Поиск по заказам" value="' + esc(ui.orderQuery) + '">' +
         '</div>' +
       '</div>' +
       '<div class="jsum">' +

@@ -3417,3 +3417,30 @@ body.has-dock .toast.show{transform:translate(-50%,0)}
   }
   body.has-dock .toast.show{transform:translateY(0)}
 }
+/* поиск: не даём плейсхолдеру обрезаться на узком экране */
+#jSearch,#oSearch{text-overflow:ellipsis}
+@media (max-width:760px){
+  #jSearch,#oSearch{font-size:13px}
+}
+/* ============================================================
+   карточка с поиском на телефоне: поиск во всю ширину
+   ============================================================ */
+@media (max-width:760px){
+  .card-head{flex-wrap:wrap;gap:10px}
+  .card-head > div:first-child{flex:1 1 100%}
+  .card-head .head-actions{width:100%;justify-content:flex-start;flex-wrap:wrap;gap:6px}
+  .card-head .search{
+    flex:1 1 100%;order:-1;
+    display:flex;align-items:center;gap:8px;
+    min-width:0;
+  }
+  .card-head .search input{flex:1;min-width:0;width:100%}
+  .card-head .search .ic{flex:none}
+  /* «Добавить» в карточке на телефоне не нужна — есть кнопка в шапке */
+  .card-head .head-actions .btn.primary{display:none}
+}
+/* на телефоне у плашек уже есть свои «i» — отдельную не дублируем */
+@media (max-width:760px){
+  .card-head .head-actions > .info-btn{display:none}
+  .card-head .head-actions:empty{display:none}
+}
