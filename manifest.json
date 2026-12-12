@@ -9,8 +9,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui", "browser"],
   "orientation": "portrait-primary",
-  "background_color": "#f6f7f9",
-  "theme_color": "#f6f7f9",
+  "background_color": "#0e1116",
+  "theme_color": "#0e1116",
   "categories": ["finance", "productivity", "utilities"],
   "prefer_related_applications": false,
   "icons": [

@@ -158,6 +158,26 @@
         });
         if (!Array.isArray(s.entries)) s.entries = [];
         s.entries = s.entries.filter(function (e) { return e && e.date; }).map(normalizeEntry);
+
+        /* Чистка старых дублей: раньше приход за день создавал пустую
+           смену, а закрытие смены добавляло рядом вторую — в журнале
+           появлялись две строки на один день. Пустые строки убираем,
+           если в этот день есть настоящая смена. */
+        var byDay = {};
+        s.entries.forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
+        var dropIds = {};
+        Object.keys(byDay).forEach(function (day) {
+          var list = byDay[day];
+          if (list.length < 2) return;
+          var real = list.filter(function (e) { return num(e.total) > 0 || (e.note || '').trim(); });
+          if (!real.length) return;
+          list.forEach(function (e) {
+            if (num(e.total) === 0 && !(e.note || '').trim()) dropIds[e.id] = true;
+          });
+        });
+        if (Object.keys(dropIds).length) {
+          s.entries = s.entries.filter(function (e) { return !dropIds[e.id]; });
+        }
         if (!Array.isArray(s.orders)) s.orders = [];
         s.orders = s.orders.filter(function (o) { return o && o.id; }).map(normalizeOrder);
 
@@ -455,8 +475,13 @@
       friendTotal += friendOf(e);
       if (m <= 0) zeros++;
       if (!best || m > best.mine) best = { mine: m, date: e.date };
-      /* в дне показываем живую сумму: смена + приход − расход этого дня */
-      byDate[e.date] = (byDate[e.date] || 0) + m + depositsOf(e.date) - withdrawnOf(e.date);
+      byDate[e.date] = (byDate[e.date] || 0) + m;
+    });
+
+    /* приход и расход дня считаем один раз на дату, а не на каждую
+       запись — иначе при двух сменах за день деньги задваивались */
+    Object.keys(byDate).forEach(function (k) {
+      byDate[k] = byDate[k] + depositsOf(k) - withdrawnOf(k);
     });
 
     /* приходы и снятия за всё время */
@@ -3148,6 +3173,16 @@
     return entry;
   }
 
+  /* Пустая смена за день: создаётся, когда деньги пришли без заказов.
+     Если потом смену закрывают, сумма должна лечь В НЕЁ, а не рядом —
+     иначе в журнале две строки на один день. */
+  function placeholderForDay(dayKey) {
+    var list = state.entries.filter(function (e) {
+      return e && e.date === dayKey && num(e.total) === 0 && !String(e.note || '').trim();
+    });
+    return list.length ? list[0] : null;
+  }
+
   /* ============================================================
      РЕНДЕР: РАСХОДЫ
      ============================================================ */
@@ -5022,17 +5057,30 @@
     if (sum <= 0) { toast('У выданных заказов нет суммы'); return; }
 
     var id = uid();
-    var entry = normalizeEntry({
-      id: id,
-      date: iso(today()),
-      total: sum,
-      mode: 'solo',
-      cut: 0,
-      note: 'Смена · ' + pending.length + ' ' + plural(pending.length, 'заказ', 'заказа', 'заказов') +
-        ' № ' + pending.map(function (o) { return o.number || '—'; }).slice(0, 8).join(', ')
-    });
+    var dayKey = iso(today());
+    var note = 'Смена · ' + pending.length + ' ' + plural(pending.length, 'заказ', 'заказа', 'заказов') +
+      ' № ' + pending.map(function (o) { return o.number || '—'; }).slice(0, 8).join(', ');
 
-    state.entries.push(entry);
+    /* если за этот день уже есть пустая смена (её создал приход),
+       дописываем сумму туда — второй строки быть не должно */
+    var holder = placeholderForDay(dayKey);
+    var merged = false;
+    if (holder) {
+      id = holder.id;
+      holder.total = num(holder.total) + sum;
+      holder.note = note;
+      holder.mode = holder.mode || 'solo';
+      merged = true;
+    } else {
+      state.entries.push(normalizeEntry({
+        id: id,
+        date: dayKey,
+        total: sum,
+        mode: 'solo',
+        cut: 0,
+        note: note
+      }));
+    }
     pending.forEach(function (o) { o.logged = true; o.shiftId = id; });
     save();
     render();
@@ -5040,7 +5088,13 @@
     toast('Смена закрыта · ' + money(sum) + ' в журнале', {
       label: 'Отменить',
       run: function () {
-        state.entries = state.entries.filter(function (e) { return e.id !== id; });
+        if (merged) {
+          /* смена была создана приходом — возвращаем её к пустой */
+          var h = state.entries.filter(function (e) { return e.id === id; })[0];
+          if (h) { h.total = Math.max(0, num(h.total) - sum); h.note = ''; }
+        } else {
+          state.entries = state.entries.filter(function (e) { return e.id !== id; });
+        }
         state.orders.forEach(function (o) { if (o.shiftId === id) { o.logged = false; delete o.shiftId; } });
         save();
         render();
@@ -5072,18 +5126,29 @@
     }
 
     var id = uid();
-    var entry = normalizeEntry({
-      id: id,
-      date: dayKey,
-      total: sum,
-      mode: 'solo',
-      cut: 0,
-      note: (opts.auto ? 'Смена (закрыта автоматически) · ' : 'Смена · ') +
-        list.length + ' ' + plural(list.length, 'заказ', 'заказа', 'заказов') +
-        ' № ' + list.map(function (o) { return o.number || '—'; }).slice(0, 8).join(', ')
-    });
+    var note = (opts.auto ? 'Смена (закрыта автоматически) · ' : 'Смена · ') +
+      list.length + ' ' + plural(list.length, 'заказ', 'заказа', 'заказов') +
+      ' № ' + list.map(function (o) { return o.number || '—'; }).slice(0, 8).join(', ');
 
-    state.entries.push(entry);
+    /* за этот день могла уже быть пустая смена от прихода —
+       дописываем сумму в неё, а не создаём вторую строку */
+    var holder = placeholderForDay(dayKey);
+    if (holder) {
+      id = holder.id;
+      holder.total = num(holder.total) + sum;
+      holder.note = note;
+      holder.mode = holder.mode || 'solo';
+    } else {
+      state.entries.push(normalizeEntry({
+        id: id,
+        date: dayKey,
+        total: sum,
+        mode: 'solo',
+        cut: 0,
+        note: note
+      }));
+    }
+
     list.forEach(function (o) {
       o.logged = true;
       o.shiftId = id;
@@ -8297,7 +8362,19 @@
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     // регистрируем сразу, а не после load: иначе первый визит остаётся без офлайна
-    navigator.serviceWorker.register('sw.js').catch(function () { /* офлайн-режим недоступен */ });
+    var swReg = null;
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      swReg = reg;
+      /* сразу проверяем, не вышла ли новая версия */
+      reg.update().catch(function () {});
+    }).catch(function () { /* офлайн-режим недоступен */ });
+
+    /* вернулись в приложение — проверяем обновление ещё раз,
+       чтобы не сидеть на старой версии сутками */
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible') return;
+      if (swReg) swReg.update().catch(function () {});
+    });
 
     /* Новая версия сайта: как только свежий service worker забрал управление,
        один раз перезагружаем страницу. Иначе после обновления остаётся
