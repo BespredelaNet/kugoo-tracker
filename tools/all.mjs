@@ -16,10 +16,10 @@ const SRV_URL = process.argv[3] || '';
 
 const SUITES = [
   { name: 'check', label: 'вёрстка, иконки, темы', count: 40 },
-  { name: 'functional', label: 'добавление, правка, удаление', count: 35 },
+  { name: 'functional', label: 'добавление, правка, удаление', count: 37 },
   { name: 'features', label: 'неделя, серия, фильтры, CSV', count: 40 },
   { name: 'calc', label: 'калькулятор заказов', count: 21 },
-  { name: 'orders', label: 'заказы, статусы, вычет', count: 61 },
+  { name: 'orders', label: 'заказы, статусы, вычет', count: 63 },
   { name: 'dock', label: 'док, карточка, смена, маршрут', count: 57 },
   { name: 'notify', label: 'уведомление в шторке, мобильный вид', count: 37 },
   { name: 'links', label: 'переходы из уведомления и ссылок', count: 14 },
@@ -30,6 +30,13 @@ const SUITES = [
   { name: 'fit33', label: 'окна влезают на 320-430 px', count: 44 },
   { name: 'v34', label: 'вкладка расходов и окно печати', count: 46 },
   { name: 'v35', label: 'маршрут от меня и адрес для карт', count: 57 },
+  { name: 'v37', label: 'оплата, покупатель, автозакрытие, диктовка', count: 109 },
+  { name: 'v38', label: 'бэкап с фото, спасение фото, точки возврата', count: 51 },
+  { name: 'v39', label: 'закрытие = оплачен, прогноз, «как считается»', count: 79 },
+  { name: 'fit39', label: 'окна расчётов влезают на 320-430 px', count: 49 },
+  { name: 'fit38', label: 'спасение фото влезает на 320-430 px', count: 69 },
+  { name: 'real', label: 'восстановление настоящего бэкапа (10 заказов)', count: 30 },
+  { name: 'fit37', label: 'оплата и диктовка влезают на 320-430 px', count: 69 },
   { name: 'metrolist', label: 'выбор станции метро', count: 9 },
   { name: 'ocr', label: 'скан и распознавание накладных', count: 45 },
   { name: 'backup', label: 'бэкап с фото, автоснимки', count: 30 },
@@ -37,7 +44,12 @@ const SUITES = [
   { name: 'print', label: 'печать с накладными, PDF', count: 32 },
   { name: 'migrate', label: 'миграция дедлайна', count: 6 },
   { name: 'pwa', label: 'манифест, service worker, офлайн', count: 20 },
-  { name: 'docklayout', label: 'док на 9 ширинах', count: 3 }
+  { name: 'docklayout', label: 'док на 9 ширинах', count: 3 },
+  { name: 'v40', label: 'адреса, копейки, маршрут, редизайн', count: 73 },
+  { name: 'v41', label: 'подсказка, приход, расход в смене, чаевые, фото', count: 40 },
+  { name: 'v50', label: 'бренд OZON, полный бэкап, «Сегодня», поделиться', count: 88 },
+  { name: 'v52', label: 'один день — одна смена, слияние прихода и закрытия', count: 24 },
+  { name: 'v53', label: 'единый подсчёт дня, дни без смен, смена по дате заказа, разбор накладных', count: 32 }
 ];
 
 /* синхронизация проверяется отдельно — нужен запущенный сервер */

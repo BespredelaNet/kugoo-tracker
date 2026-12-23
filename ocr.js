@@ -145,6 +145,11 @@
       if (d.length === 10) best = '+7' + d;
     }
     if (best) return best;
+    /* «7-927-38-44-671» — тройками и двойками, общий экстрактор знает */
+    if (window.KugooAddr && window.KugooAddr.extractPhone) {
+      var ph = window.KugooAddr.extractPhone(text);
+      if (ph && ph.phone) return ph.phone;
+    }
     var m2 = text.match(/(?:\+7|8)[\s\-]?\(?(\d{3})\)?[\s\-]?(\d{3})[\s\-]?(\d{2})[\s\-]?(\d{2})/);
     if (m2) return '+7' + m2[1] + m2[2] + m2[3] + m2[4];
     return '';
@@ -295,13 +300,22 @@
       if (m3) found.push(m3[1] + ', ' + m3[2].trim());
     }
 
-    /* склеиваем части без повторов */
+    /* склеиваем части без повторов; если одна часть уже входит в другую,
+       оставляем только длинную — иначе «домофон 25к8199» задваивается */
     var out = [];
     found.forEach(function (f) {
       var parts = f.split(/,\s*/);
       parts.forEach(function (p) {
-        if (!p) return;
-        if (out.indexOf(p) < 0) out.push(p);
+        if (!p || (p.length < 2 && !/\d/.test(p))) return;
+        var low = p.toLowerCase();
+        var drop = -1;
+        for (var j = 0; j < out.length; j++) {
+          var lq = out[j].toLowerCase();
+          if (lq === low || lq.indexOf(low) > -1) return;
+          if (low.indexOf(lq) > -1) drop = j;
+        }
+        if (drop > -1) out.splice(drop, 1);
+        out.push(p);
       });
     });
 
@@ -327,7 +341,12 @@
       /* общий разбор: имя, адрес и телефон по отдельности */
       if (A && A.splitBuyer) {
         var sp = A.splitBuyer(m[1]);
-        if (sp.name && sp.name.length >= 2) return sp.name;
+        /* «Веерная 22 корпус 2» иногда читается как имя «Веерная рпус» —
+           слово, похожее на улицу, именем не берём */
+        if (sp.name && sp.name.length >= 2) {
+          var w0 = sp.name.split(/\s+/)[0];
+          if (!(A.looksLikeStreetWord && A.looksLikeStreetWord(w0))) return sp.name;
+        }
         if (sp.address) continue;      // это была строка адреса, не имени
       }
 
@@ -344,9 +363,14 @@
       if (val.length >= 2 && val.length <= 80 && !/\d/.test(val) && !ADDR_HINT.test(val)) return val;
     }
 
-    /* ФИО в три слова подряд */
-    var m2 = text.match(/(?:^|\s)([А-ЯЁ][а-яё]{2,})\s+([А-ЯЁ][а-яё]{2,})\s+([А-ЯЁ][а-яё]{2,})(?![а-яё])/);
-    if (m2) return m2[1] + ' ' + m2[2] + ' ' + m2[3];
+    /* ФИО в три слова подряд (в одной строке, не сквозь переносы) */
+    var m2 = text.match(/(?:^|[ \t])([А-ЯЁ][а-яё]{2,})[ \t]+([А-ЯЁ][а-яё]{2,})[ \t]+([А-ЯЁ][а-яё]{2,})(?![а-яё])/);
+    if (m2) {
+      var BAD_W = /^(?:отпустил|получил|введи|введите|текст|подпись|прописью|итого|склад|поставщик|покупатель|основной|наименование|сумма|дата)$/i;
+      if (!BAD_W.test(m2[1]) && !BAD_W.test(m2[2]) && !BAD_W.test(m2[3])) {
+        return m2[1] + ' ' + m2[2] + ' ' + m2[3];
+      }
+    }
 
     return '';
   }

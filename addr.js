@@ -21,6 +21,8 @@
   /* ---------- телефон ----------
      +7 999 123-45-67 · 8 (999) 999-99-99 · 89991234567 · 8-999-123-45-67 */
   var PHONE_FULL = /(?:\+?7|\b8)?[\s\-]?\(?(\d{3})\)?[\s\-]?(\d{3})[\s\-]?(\d{2})[\s\-]?(\d{2})(?!\d)/;
+  /* «7-927-38-44-671» — в накладных пишут тройками и двойками */
+  var PHONE_DASH = /(?:\+?7|\b8)[\s\-]?\(?(\d{3})\)?[\s\-]?(\d{2})[\s\-]?(\d{2})[\s\-]?(\d{3})(?!\d)/;
 
   /* ============================================================
      Адресные признаки делятся на три группы, чтобы не путать
@@ -165,7 +167,7 @@
   /* ---------- телефон ---------- */
   function extractPhone(s) {
     var str = String(s || '');
-    var m = str.match(PHONE_FULL);
+    var m = str.match(PHONE_FULL) || str.match(PHONE_DASH);
     if (!m) return { phone: '', rest: str };
     return {
       phone: '+7' + m[1] + m[2] + m[3] + m[4],
@@ -238,14 +240,58 @@
     return cands.length ? Math.min.apply(null, cands) : -1;
   }
 
-  /* приводим адрес в порядок: запятые, пробелы, точки */
+  /* слово, похожее на название улицы («Веерная», «Лесная», «Новая»):
+     склоняется как прилагательное — именем человека такое слово почти
+     не бывает, это начало адреса */
+  function looksLikeStreetWord(w) {
+    var t = String(w || '').trim();
+    if (!t) return false;
+    /* именно «уличные» окончания: «Веерная», «Лесная», «Красная»;
+       -ий/-ый/-ой не берём — это ещё и имена (Дмитрий, Евгений) */
+    return /(?:ая|яя|ская|цкая|ная|ое|ее)$/i.test(t);
+  }
+
+  /* можно ли отрезать первый токен как имя?
+     Нельзя, если остаток — просто «22 корпус 2» без улицы, а сам токен
+     выглядит как название улицы: «Веерная 22 корпус 2» — это адрес.
+     И нельзя, если дальше сразу «дом 30»: «Академика анохина дом 30» —
+     это улица, а не человек. */
+  function canTakeHeadAsName(head, rest) {
+    if (!head) return false;
+    var r = String(rest || '').trim();
+    if (/^(?:дом|д\.|д\s)\s*\d/i.test(r)) return false;
+    if (looksLikeStreetWord(head) && !STREET_RE.test(r)) return false;
+    return true;
+  }
+
+  /* приводим адрес в порядок: запятые, пробелы, точки, повторы */
   function tidyAddress(s) {
-    return String(s || '')
+    var parts = String(s || '')
       .replace(/\s*[,;]\s*/g, ', ')
       .replace(/(?:,\s*){2,}/g, ', ')
       .replace(/\s{2,}/g, ' ')
-      .replace(/^[\s,;.:]+|[\s,;.:]+$/g, '')
       .replace(/\s+,/g, ',')
+      .split(/,\s*/)
+      .map(function (p) { return p.replace(/\s{2,}/g, ' ').trim(); })
+      .filter(function (p) { return p && (p.length > 1 || /\d/.test(p)); });
+
+    /* повторы и куски, целиком входящие в другой кусок, убираем:
+       «домофон 25к8199» рядом с «домофон 25к8199квартира 25» не нужен */
+    var out = [];
+    parts.forEach(function (p) {
+      var low = p.toLowerCase();
+      var drop = -1;
+      for (var j = 0; j < out.length; j++) {
+        var lq = out[j].toLowerCase();
+        if (lq === low || lq.indexOf(low) > -1) return;     // уже есть, и он длиннее
+        if (low.indexOf(lq) > -1) drop = j;                 // новый длиннее — старый убираем
+      }
+      if (drop > -1) out.splice(drop, 1);
+      out.push(p);
+    });
+
+    return out.join(', ')
+      .replace(/^[\s,;.:]+|[\s,;.:]+$/g, '')
       .trim();
   }
 
@@ -286,7 +332,8 @@
       var cut = findAddrStart(first);
       if (cut > 1) {
         var head = first.slice(0, cut).trim();
-        if (hadLabel ? nameToken(head) : looksLikePersonName(head)) {
+        if ((hadLabel ? nameToken(head) : looksLikePersonName(head)) &&
+            canTakeHeadAsName(head, first.slice(cut))) {
           out.name = head;
           parts[0] = first.slice(cut).trim();
           if (!parts[0]) parts.shift();
@@ -309,7 +356,7 @@
       var cut2 = findAddrStart(addr[0]);
       if (cut2 > 1) {
         var head2 = addr[0].slice(0, cut2).trim();
-        if (looksLikePersonName(head2)) {
+        if (looksLikePersonName(head2) && canTakeHeadAsName(head2, addr[0].slice(cut2))) {
           out.name = head2;
           addr[0] = addr[0].slice(cut2).trim();
           if (!addr[0]) addr.shift();
@@ -373,6 +420,7 @@
     extractPhone: extractPhone,
     stripPhoneLabel: stripPhoneLabel,
     looksLikePersonName: looksLikePersonName,
+    looksLikeStreetWord: looksLikeStreetWord,
     nameToken: nameToken,
     isCityPart: isCityPart,
     hasAddressMarker: hasAddressMarker,

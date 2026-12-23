@@ -319,15 +319,18 @@
 
   /* ---------- подготовка под распознавание ----------
      Tesseract любит крупный контрастный текст, а не красивый скан.
-     Поэтому для OCR делаем отдельную картинку: серое, резкое, растянутое
-     до нормальной ширины, без шума. */
+     Фото накладных часто сняты с экрана: там муар, блики и серый фон.
+     Поэтому для OCR делаем отдельную картинку: серое, растянутое по
+     контрасту, слегка размытое (убирает муар) и с адаптивным порогом
+     (спасает блики и неравномерный свет). */
   function ocrPrep(blob, minWidth) {
-    minWidth = minWidth || 1200;
+    minWidth = minWidth || 1400;
 
     return loadImage(blob).then(function (img) {
       var w = img.naturalWidth, h = img.naturalHeight;
+
       /* мелкие фото увеличиваем — иначе буквы слишком маленькие */
-      var scale = Math.min(2.2, Math.max(1, minWidth / Math.max(1, w)));
+      var scale = Math.min(2.2, Math.max(1.5, minWidth / Math.max(1, w)));
       var tw = Math.round(w * scale);
       var th = Math.round(h * scale);
 
@@ -348,8 +351,104 @@
 
       var imgData = ctx.getImageData(0, 0, tw, th);
       var d = imgData.data;
+      var n = tw * th;
+      var lum = new Uint8ClampedArray(n);
+      var hist = new Uint32Array(256);
 
-      /* серое + растяжка контраста */
+      /* серое */
+      for (var i = 0; i < n; i++) {
+        var v = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+        lum[i] = v;
+        hist[Math.round(v)]++;
+      }
+
+      /* растяжка контраста по перцентилям 3%–97% */
+      var lo = 0, hi = 255, acc = 0;
+      for (var a2 = 0; a2 < 256; a2++) { acc += hist[a2]; if (acc >= n * 0.03) { lo = a2; break; } }
+      acc = 0;
+      for (var b2 = 255; b2 >= 0; b2--) { acc += hist[b2]; if (acc >= n * 0.03) { hi = b2; break; } }
+      if (hi - lo < 30) { lo = 0; hi = 255; }
+      var span = Math.max(1, hi - lo);
+      for (var j = 0; j < n; j++) {
+        lum[j] = Math.max(0, Math.min(255, (lum[j] - lo) / span * 255));
+      }
+
+      /* лёгкое размытие 3×3: гасит муар и мелкий шум */
+      var soft = new Uint8ClampedArray(n);
+      var W = tw, H = th;
+      for (var y = 0; y < H; y++) {
+        var y0 = y > 0 ? y - 1 : 0, y1 = y < H - 1 ? y + 1 : H - 1;
+        for (var x = 0; x < W; x++) {
+          var x0 = x > 0 ? x - 1 : 0, x1 = x < W - 1 ? x + 1 : W - 1;
+          var sum = 0, cnt = 0;
+          for (var yy = y0; yy <= y1; yy++) {
+            for (var xx = x0; xx <= x1; xx++) { sum += lum[yy * W + xx]; cnt++; }
+          }
+          soft[y * W + x] = sum / cnt;
+        }
+      }
+
+      /* адаптивный порог по среднему в окне: блики больше не мешают */
+      var block = Math.max(25, Math.round(tw * 0.018)) | 1;
+      var half = (block - 1) / 2;
+      var delta = 12;
+      var I = new Float64Array((W + 1) * (H + 1));
+      for (var y2 = 0; y2 < H; y2++) {
+        var row = 0;
+        for (var x2 = 0; x2 < W; x2++) {
+          row += soft[y2 * W + x2];
+          I[(y2 + 1) * (W + 1) + x2 + 1] = I[y2 * (W + 1) + x2 + 1] + row;
+        }
+      }
+      for (var y3 = 0; y3 < H; y3++) {
+        for (var x3 = 0; x3 < W; x3++) {
+          var ax1 = Math.max(0, x3 - half), ax2 = Math.min(W - 1, x3 + half);
+          var ay1 = Math.max(0, y3 - half), ay2 = Math.min(H - 1, y3 + half);
+          var area = (ax2 - ax1 + 1) * (ay2 - ay1 + 1);
+          var total = I[(ay2 + 1) * (W + 1) + ax2 + 1] - I[ay1 * (W + 1) + ax2 + 1] -
+            I[(ay2 + 1) * (W + 1) + ax1] + I[ay1 * (W + 1) + ax1];
+          var px = soft[y3 * W + x3] < total / area - delta ? 0 : 255;
+          var k3 = (y3 * W + x3) * 4;
+          d[k3] = px; d[k3 + 1] = px; d[k3 + 2] = px;
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+
+      return new Promise(function (resolve) {
+        canvas.toBlob(function (out) { resolve(out || blob); }, 'image/png');
+      });
+    }).catch(function () { return blob; });
+  }
+
+  /* ---------- классическая подготовка (запасной вариант) ----------
+     Серое + растяжка контраста, без порога. Хороша для ровных сканов,
+     где адаптивный порог иногда «съедает» тонкий текст. */
+  function ocrPrepClassic(blob, minWidth) {
+    minWidth = minWidth || 1200;
+
+    return loadImage(blob).then(function (img) {
+      var w = img.naturalWidth, h = img.naturalHeight;
+      var scale = Math.min(2.2, Math.max(1, minWidth / Math.max(1, w)));
+      var tw = Math.round(w * scale);
+      var th = Math.round(h * scale);
+      var cap = 2600;
+      if (Math.max(tw, th) > cap) {
+        var k2 = cap / Math.max(tw, th);
+        tw = Math.round(tw * k2);
+        th = Math.round(th * k2);
+      }
+
+      var canvas = document.createElement('canvas');
+      canvas.width = tw;
+      canvas.height = th;
+      var ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, tw, th);
+
+      var imgData = ctx.getImageData(0, 0, tw, th);
+      var d = imgData.data;
+
       var hist = new Uint32Array(256);
       var lum = new Uint8ClampedArray(tw * th);
       for (var i = 0, n = tw * th; i < n; i++) {
@@ -381,6 +480,7 @@
 
   window.KugooScan = {
     enhance: enhance,
+    ocrPrepClassic: ocrPrepClassic,
     thumbnail: thumbnail,
     ocrPrep: ocrPrep,
     loadImage: loadImage

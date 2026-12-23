@@ -296,12 +296,39 @@
     return sum;
   }
 
+  /* Кто «держит» дневные приход и расход: первая запись этого дня.
+     Так деньги дня попадают в одну строку, а не дублируются в каждой. */
+  function dayOwnerId(dayKey) {
+    for (var i = 0; i < state.entries.length; i++) {
+      var en = state.entries[i];
+      if (en && en.date === dayKey) return en.id;
+    }
+    return '';
+  }
+
+  /* сколько за этот день уже выдано, но смена ещё не закрыта */
+  function pendingOf(dayKey) {
+    if (state.countOrders === false) return 0;
+    var sum = 0;
+    state.orders.forEach(function (o) {
+      if (o && o.date === dayKey && o.status === 'done' && !o.logged) sum += num(o.amount);
+    });
+    return sum;
+  }
+
   /* «мои» деньги смены с учётом прибавлений и снятий этого дня.
      Смена — это живой день: пришло 500 ₽ — смена выросла,
-     сняли 300 ₽ — смена уменьшилась. Ровно как в бумажной тетради. */
+     сняли 300 ₽ — смена уменьшилась. В минус уйти можно: день, где
+     потратили больше, чем заработали, так и показываем — иначе сумма
+     дней перестаёт сходиться с копилкой. Выданные, но ещё не
+     закрытые заказы тоже уже деньги этого дня. */
   function mineOfDay(e) {
     if (!e) return 0;
-    return Math.max(0, mineOf(e) + depositsOf(e.date) - withdrawnOf(e.date));
+    var mine = mineOf(e);
+    if (e.id === dayOwnerId(e.date)) {
+      mine += depositsOf(e.date) - withdrawnOf(e.date) + pendingOf(e.date);
+    }
+    return mine;
   }
 
   /* сумма заказа для оплаты: итого по накладной, иначе доставка */
@@ -478,10 +505,13 @@
       byDate[e.date] = (byDate[e.date] || 0) + m;
     });
 
-    /* приход и расход дня считаем один раз на дату, а не на каждую
-       запись — иначе при двух сменах за день деньги задваивались */
-    Object.keys(byDate).forEach(function (k) {
-      byDate[k] = byDate[k] + depositsOf(k) - withdrawnOf(k);
+    /* приходы и снятия — по своим датам; день с одними расходами тоже
+       попадает в календарь и в итоги, даже если смены в тот день не было */
+    (state.deposits || []).forEach(function (d) {
+      if (d && d.date) byDate[d.date] = (byDate[d.date] || 0) + num(d.amount);
+    });
+    (state.withdrawals || []).forEach(function (w) {
+      if (w && w.date) byDate[w.date] = (byDate[w.date] || 0) - num(w.amount);
     });
 
     /* приходы и снятия за всё время */
@@ -501,7 +531,14 @@
       if (o.status === 'done') {
         ordersDoneCount++;
         ordersDoneSum += num(o.amount);
-        if (!o.logged) { shiftSum += num(o.amount); shiftCount++; }
+        if (!o.logged) {
+          shiftSum += num(o.amount);
+          shiftCount++;
+          /* выданные, но ещё не сведённые в смену — тоже деньги этого дня */
+          if (state.countOrders !== false && o.date) {
+            byDate[o.date] = (byDate[o.date] || 0) + num(o.amount);
+          }
+        }
       } else {
         ordersActiveCount++;
       }
@@ -547,13 +584,19 @@
     var weekShifts = 0, weekEarned = 0, prevWeekEarned = 0;
     var prevStart = new Date(ws.getTime() - 7 * 864e5);
 
+    /* итоги недели и месяца — из тех же дневных сумм, что видны в журнале */
+    Object.keys(byDate).forEach(function (k) {
+      var v = byDate[k];
+      var d = fromISO(k);
+      if (k.slice(0, 7) === monthKey) monthSum += v;
+      if (d >= last7 && d <= now) weekSum += v;
+      if (d >= ws && d <= now) weekEarned += v;
+      else if (d >= prevStart && d < ws) prevWeekEarned += v;
+    });
+
     list.forEach(function (e) {
-      var m = mineOfDay(e);
-      if (e.date.slice(0, 7) === monthKey) monthSum += m;
       var d = fromISO(e.date);
-      if (d >= last7 && d <= now) weekSum += m;
-      if (d >= ws && d <= now) { weekShifts++; weekEarned += m; }
-      else if (d >= prevStart && d < ws) prevWeekEarned += m;
+      if (d >= ws && d <= now) weekShifts++;
     });
 
     /* серия: сколько последних смен подряд дали результат */
@@ -565,9 +608,9 @@
 
     /* лучшая неделя за всё время */
     var weekMap = {};
-    list.forEach(function (e) {
-      var k = iso(weekStart(fromISO(e.date)));
-      weekMap[k] = (weekMap[k] || 0) + mineOfDay(e);
+    Object.keys(byDate).forEach(function (dk) {
+      var k = iso(weekStart(fromISO(dk)));
+      weekMap[k] = (weekMap[k] || 0) + byDate[dk];
     });
     var bestWeek = 0, bestWeekKey = null;
     Object.keys(weekMap).forEach(function (k) {
@@ -1432,8 +1475,7 @@
 
     /* СЕГОДНЯ: быстрый взгляд на текущий день + поделиться итогом */
     var todayKey = iso(today());
-    var todayEntry = state.entries.filter(function (e) { return e.date === todayKey; })[0];
-    var todayEarned = todayEntry ? mineOfDay(todayEntry) : 0;
+    var todayEarned = s.byDate[todayKey] || 0;
     var todayOrders = state.orders.filter(function (o) {
       return o.date === todayKey && o.status === 'done';
     }).length;
@@ -1584,14 +1626,15 @@
     }
 
     var W = 640, H = 230, pl = 52, pr = 14, pt = 18, pb = 30;
+    var keys = Object.keys(s.byDate).sort();
     var pts = [];
     var acc = num(state.start);
-    var first = fromISO(s.list[0].date);
+    var first = fromISO(keys[0] || s.list[0].date);
     var startX = new Date(first.getTime() - 864e5);
     pts.push({ t: startX.getTime(), v: acc });
-    s.list.forEach(function (e) {
-      acc += mineOfDay(e);
-      pts.push({ t: fromISO(e.date).getTime(), v: acc });
+    keys.forEach(function (k) {
+      acc += s.byDate[k];
+      pts.push({ t: fromISO(k).getTime(), v: acc });
     });
 
     var t0 = pts[0].t, t1 = pts[pts.length - 1].t;
@@ -1646,10 +1689,39 @@
   /* ---------- строка записи ---------- */
   function entryRow(e) {
     var d = fromISO(e.date);
+
+    /* день без смены: только приход и/или расход */
+    if (e.dayOnly) {
+      var dp = depositsOf(e.date);
+      var wd = withdrawnOf(e.date);
+      var pd = pendingOf(e.date);
+      var net = dp - wd + pd;
+      var who = [];
+      if (pd) who.push('Заказы без смены');
+      if (dp) who.push('Приход за день');
+      if (wd) who.push('Расходы за день');
+      var chips = '';
+      if (pd) chips += '<span class="day-plus">заказы +' + money(pd) + '</span>';
+      if (dp) chips += (chips ? '<i class="sep"></i>' : '') + '<span class="day-plus">приход +' + money(dp) + '</span>';
+      if (wd) chips += (chips ? '<i class="sep"></i>' : '') + '<span class="day-minus">расход −' + money(wd) + '</span>';
+      return '<div class="entry day-only">' +
+        '<div class="date-badge"><b>' + d.getDate() + '</b><span>' + MONTHS_SHORT[d.getMonth()] + '</span></div>' +
+        '<div class="entry-main">' +
+          '<div class="entry-note">' + who.join(' · ') + '</div>' +
+          '<div class="entry-meta">' + chips +
+            '<i class="sep"></i><span>' + humanDate(e.date) + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="entry-amt"><b>' + (net > 0 ? '+' : '') + money(net) + '</b><span>за день</span></div>' +
+        '<div class="entry-actions"></div>' +
+      '</div>';
+    }
+
     var mine = mineOfDay(e);
     var friend = friendOf(e);
-    var plus = depositsOf(e.date);
-    var minus = withdrawnOf(e.date);
+    var isOwner = e.id === dayOwnerId(e.date);
+    var plus = isOwner ? depositsOf(e.date) : 0;
+    var minus = isOwner ? withdrawnOf(e.date) : 0;
     return '<div class="entry" data-entry="' + esc(e.id) + '">' +
       '<div class="date-badge"><b>' + d.getDate() + '</b><span>' + MONTHS_SHORT[d.getMonth()] + '</span></div>' +
       '<div class="entry-main">' +
@@ -1679,6 +1751,25 @@
     var s = stats();
     var all = s.list.slice().reverse();
 
+    /* Бывает, что в день были только траты или только приход, а смены
+       не было. Такой день тоже должен быть в журнале — иначе сумма
+       строк не сходится с итогом месяца. Показываем его строкой без
+       кнопок редактирования. */
+    var covered = {};
+    s.list.forEach(function (e) { covered[e.date] = true; });
+    Object.keys(s.byDate).forEach(function (k) {
+      if (covered[k]) return;
+      if (!s.byDate[k]) return;
+      all.push({
+        id: 'day-' + k, date: k, total: 0, mode: 'solo', cut: 0,
+        note: '', dayOnly: true, created: 0
+      });
+    });
+    all.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return (b.created || 0) - (a.created || 0);
+    });
+
     /* какие месяцы вообще есть в журнале */
     var months = [], seenM = {};
     all.forEach(function (e) {
@@ -1693,6 +1784,7 @@
     var list = all.filter(function (e) {
       if (ui.month !== 'all' && e.date.slice(0, 7) !== ui.month) return false;
       if (!q) return true;
+      if (e.dayOnly) return e.date.indexOf(q) > -1 || ('приход расход').indexOf(q) > -1;
       return (e.note || '').toLowerCase().indexOf(q) > -1 ||
         e.date.indexOf(q) > -1 ||
         String(e.total).indexOf(q) > -1;
@@ -1820,22 +1912,31 @@
       (groups[k] = groups[k] || []).push(e);
     });
 
+    var st = stats();
+    var monthSumOf = function (mk) {
+      var v = 0;
+      Object.keys(st.byDate).forEach(function (dk) { if (dk.slice(0, 7) === mk) v += st.byDate[dk]; });
+      return v;
+    };
+
     /* при сортировке по сумме или «сначала старые» группировка по месяцам
        ломала бы порядок — показываем плоский список */
     if (ui.sort !== 'new') {
+      var flat = 0;
+      list.forEach(function (e) { flat += mineOfDay(e); });
       return '<div class="month-head"><b>Все записи</b>' +
         '<span>' + list.length + ' ' + plural(list.length, 'смена', 'смены', 'смен') + '</span>' +
-        '<span class="sum">+' + money(list.reduce(function (a, e) { return a + mineOfDay(e); }, 0)) + '</span></div>' +
+        '<span class="sum">' + signed(flat) + '</span></div>' +
         list.map(entryRow).join('');
     }
 
     return Object.keys(groups).sort().reverse().map(function (k) {
       var arr = groups[k];
-      var sum = arr.reduce(function (a, e) { return a + mineOfDay(e); }, 0);
+      var sum = monthSumOf(k);
       var y = +k.slice(0, 4), m = +k.slice(5, 7) - 1;
       return '<div class="month-head"><b>' + MONTHS[m] + ' ' + y + '</b>' +
         '<span>' + arr.length + ' ' + plural(arr.length, 'смена', 'смены', 'смен') + '</span>' +
-        '<span class="sum">+' + money(sum) + '</span></div>' +
+        '<span class="sum">' + signed(sum) + '</span></div>' +
         arr.map(entryRow).join('');
     }).join('');
   }
@@ -1861,12 +1962,11 @@
     var tKey = iso(today());
 
     var monthTotal = 0, monthCount = 0;
-    s.list.forEach(function (e) {
-      if (e.date.slice(0, 7) === y + '-' + String(m + 1).padStart(2, '0')) {
-        monthTotal += mineOfDay(e);
-        monthCount++;
-      }
+    var mk = y + '-' + String(m + 1).padStart(2, '0');
+    Object.keys(s.byDate).forEach(function (dk) {
+      if (dk.slice(0, 7) === mk) monthTotal += s.byDate[dk];
     });
+    s.list.forEach(function (e) { if (e.date.slice(0, 7) === mk) monthCount++; });
 
     var cells = '';
     for (var i = 0; i < offset; i++) cells += '<div class="cal-day blank"></div>';
@@ -1882,7 +1982,7 @@
       cells += '<button type="button" class="' + cls + '" data-day="' + key + '" aria-label="' + humanDate(key) + '">' +
         (has ? '<i class="dot"></i>' : '') +
         '<span class="d">' + d + '</span>' +
-        (has ? '<span class="amt">+' + money(sum) + '</span>' : '') +
+        (has ? '<span class="amt">' + signed(sum) + '</span>' : '') +
       '</button>';
     }
 
@@ -2849,8 +2949,7 @@
      Одна кнопка — готовый текст для чата с другом или менеджером. */
   function shareDay() {
     var dayKey = iso(today());
-    var e = state.entries.filter(function (x) { return x.date === dayKey; })[0];
-    var earned = e ? mineOfDay(e) : 0;
+    var earned = stats().byDate[dayKey] || 0;
     var orders = state.orders.filter(function (o) { return o.date === dayKey && o.status === 'done'; });
     var sumOrders = orders.reduce(function (a, o) { return a + num(o.amount); }, 0);
     var tips = depositsOf(dayKey);
@@ -4273,6 +4372,23 @@
     var orderStatus = o.status || 'new';
     var ocrTextAll = o.ocrText || '';
     var autoFilled = {};
+    var touched = {};
+    var ocrSetting = false;
+
+    /* что человек поправил руками — OCR это не трогает; а вот поля,
+       которые просто заполнены значением по умолчанию (дата — сегодня),
+       распознавание может заменить на то, что в накладной */
+    function onFormInput(e) {
+      var t = e.target;
+      if (!t || !t.id || ocrSetting) return;
+      touched['#' + t.id] = true;
+      autoFilled['#' + t.id] = false;
+    }
+    if (modalRoot) {
+      if (modalRoot.__ocrInputHandler) modalRoot.removeEventListener('input', modalRoot.__ocrInputHandler);
+      modalRoot.__ocrInputHandler = onFormInput;
+      modalRoot.addEventListener('input', onFormInput);
+    }
 
     function ocrBox() { return $('#ocrBox'); }
 
@@ -4291,9 +4407,13 @@
       if (!el || value === '' || value === 0 || value === null || value === undefined) return false;
       var str = String(value);
       var isAuto = autoFilled[sel];
-      if (!force && el.value && !isAuto) return false;   // не затираем введённое вручную
+      /* не затираем только то, что человек ввёл сам; значение
+         по умолчанию (например, дата «сегодня») заменить можно */
+      if (!force && el.value && !isAuto && touched[sel]) return false;
       el.value = str;
+      ocrSetting = true;
       el.dispatchEvent(new Event('input', { bubbles: true }));
+      ocrSetting = false;
       autoFilled[sel] = true;
       return true;
     }
@@ -4380,23 +4500,71 @@
           }
 
           setOcrProgress('Распознаю текст…', 22);
-          return (window.KugooScan && window.KugooScan.ocrPrep
-              ? window.KugooScan.ocrPrep(blob, 1400).catch(function () { return blob; })
-              : Promise.resolve(blob))
-            .then(function (ocrImage) {
+
+          /* Одно и то же фото по-разному читается после разной подготовки:
+             ровный скан — «классикой», фото с экрана (муар, блики) —
+             адаптивным порогом. Поэтому пробуем по очереди и оставляем
+             результат, где распознано больше полей. Обычно хватает
+             первой попытки, остальные нужны только для плохих снимков. */
+          var rate = num(state.rate) || 700;
+          var prepC = (window.KugooScan && window.KugooScan.ocrPrepClassic) || null;
+          var prepA = (window.KugooScan && window.KugooScan.ocrPrep) || null;
+          var passes = [];
+          if (prepC && prepA) {
+            passes.push({ src: file, prep: prepC });
+            passes.push({ src: file, prep: prepA });
+            passes.push({ src: blob, prep: prepC });
+          } else {
+            passes.push({ src: file, prep: null });
+          }
+
+          function scoreParsed(p) {
+            if (!p) return 0;
+            var sc = 0;
+            if (p.number) sc += 1;
+            if (p.date) sc += 1;
+            if (num(p.total) > 0) sc += 2;
+            if (p.phone) sc += 1;
+            if (p.customer) sc += 2;
+            if (p.address && p.address.length > 5) sc += 3;
+            return sc;
+          }
+
+          function runPass(i, best) {
+            if (i >= passes.length) return Promise.resolve(best);
+            var pass = passes[i];
+            var ready = pass.prep
+              ? pass.prep(pass.src, 1400).catch(function () { return pass.src; })
+              : Promise.resolve(pass.src);
+
+            return ready.then(function (ocrImage) {
               return window.KugooOcr.recognize(ocrImage, function (m) {
-            if (!m) return;
-            if (m.status === 'loading tesseract core') setOcrProgress('Загружаю OCR (один раз)…', 25);
-            else if (m.status === 'initializing tesseract') setOcrProgress('Готовлю распознавание…', 30);
-            else if (m.status === 'loading language traineddata') setOcrProgress('Загружаю русский язык…', 35);
-            else if (m.status === 'recognizing text') setOcrProgress('Распознаю текст…', 40 + Math.round((m.progress || 0) * 55));
-          }).then(function (res) {
-                ocrTextAll = (ocrTextAll ? ocrTextAll + '\n\n' : '') + res.text;
-                var parsed = window.KugooOcr.parse(res.text, num(state.rate) || 700);
-                applyParsed(parsed);
-                return rec;
+                if (!m) return;
+                if (m.status === 'loading tesseract core') setOcrProgress('Загружаю OCR (один раз)…', 25);
+                else if (m.status === 'initializing tesseract') setOcrProgress('Готовлю распознавание…', 30);
+                else if (m.status === 'loading language traineddata') setOcrProgress('Загружаю русский язык…', 35);
+                else if (m.status === 'recognizing text') setOcrProgress(
+                  (i ? 'Уточняю распознавание… ' : 'Распознаю текст… ') + (40 + Math.round((m.progress || 0) * 55)) + '%',
+                  40 + Math.round((m.progress || 0) * 55));
               });
-            }).catch(function () {
+            }).then(function (res) {
+              var parsed = window.KugooOcr.parse(res.text, rate);
+              var sc = scoreParsed(parsed);
+              var better = !best || sc > best.score;
+              var next = better
+                ? { parsed: parsed, text: res.text, score: sc }
+                : best;
+              /* хватает уверенного результата — не мучаем Tesseract дальше */
+              if (next.score >= 7) return next;
+              return runPass(i + 1, next);
+            });
+          }
+
+          return runPass(0, null).then(function (best) {
+            ocrTextAll = (ocrTextAll ? ocrTextAll + '\n\n' : '') + (best ? best.text : '');
+            applyParsed(best ? best.parsed : {});
+            return rec;
+          }).catch(function () {
               var head = $('#ocrText');
               if (head) head.textContent = 'Не удалось распознать — заполни вручную';
               var spin = $('.ocr-spin');
@@ -5053,49 +5221,73 @@
       return;
     }
 
-    var sum = pending.reduce(function (a, o) { return a + num(o.amount); }, 0);
-    if (sum <= 0) { toast('У выданных заказов нет суммы'); return; }
+    /* Смена — это день, а не момент нажатия «Закрыть». Если виснут
+       заказы разных дат (вчерашние и сегодняшние), каждый день уходит
+       в свою строку, иначе деньги вчерашнего дня оказываются сегодня. */
+    var byDay = {};
+    pending.forEach(function (o) {
+      var k = o.date || iso(today());
+      (byDay[k] = byDay[k] || []).push(o);
+    });
+    var days = Object.keys(byDay).sort();
 
-    var id = uid();
-    var dayKey = iso(today());
-    var note = 'Смена · ' + pending.length + ' ' + plural(pending.length, 'заказ', 'заказа', 'заказов') +
-      ' № ' + pending.map(function (o) { return o.number || '—'; }).slice(0, 8).join(', ');
+    var created = [];
+    var totalSum = 0;
+    days.forEach(function (dayKey) {
+      var list = byDay[dayKey];
+      var sum = list.reduce(function (a, o) { return a + num(o.amount); }, 0);
+      if (sum <= 0) return;
 
-    /* если за этот день уже есть пустая смена (её создал приход),
-       дописываем сумму туда — второй строки быть не должно */
-    var holder = placeholderForDay(dayKey);
-    var merged = false;
-    if (holder) {
-      id = holder.id;
-      holder.total = num(holder.total) + sum;
-      holder.note = note;
-      holder.mode = holder.mode || 'solo';
-      merged = true;
-    } else {
-      state.entries.push(normalizeEntry({
-        id: id,
-        date: dayKey,
-        total: sum,
-        mode: 'solo',
-        cut: 0,
-        note: note
-      }));
-    }
-    pending.forEach(function (o) { o.logged = true; o.shiftId = id; });
+      var id = uid();
+      var note = 'Смена · ' + list.length + ' ' + plural(list.length, 'заказ', 'заказа', 'заказов') +
+        ' № ' + list.map(function (o) { return o.number || '—'; }).slice(0, 8).join(', ');
+
+      /* если за этот день уже есть пустая смена (её создал приход),
+         дописываем сумму туда — второй строки быть не должно */
+      var holder = placeholderForDay(dayKey);
+      var merged = false;
+      if (holder) {
+        id = holder.id;
+        holder.total = num(holder.total) + sum;
+        holder.note = note;
+        holder.mode = holder.mode || 'solo';
+        merged = true;
+      } else {
+        state.entries.push(normalizeEntry({
+          id: id,
+          date: dayKey,
+          total: sum,
+          mode: 'solo',
+          cut: 0,
+          note: note
+        }));
+      }
+
+      list.forEach(function (o) { o.logged = true; o.shiftId = id; });
+      created.push({ id: id, sum: sum, merged: merged });
+      totalSum += sum;
+    });
+
+    if (!created.length) { toast('У выданных заказов нет суммы'); return; }
+
     save();
     render();
 
-    toast('Смена закрыта · ' + money(sum) + ' в журнале', {
+    toast('Смена закрыта · ' + money(totalSum) + ' в журнале', {
       label: 'Отменить',
       run: function () {
-        if (merged) {
-          /* смена была создана приходом — возвращаем её к пустой */
-          var h = state.entries.filter(function (e) { return e.id === id; })[0];
-          if (h) { h.total = Math.max(0, num(h.total) - sum); h.note = ''; }
-        } else {
-          state.entries = state.entries.filter(function (e) { return e.id !== id; });
-        }
-        state.orders.forEach(function (o) { if (o.shiftId === id) { o.logged = false; delete o.shiftId; } });
+        created.forEach(function (c) {
+          if (c.merged) {
+            /* смена была создана приходом — возвращаем её к пустой */
+            var h = state.entries.filter(function (e) { return e.id === c.id; })[0];
+            if (h) { h.total = Math.max(0, num(h.total) - c.sum); h.note = ''; }
+          } else {
+            state.entries = state.entries.filter(function (e) { return e.id !== c.id; });
+          }
+          state.orders.forEach(function (o) {
+            if (o.shiftId === c.id) { o.logged = false; delete o.shiftId; }
+          });
+        });
         save();
         render();
         toast('Смена отменена, заказы вернулись в работу');
