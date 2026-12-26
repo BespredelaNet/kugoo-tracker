@@ -131,8 +131,8 @@ const cal = await ev(`
 check('в календаре 5 отмеченных дней', cal.has === 5, String(cal.has));
 check('минусовой день в календаре', cal.neg === 1, String(cal.neg));
 
-/* ---------- 3. закрытие смены по дате заказа ---------- */
-console.log('\n=== СМЕНА ЗАКРЫВАЕТСЯ ПОД СВОЮ ДАТУ ===');
+/* ---------- 3. закрытие смены по дню смены ---------- */
+console.log('\n=== СМЕНА ЗАКРЫВАЕТСЯ ПО ДНЮ СМЕНЫ, А НЕ ПО ДАТЕ НАКЛАДНОЙ ===');
 const close = await ev(`
   const A = window.__kugoo;
   const d = new Date();
@@ -143,9 +143,9 @@ const close = await ev(`
   A.state.withdrawals = [];
   A.state.start = 0;
   A.state.orders = [
-    { id:'a', number:'1', date:k1, customer:'', phone:'', address:'', metro:'', amount:700, total:0, paid:'yes', due:0, note:'', photos:[], status:'done', done:true, logged:false, created:Date.now() },
-    { id:'b', number:'2', date:k1, customer:'', phone:'', address:'', metro:'', amount:700, total:0, paid:'yes', due:0, note:'', photos:[], status:'done', done:true, logged:false, created:Date.now() },
-    { id:'c', number:'3', date:k2, customer:'', phone:'', address:'', metro:'', amount:500, total:0, paid:'yes', due:0, note:'', photos:[], status:'done', done:true, logged:false, created:Date.now() }
+    { id:'a', number:'1', date:k2, shiftDay:k1, customer:'', phone:'', address:'', metro:'', amount:700, total:0, paid:'yes', due:0, note:'', photos:[], status:'done', done:true, logged:false, created:Date.now() },
+    { id:'b', number:'2', date:k1, shiftDay:k1, customer:'', phone:'', address:'', metro:'', amount:700, total:0, paid:'yes', due:0, note:'', photos:[], status:'done', done:true, logged:false, created:Date.now() },
+    { id:'c', number:'3', date:k1, shiftDay:k2, customer:'', phone:'', address:'', metro:'', amount:500, total:0, paid:'yes', due:0, note:'', photos:[], status:'done', done:true, logged:false, created:Date.now() }
   ];
   A.save(); A.render();
   await new Promise(r => setTimeout(r, 400));
@@ -155,9 +155,8 @@ const close = await ev(`
   return { rows, logged: A.state.orders.filter(o => o.logged).length };
 `);
 check('два дня — две записи', close.rows.length === 2, JSON.stringify(close.rows));
-check('вчерашние заказы остались вчера', close.rows.some(r => r.date === model.k1), JSON.stringify(close.rows));
-check('позавчерашние — позавчера', close.rows.some(r => r.date === model.k2), JSON.stringify(close.rows));
-check('вчерашняя смена = 1 400', close.rows.some(r => r.total === 1400), JSON.stringify(close.rows));
+check('смена вчера = 1 400', close.rows.some(r => r.date === model.k1 && r.total === 1400), JSON.stringify(close.rows));
+check('смена позавчера = 500', close.rows.some(r => r.date === model.k2 && r.total === 500), JSON.stringify(close.rows));
 check('все заказы отмечены', close.logged === 3, String(close.logged));
 
 /* ---------- 4. разбор накладных ---------- */

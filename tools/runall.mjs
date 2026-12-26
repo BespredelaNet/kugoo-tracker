@@ -6,7 +6,7 @@ const suites = [
   'check', 'functional', 'features', 'calc', 'orders', 'dock', 'notify', 'links',
   'zone', 'v3', 'invoice', 'v33', 'v34', 'v35', 'v37', 'v38', 'v39', 'metrolist',
   'ocr', 'backup', 'palette', 'print', 'migrate', 'pwa', 'docklayout', 'v40', 'v41',
-  'v50', 'v52', 'v53', 'fit33', 'fit37', 'fit38', 'fit39'
+  'v50', 'v52', 'v53', 'v54', 'fit33', 'fit37', 'fit38', 'fit39'
 ];
 const URL = process.argv[2] || 'http://127.0.0.1:8793/';
 let port = 25000;

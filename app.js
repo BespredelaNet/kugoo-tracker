@@ -306,12 +306,22 @@
     return '';
   }
 
+  /* День смены заказа: день, в который его добавили. Дата накладной
+     может быть вчерашней (предзаказ) — тогда заказ всё равно идёт
+     в сегодняшнюю смену. У старых заказов поля нет — берём дату. */
+  function shiftDayOf(o) {
+    if (!o) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(o.shiftDay || '')) return o.shiftDay;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(o.date || '')) return o.date;
+    return '';
+  }
+
   /* сколько за этот день уже выдано, но смена ещё не закрыта */
   function pendingOf(dayKey) {
     if (state.countOrders === false) return 0;
     var sum = 0;
     state.orders.forEach(function (o) {
-      if (o && o.date === dayKey && o.status === 'done' && !o.logged) sum += num(o.amount);
+      if (o && shiftDayOf(o) === dayKey && o.status === 'done' && !o.logged) sum += num(o.amount);
     });
     return sum;
   }
@@ -352,6 +362,10 @@
       id: o.id || uid(),
       number: String(o.number || o.orderNumber || '').slice(0, 40),
       date: /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : iso(today()),
+      /* День смены. Обычно совпадает с датой заказа, но накладная может
+         быть вчерашней, а добавили её сегодня (предзаказ) — тогда заказ
+         считается в сегодняшнюю смену. Пусто — значит «как date». */
+      shiftDay: /^\d{4}-\d{2}-\d{2}$/.test(o.shiftDay) ? o.shiftDay : '',
       customer: String(o.customer || '').slice(0, 80),
       phone: phones.slice(0, 20),
       address: String(o.address || '').slice(0, 500),
@@ -535,8 +549,9 @@
           shiftSum += num(o.amount);
           shiftCount++;
           /* выданные, но ещё не сведённые в смену — тоже деньги этого дня */
-          if (state.countOrders !== false && o.date) {
-            byDate[o.date] = (byDate[o.date] || 0) + num(o.amount);
+          var sday = shiftDayOf(o);
+          if (state.countOrders !== false && sday) {
+            byDate[sday] = (byDate[sday] || 0) + num(o.amount);
           }
         }
       } else {
@@ -1477,7 +1492,7 @@
     var todayKey = iso(today());
     var todayEarned = s.byDate[todayKey] || 0;
     var todayOrders = state.orders.filter(function (o) {
-      return o.date === todayKey && o.status === 'done';
+      return shiftDayOf(o) === todayKey && o.status === 'done';
     }).length;
     var todayTips = depositsOf(todayKey);
     var todaySpent = withdrawnOf(todayKey);
@@ -2300,8 +2315,8 @@
 
     /* сначала сегодняшние, потом остальные */
     return active.sort(function (a, b) {
-      var at = a.date === todayKey ? 0 : 1;
-      var bt = b.date === todayKey ? 0 : 1;
+      var at = shiftDayOf(a) === todayKey ? 0 : 1;
+      var bt = shiftDayOf(b) === todayKey ? 0 : 1;
       if (at !== bt) return at - bt;
       return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
     });
@@ -2508,6 +2523,9 @@
     var hasPhone = o.phone.replace(/\D/g, '').length >= 5;
     var st = o.status || 'new';
     var num = o.number ? '№ ' + esc(o.number) : 'без номера';
+    var sday = shiftDayOf(o);
+    var sdayDiff = sday && sday !== o.date;
+    var sdayLabel = sdayDiff ? (fromISO(sday).getDate() + ' ' + MONTHS_SHORT[fromISO(sday).getMonth()]) : '';
 
     return '<article class="order-card st-' + st + '" data-order="' + esc(o.id) + '">' +
 
@@ -2548,6 +2566,7 @@
           payChipHTML(o) +
           '<div class="order-meta">' +
             '<span>' + humanDate(o.date) + '</span>' +
+            (sdayDiff ? '<span class="tag" title="Заказ засчитан в смену этого дня">смена ' + esc(sdayLabel) + '</span>' : '') +
             '<span class="tag st-' + st + '">' + STATUS_LABEL[st] + '</span>' +
             (o.logged ? '<span class="tag st-log">в смене</span>' : '') +
           '</div>' +
@@ -2950,7 +2969,7 @@
   function shareDay() {
     var dayKey = iso(today());
     var earned = stats().byDate[dayKey] || 0;
-    var orders = state.orders.filter(function (o) { return o.date === dayKey && o.status === 'done'; });
+    var orders = state.orders.filter(function (o) { return shiftDayOf(o) === dayKey && o.status === 'done'; });
     var sumOrders = orders.reduce(function (a, o) { return a + num(o.amount); }, 0);
     var tips = depositsOf(dayKey);
     var spent = withdrawnOf(dayKey);
@@ -3333,6 +3352,49 @@
         ? '<div class="set-note">За последние 30 дней снято <b>' + money(last30) + '</b></div>'
         : '') +
     '</section>';
+
+    /* — куда уходят деньги: по неделям и самые крупные траты за 30 дней — */
+    if (ws.length) {
+      var byWeek = {};
+      ws.forEach(function (w) {
+        var wk = iso(weekStart(fromISO(w.date)));
+        byWeek[wk] = (byWeek[wk] || 0) + num(w.amount);
+      });
+      var wkStart = weekStart(today());
+      var weeks = [];
+      for (var wi = 5; wi >= 0; wi--) {
+        var wd = new Date(wkStart.getFullYear(), wkStart.getMonth(), wkStart.getDate() - wi * 7);
+        var wkKey = iso(wd);
+        weeks.push({ key: wkKey, sum: byWeek[wkKey] || 0 });
+      }
+      var maxWeek = Math.max.apply(null, weeks.map(function (x) { return x.sum; }).concat([1]));
+      var big = ws.filter(function (w) { return fromISO(w.date) >= monthAgo; })
+        .slice().sort(function (a, b) { return num(b.amount) - num(a.amount); }).slice(0, 5);
+
+      html += '<section class="card" id="whereCard">' +
+        '<div class="card-head"><div><h2>Куда уходят деньги</h2>' +
+          '<p>Траты по неделям · за 30 дней снято ' + money(last30) + '</p></div></div>' +
+        '<div class="sw-weeks">' + weeks.map(function (w) {
+          var d0 = fromISO(w.key);
+          var pct = w.sum ? Math.max(6, Math.round(w.sum / maxWeek * 100)) : 0;
+          return '<div class="sw-week' + (w.sum ? '' : ' zero') + '" title="Неделя с ' + humanDate(w.key) + '">' +
+            '<span class="sw-bar"><i style="height:' + pct + '%"></i></span>' +
+            '<b>' + (w.sum ? moneyShort(w.sum) : '—') + '</b>' +
+            '<small>' + d0.getDate() + '.' + String(d0.getMonth() + 1).padStart(2, '0') + '</small>' +
+          '</div>';
+        }).join('') + '</div>' +
+        (big.length
+          ? '<div class="sw-big"><h3>Самые крупные траты за 30 дней</h3>' + big.map(function (w) {
+              var d2 = fromISO(w.date);
+              return '<div class="sw-big-row">' +
+                '<span>' + d2.getDate() + ' ' + MONTHS_SHORT[d2.getMonth()] + '</span>' +
+                '<span class="sw-note">' + esc(w.note || 'Снятие') + '</span>' +
+                '<b>−' + money(w.amount) + '</b>' +
+              '</div>';
+            }).join('') + '</div>'
+          : '') +
+      '</section>';
+    }
 
     /* история */
     html += '<section class="card" id="spendCard">' +
@@ -4221,7 +4283,11 @@
     orderPhotos = existing ? existing.photos.slice() : [];
     newPhotoIds = [];
 
-    var o = existing || normalizeOrder({ date: presetDate || iso(today()), paid: 'no' });
+    var o = existing || normalizeOrder({
+      date: presetDate || iso(today()),
+      shiftDay: presetDate || iso(today()),
+      paid: 'no'
+    });
     /* у нового заказа id уже есть — фото должны знать его сразу */
     orderFormId = existing ? existing.id : o.id;
     var d = fromISO(o.date);
@@ -4276,6 +4342,11 @@
           '<input type="date" id="oDate" value="' + esc(o.date) + '">' +
         '</label>' +
       '</div>' +
+
+      '<label class="field"><span>День смены</span>' +
+        '<input type="date" id="oShiftDay" value="' + esc(o.shiftDay || o.date) + '">' +
+        '<small class="hint">В какой день засчитать заказ. Накладная может быть вчерашней — предзаказ уйдёт в смену этого дня.</small>' +
+      '</label>' +
 
       '<div class="form-grid">' +
         '<label class="field"><span>Заказчик</span>' +
@@ -4982,6 +5053,7 @@
         id: orderFormId || ('o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
         number: $('#oNumber').value.trim(),
         date: $('#oDate').value || iso(today()),
+        shiftDay: ($('#oShiftDay') && $('#oShiftDay').value) || iso(today()),
         customer: $('#oCustomer').value.trim(),
         phone: $('#oPhone').value.trim(),
         address: $('#oAddress').value.trim(),
@@ -5226,7 +5298,7 @@
        в свою строку, иначе деньги вчерашнего дня оказываются сегодня. */
     var byDay = {};
     pending.forEach(function (o) {
-      var k = o.date || iso(today());
+      var k = shiftDayOf(o) || iso(today());
       (byDay[k] = byDay[k] || []).push(o);
     });
     var days = Object.keys(byDay).sort();
@@ -5306,7 +5378,7 @@
   function autoCloseDay(dayKey, opts) {
     opts = opts || {};
     var list = state.orders.filter(function (o) {
-      return o.date === dayKey && !o.logged;
+      return shiftDayOf(o) === dayKey && !o.logged;
     });
     if (!list.length) return null;
 
@@ -5366,10 +5438,11 @@
 
     var days = {};
     state.orders.forEach(function (o) {
-      if (o.logged || !o.date) return;
-      if (o.date >= todayKey) return;          // сегодняшний день закроет таймер
-      if (o.date < fromKey) return;            // слишком старая история — не трогаем
-      days[o.date] = true;
+      var sd = shiftDayOf(o);
+      if (o.logged || !sd) return;
+      if (sd >= todayKey) return;              // сегодняшний день закроет таймер
+      if (sd < fromKey) return;                // слишком старая история — не трогаем
+      days[sd] = true;
     });
 
     var keys = Object.keys(days).sort();

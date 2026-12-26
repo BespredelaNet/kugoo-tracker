@@ -222,18 +222,29 @@ const jsonOut = await ev(`
   const oc = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
   URL.createObjectURL = function(b){ cap = b; return oc.call(URL, b); };
   HTMLAnchorElement.prototype.click = function(){};
-  document.querySelector('[data-act="export"]').click();
-  await new Promise(r => setTimeout(r, 300));
+  /* «Экспорт JSON» объединён с полным бэкапом: фото всегда внутри */
+  document.querySelector('[data-act="backup"]').click();
+  /* полный бэкап собирается вместе с фото — ждём, пока появится файл */
+  for (let i = 0; i < 60 && !cap; i++) await new Promise(r => setTimeout(r, 250));
   URL.createObjectURL = oc; HTMLAnchorElement.prototype.click = click;
   if (!cap) return { ok:false };
   const txt = await cap.text();
   const o = JSON.parse(txt);
-  return { ok:true, orders: o.orders.length, first: o.orders[0], summary: o.summary };
+  return {
+    ok:true,
+    kind: o.kind,
+    orders: o.orders.length,
+    first: o.orders[0],
+    photosBlock: !!o.photos && typeof o.photos === 'object',
+    saved: window.__kugoo.stats().saved
+  };
 `);
 check('JSON: заказы выгружены', jsonOut.ok && jsonOut.orders === 3, String(jsonOut.orders));
 check('JSON: номер в заказе', jsonOut.ok && jsonOut.first.number === 'A-1024', jsonOut.ok ? jsonOut.first.number : '—');
 check('JSON: статус в заказе', jsonOut.ok && jsonOut.first.status === 'done', jsonOut.ok ? jsonOut.first.status : '—');
-check('JSON: сводка накоплений', jsonOut.ok && jsonOut.summary && jsonOut.summary.saved === 700, JSON.stringify(jsonOut.summary));
+check('JSON: это полный бэкап', jsonOut.ok && jsonOut.kind === 'full-backup', String(jsonOut.kind));
+check('JSON: есть блок фото', jsonOut.ok && jsonOut.photosBlock === true);
+check('JSON: сводка накоплений', jsonOut.ok && jsonOut.saved === 700, String(jsonOut.saved));
 
 /* ---------- 8. печать ---------- */
 const printTest = await ev(`
