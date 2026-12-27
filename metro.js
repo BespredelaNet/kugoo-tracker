@@ -309,13 +309,20 @@
     var t = fromText(address);
     if (t && t.exact) return t;
 
-    var key = norm(address);
-    if (key.length >= 4) {
+    var low = String(address || '').toLowerCase().replace(/ё/g, 'е');
+    if (low.length >= 4) {
       var best = null, bestLen = 0;
       STATIONS.forEach(function (s) {
         var nm = norm(s[0]);
         if (nm.length < 5) return;
-        if (key.indexOf(nm) > -1 && nm.length > bestLen) {
+        /* название станции должно быть отдельным словом (или словами):
+           «Сокол» не должен находиться внутри «Соколиная гора» */
+        var words = s[0].toLowerCase().replace(/ё/g, 'е').split(/[^а-яa-z0-9]+/).filter(Boolean);
+        if (!words.length) return;
+        var re = new RegExp('(?:^|[^а-яa-z0-9])' +
+          words.map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('[\\s.,\\-]*') +
+          '(?:$|[^а-яa-z0-9])');
+        if (re.test(low) && nm.length > bestLen) {
           best = s;
           bestLen = nm.length;
         }
