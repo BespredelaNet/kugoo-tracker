@@ -10,6 +10,7 @@ const CHROME = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'].find(p => fs.existsSync(p));
 const profile = path.join(process.env.TEMP, 'ozon-v55-' + Date.now());
 
+const BASE_ORIGIN = new URL(URL_BASE).origin;
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + n + (x ? '   ' + x : '')); };
 
@@ -35,7 +36,7 @@ ws.addEventListener('message', e => {
   if (m.method === 'Runtime.exceptionThrown') errs.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
   if (m.method === 'Network.requestWillBeSent') {
     const u = m.params.request.url;
-    if (/^https?:/i.test(u) && u.indexOf('127.0.0.1') < 0 && u.indexOf('localhost') < 0) external.push(u);
+    if (/^https?:/i.test(u) && u.indexOf(BASE_ORIGIN) !== 0) external.push(u);
   }
 });
 const send = (m, p = {}) => { const i = ++id; ws.send(JSON.stringify({ id: i, method: m, params: p })); return new Promise((res, rej) => pending.set(i, { res, rej })); };
