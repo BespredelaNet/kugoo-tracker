@@ -4139,7 +4139,8 @@
         : '') +
     '</section>';
 
-    /* сервер */
+    /* сервер: в APK его нет — там всё локально и без интернета */
+    if (!window.OzonNative) {
     var sc = syncInfo() || { url: '', token: '', lastPush: 0, lastPull: 0, auto: true };
     var online = syncState.status !== 'error' && !!syncState.at;
     html += '<section class="card" id="serverCard">' +
@@ -4187,6 +4188,7 @@
         'инструкция в <code>server/README.md</code>.' +
       '</div>' +
     '</section>';
+    }
 
     /* как всё считается — справочник по каждому числу */
     var refRows = [
