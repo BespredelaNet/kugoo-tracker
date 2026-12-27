@@ -71,26 +71,32 @@ const chooser = await ev(`
   document.querySelector('.top-actions [data-act="add"]').click();
   await new Promise(r => setTimeout(r, 400));
   const root = document.querySelector('#createRoot');
-  const card = root ? root.querySelector('.create-card') : null;
+  const card = root ? root.querySelector('.quick-inner') : null;
   return {
     open: root ? root.classList.contains('on') : false,
     hasShift: !!document.querySelector('[data-create="shift"]'),
     hasOrder: !!document.querySelector('[data-create="order"]'),
-    centered: card ? (function(){
+    hasDeposit: !!document.querySelector('[data-create="deposit"]'),
+    hasSpend: !!document.querySelector('[data-create="spend"]'),
+    tiles: document.querySelectorAll('[data-create]').length,
+    bottomSheet: card ? (function(){
       const r = card.getBoundingClientRect();
       const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
-      return Math.abs(cx - window.innerWidth / 2) < 12 && Math.abs(cy - window.innerHeight / 2) < 40
-        ? 'center' : 'нет';
+      const nearBottom = r.bottom > window.innerHeight - 60;
+      const hCentered = Math.abs(cx - window.innerWidth / 2) < 12;
+      return nearBottom && hCentered ? 'bottom' : 'нет';
     })() : null,
-    title: root ? root.querySelector('h3').textContent : null
+    title: root ? (root.querySelector('.quick-head b') || {}).textContent : null
   };
 `);
 check('плюс открывает выбор', chooser.open === true);
 check('есть выбор «Смена»', chooser.hasShift === true);
 check('есть выбор «Заказ»', chooser.hasOrder === true);
-check('окно по центру', chooser.centered === 'center', chooser.centered);
-check('заголовок окна', /Что создаём/.test(chooser.title || ''), chooser.title);
+check('панель снизу по центру', chooser.bottomSheet === 'bottom', chooser.bottomSheet);
+check('пять действий на выбор', chooser.tiles === 5, String(chooser.tiles));
+check('есть выбор «Приход»', chooser.hasDeposit === true);
+check('есть выбор «Расход»', chooser.hasSpend === true);
+check('заголовок окна', /Что добавить/.test(chooser.title || ''), chooser.title);
 
 /* выбор «Заказ» ведёт в форму заказа */
 const toOrder = await ev(`
@@ -201,7 +207,7 @@ const accent = await ev(`
   const swatches = document.querySelectorAll('.ap-swatch input[type="color"]');
 
   /* выбираем фиолетовый */
-  const violet = [...presets].filter(p => p.getAttribute('data-accent') === '#9b8cff|#c77dff')[0];
+  const violet = [...presets].filter(p => p.getAttribute('data-accent') === '#6d4aff|#a78bfa')[0];
   if (violet) violet.click();
   await new Promise(r => setTimeout(r, 500));
 
@@ -218,8 +224,8 @@ const accent = await ev(`
 `);
 check('есть пресеты цвета', accent.presets >= 8, String(accent.presets));
 check('есть 2 палитры RGB', accent.swatches === 2, String(accent.swatches));
-check('цвет применился', accent.accentVar === '#9b8cff', accent.accentVar);
-check('цвет сохранился', accent.saved && accent.saved.a === '#9b8cff', JSON.stringify(accent.saved));
+check('цвет применился', accent.accentVar === '#6d4aff', accent.accentVar);
+check('цвет сохранился', accent.saved && accent.saved.a === '#6d4aff', JSON.stringify(accent.saved));
 check('есть поля HEX', accent.hasHexInputs === true);
 
 /* сброс цвета */

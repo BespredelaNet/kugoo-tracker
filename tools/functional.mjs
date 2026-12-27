@@ -223,7 +223,8 @@ await sleep(400);
 // ---------- 8. экспорт ----------
 await ev(`document.querySelector('[data-view="settings"]').click(); return 1;`);
 await sleep(300);
-await ev(`document.querySelector('[data-act="export"]').click(); return 1;`);
+/* «Экспорт JSON» объединён с полным бэкапом — фото теперь всегда внутри */
+await ev(`document.querySelector('[data-act="backup"]').click(); return 1;`);
 
 // ждём появления файла (загрузка blob в headless занимает до пары секунд)
 let files = [];
@@ -236,13 +237,17 @@ check('экспорт создаёт JSON-файл', files.length === 1, files.j
 let exported = null;
 if (files.length) {
   exported = JSON.parse(fs.readFileSync(path.join(DL, files[0]), 'utf8'));
+  /* настройки в полном бэкапе лежат в settings */
+  const st = exported.settings || exported;
   check('в экспорте есть записи', Array.isArray(exported.entries) && exported.entries.length === 3, 'entries: ' + exported.entries?.length);
-  check('в экспорте есть настройки', exported.goal > 0 && exported.cutType === 'percent', 'cutType: ' + exported.cutType);
+  check('в экспорте есть настройки', st.goal > 0 && st.cutType === 'percent', 'cutType: ' + st.cutType);
+  check('экспорт помечен как полный бэкап', exported.kind === 'full-backup', String(exported.kind));
+  check('в экспорте есть блок фото', !!exported.photos && typeof exported.photos === 'object', String(typeof exported.photos));
 }
 
 // ---------- 9. импорт ----------
 await ev(`localStorage.clear(); return 1;`);
-await send('Page.reload'); await sleep(1300);
+await send('Page.reload'); await sleep(2600);
 const beforeImport = await ev(`return window.__kugoo.state.entries.length;`);
 check('после очистки журнал пуст', beforeImport === 0, String(beforeImport));
 

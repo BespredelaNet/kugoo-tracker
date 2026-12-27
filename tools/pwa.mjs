@@ -128,8 +128,8 @@ const offline = await ev(`
     styled: getComputedStyle(document.body).backgroundColor
   };
 `);
-check('офлайн: страница открывается', offline.title.includes('Kugoo'), offline.title);
-check('офлайн: интерфейс отрисован', offline.hasView && offline.kpis === 9, 'kpi: ' + offline.kpis);
+check('офлайн: страница открывается', offline.title.includes('OZON'), offline.title);
+check('офлайн: интерфейс отрисован', offline.hasView && offline.kpis === 10, 'kpi: ' + offline.kpis);
 check('офлайн: SVG-иконки на месте', offline.icons >= 30, 'символов: ' + offline.icons);
 check('офлайн: CSS применился', offline.styled !== 'rgba(0, 0, 0, 0)', offline.styled);
 

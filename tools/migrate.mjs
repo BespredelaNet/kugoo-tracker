@@ -50,7 +50,7 @@ await sleep(3200);
 /* 1. чистый старт */
 await ev(`localStorage.clear(); return 1;`);
 await send('Page.reload'); await sleep(3200);
-const fresh = await ev(`return { deadline: window.__kugoo.state.deadline, text: document.querySelector('.pill.accent')?.textContent };`);
+const fresh = await ev(`return { deadline: window.__kugoo.state.deadline, text: document.querySelector('.hero .pill')?.textContent };`);
 check('новый пользователь: дедлайн 25.02.2027', fresh.deadline === '2027-02-25', fresh.deadline);
 check('на экране 25 февраля 2027', /25 февраля 2027/.test(fresh.text || ''), fresh.text);
 

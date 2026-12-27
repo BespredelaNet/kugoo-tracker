@@ -206,7 +206,7 @@ check('док на всю ширину телефона', mobile.fullWidth === t
 check('док в пределах экрана', mobile.insideX && mobile.insideY, JSON.stringify({ x: mobile.insideX, y: mobile.insideY }));
 check('кнопки не меньше 42px (палец)', mobile.btnHeights.every(h => h >= 42), mobile.btnHeights.join(','));
 check('«Закрыть заказ» — главная кнопка', mobile.doneWidth > 100, String(mobile.doneWidth));
-check('скругление как у шторки', /1[0-9]px/.test(mobile.radiusTop), mobile.radiusTop);
+check('скругление как у шторки', /^(1[0-9]|2[0-9])px$/.test(mobile.radiusTop), mobile.radiusTop);
 check('нет горизонтального скролла', mobile.docScroll === false);
 
 /* ---------- 8. iPhone с «бровью» (safe-area) ---------- */

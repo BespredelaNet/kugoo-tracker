@@ -302,6 +302,29 @@
     return { name: raw, line: '', exact: false };
   }
 
+  /* Локально: в адресе встречается название станции («Тверская улица»,
+     «Ленинский проспект») — берём её без интернета. Ищем самое длинное
+     совпадение, чтобы «Проспект Мира» не перебивался «Миром». */
+  function fromAddress(address) {
+    var t = fromText(address);
+    if (t && t.exact) return t;
+
+    var key = norm(address);
+    if (key.length >= 4) {
+      var best = null, bestLen = 0;
+      STATIONS.forEach(function (s) {
+        var nm = norm(s[0]);
+        if (nm.length < 5) return;
+        if (key.indexOf(nm) > -1 && nm.length > bestLen) {
+          best = s;
+          bestLen = nm.length;
+        }
+      });
+      if (best) return { name: best[0], line: best[3], km: 0, exact: false, source: 'улица' };
+    }
+    return t || null;
+  }
+
   /* ---------- геокодирование адреса ----------
      Два независимых сервиса, чтобы поиск работал надёжно:
        1) Nominatim (OpenStreetMap)
@@ -497,6 +520,7 @@
     detect: detect,
     nearest: nearest,
     fromText: fromText,
+    fromAddress: fromAddress,
     geocode: geocode,
     list: list,
     stations: list().length

@@ -32,7 +32,7 @@ const INVOICES = [
       date: '2026-11-29',
       customer: 'Сабина',
       phone: '+79375263726',
-      address: '1 Красногвардейский проезд 22с1, 366 кв',
+      address: '1 Красногвардейский проезд 22с1, 366 кв Этаж 46',
       total: 6100,
       amount: 700
     }
@@ -95,7 +95,9 @@ const INVOICES = [
 
 /* ---------- 1. парсер без браузера ---------- */
 const src = fs.readFileSync('ocr.js', 'utf8');
+const srcAddr = fs.readFileSync('addr.js', 'utf8');
 global.window = {};
+new Function('window', srcAddr)(global.window);
 new Function('window', src)(global.window);
 const K = global.window.KugooOcr;
 

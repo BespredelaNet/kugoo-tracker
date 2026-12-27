@@ -122,7 +122,10 @@ await ev(`
   const s = window.__kugoo.state;
   const isoL = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
   const t = new Date(); t.setHours(0,0,0,0);
-  s.entries.push({ id: 'zero', date: isoL(t), total: 0, mode: 'duo', cut: 0, note: 'ноль' });
+  /* нулевая смена отдельным днём (завтра), чтобы проверить обрыв серии:
+     в один день записи склеиваются, и день считается по сумме */
+  const tm = new Date(t.getTime() + 864e5);
+  s.entries.push({ id: 'zero', date: isoL(tm), total: 0, mode: 'duo', cut: 0, note: 'ноль' });
   localStorage.setItem('kugoo.v2', JSON.stringify(s));
   location.reload(); return 1;
 `);

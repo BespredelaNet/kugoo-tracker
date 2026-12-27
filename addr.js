@@ -202,6 +202,12 @@
 
     var words = t.split(/\s+/).filter(Boolean);
     if (words.length < 1 || words.length > 5) return false;
+    /* «Верхняя первомайская» — это улица, а не имя: второе слово
+       со строчной буквы и «уличным» окончанием именем не считаем */
+    if (words.length >= 2) {
+      var lastW = words[words.length - 1];
+      if (/^[а-яё]/.test(lastW) && looksLikeStreetWord(lastW)) return false;
+    }
     return words.every(function (w) {
       return NAME_WORD_BIG.test(w) || NAME_WORD_SMALL.test(w);
     });
@@ -267,6 +273,8 @@
   /* приводим адрес в порядок: запятые, пробелы, точки, повторы */
   function tidyAddress(s) {
     var parts = String(s || '')
+      /* OCR иногда ставит «‚» или «„» вместо запятой */
+      .replace(/[‚„]/g, ', ')
       .replace(/\s*[,;]\s*/g, ', ')
       .replace(/(?:,\s*){2,}/g, ', ')
       .replace(/\s{2,}/g, ' ')

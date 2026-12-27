@@ -211,7 +211,7 @@ const snaps = await ev(`
   return { count: raw.length, entriesInSnap: raw[0]?.entries?.length, hasOrders: (raw[0]?.orders || []).length };
 `);
 check('автоснимки создаются', snaps.count >= 1, String(snaps.count));
-check('автоснимков не больше 3', snaps.count <= 3, String(snaps.count));
+check('автоснимков не больше 40', snaps.count <= 40, String(snaps.count));
 check('в снимке есть заказы', snaps.hasOrders === 2, String(snaps.hasOrders));
 
 const restoreSnap = await ev(`

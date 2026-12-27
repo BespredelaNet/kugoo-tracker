@@ -242,12 +242,12 @@ const printed = await ev(`
     printed: window.__printed,
     hooked,
     frameSeen,
-    hasKugoo: /Kugoo/.test(frameHtml),
+    hasAppName: /OZON/.test(frameHtml),
     rootClosed: !document.querySelector('#exportRoot') || !document.querySelector('#exportRoot').classList.contains('on')
   };
 `);
 check('печать запускается из окна', printed.printed >= 1, JSON.stringify(printed));
-check('печатается сводка Kugoo', printed.hasKugoo === true);
+check('печатается сводка «OZON»', printed.hasAppName === true);
 check('окно закрылось после печати', printed.rootClosed === true);
 
 /* печать из «Заказов» */

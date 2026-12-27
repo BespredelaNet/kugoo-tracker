@@ -98,7 +98,7 @@ const messy = await ev(`
 `);
 check('грязный: номер', /451/.test(messy.number || ''), messy.number);
 check('грязный: телефон', (messy.phone || '').replace(/\D/g, '') === '79005553535', messy.phone);
-check('грязный: итого как в накладной', messy.total === 1351 || messy.total === 1350, String(messy.total));
+check('грязный: итого как в накладной', Math.abs(messy.total - 1350.5) < 0.01, String(messy.total));
 check('грязный: адрес', /Невский|Санкт/.test(messy.address || ''), (messy.address || '').slice(0, 50));
 
 /* ---------- доставка из строки накладной и итого ---------- */

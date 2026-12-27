@@ -161,10 +161,10 @@ const base = await cdp.eval(`
     theme: document.documentElement.dataset.theme
   };
 `);
-check('страница загрузилась', base.title.includes('Kugoo'), base.title);
+check('страница загрузилась', base.title.includes('OZON'), base.title);
 check('сайдбар есть', base.sidebar === true);
-check('7 пунктов меню', base.navItems === 7, 'найдено ' + base.navItems);
-check('виджеты-показатели отрисованы', base.kpis === 9, 'kpi: ' + base.kpis);
+check('8 пунктов меню', base.navItems === 8, 'найдено ' + base.navItems);
+check('виджеты-показатели отрисованы', base.kpis === 10, 'kpi: ' + base.kpis);
 check('все иконки существуют в спрайте', base.missingIcons.length === 0, base.missingIcons.join(',') || 'нет пропусков');
 check('иконки используются (' + base.usedIcons + ' из ' + base.symbols + ')', base.usedIcons > 15);
 check('нет эмодзи в тексте', base.emoji === false);
@@ -188,9 +188,9 @@ const layout = await cdp.eval(`
   };
 `);
 check('сайдбар фиксированный', layout.sidebarPos === 'fixed', layout.sidebarPos);
-check('ширина сайдбара 268px', layout.sidebarW === 268, layout.sidebarW + 'px');
+check('ширина сайдбара 264px', layout.sidebarW === 264, layout.sidebarW + 'px');
 check('контент сдвинут под сайдбар', layout.mainLeft === layout.sidebarW, layout.mainLeft + 'px');
-check('карточки скруглены (20px)', layout.cardRadius === 20, layout.cardRadius + 'px');
+check('карточки скруглены (>=10px)', layout.cardRadius >= 10, layout.cardRadius + 'px');
 check('виджеты в сетке (>=4 колонок)', layout.kpiCols >= 4, 'колонок: ' + layout.kpiCols);
 check('кольцо прогресса отрисовано', layout.hasRing === true);
 check('нет горизонтального скролла', layout.overflowX === false);

@@ -1148,6 +1148,33 @@ svg{display:block}
 }
 .spend-row .icon-btn{flex:none;width:26px;height:26px}
 
+/* приходы: чаевые, переводы, возвраты */
+.dep-row{
+  display:flex;align-items:center;gap:10px;min-width:0;
+  padding:9px 10px;border-radius:11px;
+  background:var(--panel-2);border:1px solid var(--line);
+}
+.dep-ico{
+  flex:none;width:34px;height:34px;display:grid;place-items:center;
+  border-radius:10px;background:var(--green-soft);color:var(--green);
+}
+.dep-ico .ic{width:17px;height:17px}
+.dep-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.dep-body b{
+  font-size:13px;font-weight:750;color:var(--tx);line-height:1.25;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.dep-body small{
+  font-size:11px;color:var(--fa);line-height:1.35;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.dep-amt{
+  flex:none;font-size:13px;font-weight:800;color:var(--green);
+  white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.dep-row .icon-btn{flex:none;width:30px;height:30px}
+.spend-list .dep-row + .dep-row{margin-top:0}
+
 /* ============================================================
    ОПЛАТА ЗАКАЗА
    ============================================================ */
@@ -3469,6 +3496,7 @@ body.has-dock .toast.show{transform:translate(-50%,0)}
   background:var(--red-soft);border-radius:10px;overflow:hidden;
 }
 .sw-week .sw-bar i{display:block;width:100%;background:var(--red);border-radius:10px 10px 0 0;min-height:3px}
+.sw-week.zero .sw-bar{background:transparent;border:1px dashed var(--line)}
 .sw-week.zero .sw-bar i{display:none}
 .sw-week b{font-size:11px;font-weight:700;color:var(--tx);white-space:nowrap;letter-spacing:-.02em}
 .sw-week small{font-size:9.5px;color:var(--fa);white-space:nowrap}
@@ -3489,3 +3517,80 @@ body.has-dock .toast.show{transform:translate(-50%,0)}
   .sw-week small{font-size:9px}
   .sw-big-row{font-size:12px;gap:7px}
 }
+
+
+/* ---------- пакетная загрузка накладных ---------- */
+.qt-wide{grid-column:1 / -1}
+.batch-entry{flex:none;white-space:nowrap}
+.batch-modal{max-width:520px}
+.batch-progress{
+  height:8px;border-radius:99px;background:var(--panel-3);
+  overflow:hidden;margin:2px 0 10px;
+}
+.batch-progress span{
+  display:block;height:100%;width:0;border-radius:inherit;
+  background:var(--accent);transition:width .25s ease;
+}
+.batch-current{
+  font-size:12px;color:var(--mu);margin-bottom:10px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.batch-list{
+  display:flex;flex-direction:column;gap:5px;
+  max-height:min(48vh,360px);overflow:auto;margin-bottom:10px;
+  padding-right:2px;
+}
+.batch-item{
+  display:flex;align-items:center;gap:8px;padding:8px 10px;
+  border-radius:10px;background:var(--panel-2);border:1px solid var(--line);
+  font-size:12px;color:var(--tx);min-width:0;
+}
+.batch-item .bi-ico{
+  flex:none;width:24px;height:24px;border-radius:8px;
+  display:grid;place-items:center;background:var(--panel-3);color:var(--fa);
+}
+.batch-item .bi-ico .ic{width:13px;height:13px}
+.batch-item .bi-text{
+  flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.batch-item.ok .bi-ico{background:var(--green-soft);color:var(--green)}
+.batch-item.skip .bi-ico{background:var(--panel-3);color:var(--mu)}
+.batch-item.fail .bi-ico{background:var(--red-soft);color:var(--red)}
+.batch-item.fail .bi-text{color:var(--red)}
+.batch-modal .set-note{display:flex;align-items:flex-start;gap:6px;margin-bottom:10px}
+.batch-modal .set-note .ic{flex:none;width:14px;height:14px;margin-top:2px}
+
+/* чаевые на карточке заказа */
+.tag.tip-tag{color:var(--green);border-color:rgba(var(--green-rgb),.3);background:var(--green-soft)}
+.oa-btn.tip-btn{color:var(--green);border-color:rgba(var(--green-rgb),.3);background:var(--green-soft)}
+.oa-btn.tip-btn:hover{background:rgba(var(--green-rgb),.2);border-color:var(--green)}
+
+@media (max-width:420px){
+  .batch-entry{padding:0 10px;font-size:11px}
+  .batch-entry .ic{width:13px;height:13px}
+  .quick-tile.qt-wide .qt-body small{white-space:normal}
+}
+
+
+/* ---------- итог дня: список заказов в окне смены ---------- */
+.ev-orders{
+  margin-top:10px;padding-top:10px;border-top:1px solid var(--line);
+}
+.ev-orders-head{
+  font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--fa);margin-bottom:6px;
+}
+.ev-order{
+  display:flex;align-items:center;gap:8px;min-width:0;
+  padding:6px 0;border-bottom:1px solid var(--line-soft);
+  font-size:12px;
+}
+.ev-order:last-child{border-bottom:0}
+.eo-num{flex:none;font-weight:750;color:var(--tx);white-space:nowrap}
+.eo-name{
+  flex:1;min-width:0;color:var(--mu);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.eo-amt{flex:none;font-weight:800;color:var(--green);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ov-value.green{color:var(--green)}
+.ov-value.red{color:var(--red)}

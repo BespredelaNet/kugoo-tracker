@@ -1,23 +1,29 @@
 /* Kugoo · Накопления — service worker */
-const CACHE = 'ozon-v5.4';
+const CACHE = 'ozon-v5.5';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=5.4',
-  './app.js?v=5.4',
-  './addr.js?v=5.4',
-  './photos.js?v=5.4',
-  './scan.js?v=5.4',
-  './metro.js?v=5.4',
-  './ocr.js?v=5.4',
-  './sync.js?v=5.4',
+  './styles.css?v=5.5',
+  './app.js?v=5.5',
+  './addr.js?v=5.5',
+  './photos.js?v=5.5',
+  './scan.js?v=5.5',
+  './metro.js?v=5.5',
+  './ocr.js?v=5.5',
+  './sync.js?v=5.5',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
   './icon-512.png',
   './favicon-16.png',
   './favicon-32.png',
-  './apple-touch-icon.png'
+  './apple-touch-icon.png',
+  /* движок OCR кладём в кэш сразу — тогда распознавание работает
+     офлайн с первого запуска, без скачивания 6 МБ из сети */
+  './vendor/tesseract/tesseract.min.js',
+  './vendor/tesseract/worker.min.js',
+  './vendor/tesseract/tesseract-core-simd.wasm.js',
+  './vendor/tesseract/rus.traineddata.gz'
 ];
 
 self.addEventListener('install', (e) => {
@@ -183,6 +189,9 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
+
+  // APK не кэшируем — пусть браузер скачивает его напрямую
+  if (/\.apk$/i.test(url.pathname)) return;
 
   // движок распознавания: сначала кэш — это 6 МБ, незачем тянуть каждый раз
   if (url.pathname.indexOf('/vendor/tesseract/') > -1) {

@@ -160,7 +160,7 @@ const prText = await ev(`
   return {
     prints: window.__prints,
     len: h.length,
-    isHtml: /<html/i.test(h) && /Kugoo/.test(h),
+    isHtml: /<html/i.test(h) && /OZON/.test(h),
     hasShifts: /Смены/.test(h),
     hasOrders: /Заказы/.test(h),
     hasWithdraw: /Снятия/.test(h),
