@@ -287,7 +287,26 @@ check('с геолокацией цепочка длиннее', route.urlWithPo
 check('в ссылке есть rtext', /rtext=/.test(route.urlNoPos || ''), (route.urlNoPos || '').slice(0, 60));
 check('в ссылке есть адреса', /%D0%9C%D0%BE%D1%81%D0%BA%D0%B2%D0%B0|Москва/.test(decodeURIComponent(route.urlNoPos || '')));
 
-/* клик по кнопке открывает окно */
+/* клик по кнопке открывает окно маршрута, оттуда — Яндекс.Карты */
+const routeModal = await ev(`
+  document.querySelector('[data-dayroute]').click();
+  await new Promise(r => setTimeout(r, 700));
+  const m = document.querySelector('.route-modal');
+  return {
+    open: !!m,
+    stops: m ? m.querySelectorAll('.route-stop').length : 0,
+    modes: m ? m.querySelectorAll('[data-rmode]').length : 0,
+    hasOpen: !!(m && m.querySelector('[data-route-open]')),
+    hasCopy: !!(m && m.querySelector('[data-route-copy]')),
+    first: m && m.querySelector('.route-stop .rs-main b') ? m.querySelector('.route-stop .rs-main b').textContent : ''
+  };
+`);
+check('кнопка открывает окно маршрута', routeModal.open === true);
+check('в окне все остановки', routeModal.stops === 3, String(routeModal.stops));
+check('есть выбор вида маршрута', routeModal.modes === 3, String(routeModal.modes));
+check('есть кнопка «Открыть в Яндекс.Картах»', routeModal.hasOpen === true);
+check('есть кнопка копирования адресов', routeModal.hasCopy === true);
+
 const routeClick = await ev(`
   window.__opened = null;
   const orig = window.open;
@@ -296,13 +315,14 @@ const routeClick = await ev(`
     return { opener: {}, location: { set href(v) { window.__opened = v; }, get href() { return window.__opened; } } };
   };
   window.__kugoo.setPos(55.75, 37.61);
-  document.querySelector('[data-dayroute]').click();
+  document.querySelector('[data-route-open]').click();
   await new Promise(r => setTimeout(r, 900));
   window.open = orig;
   return { opened: window.__opened };
 `);
 check('кнопка открывает маршрут', /yandex\.ru\/maps/.test(routeClick.opened || ''), (routeClick.opened || '').slice(0, 70));
 check('открывается именно маршрут', /rtext=/.test(routeClick.opened || ''));
+check('маршрут на машине (rtt=auto)', /rtt=auto/.test(routeClick.opened || ''), (routeClick.opened || '').slice(0, 80));
 
 /* маршрут на заказе */
 const orderRoute = await ev(`

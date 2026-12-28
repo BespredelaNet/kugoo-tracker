@@ -283,11 +283,11 @@ const route = await ev(`
   document.querySelector('[data-view="orders"]').click();
   await new Promise(r => setTimeout(r, 500));
   const links = [...document.querySelectorAll('.order-card a[href*="yandex"]')].map(a => a.getAttribute('href'));
-  const route = links.filter(h => /rtt=mt/.test(h))[0] || null;
+  const route = links.filter(h => /rtt=auto/.test(h))[0] || null;
   const map = links.filter(h => /text=/.test(h))[0] || null;
   return { href: route, map: map, all: links };
 `);
-check('маршрут на общественном транспорте', /rtt=mt/.test(route.href || ''), (route.href || '').slice(0, 70));
+check('маршрут на машине', /rtt=auto/.test(route.href || ''), (route.href || '').slice(0, 70));
 check('есть ссылка «На карте»', !!route.map, (route.map || '').slice(0, 60));
 
 /* ---------- 10. сайдбар «Смены» ---------- */

@@ -478,8 +478,29 @@
     }).catch(function () { return blob; });
   }
 
+  /* повернуть фото на 90/180/270° — для снимков «боком» и вверх ногами */
+  function rotate(blob, deg) {
+    deg = ((Number(deg) || 0) % 360 + 360) % 360;
+    if (!deg) return Promise.resolve(blob);
+    return loadImage(blob).then(function (img) {
+      var w = img.naturalWidth, h = img.naturalHeight;
+      var c = document.createElement('canvas');
+      if (deg === 90 || deg === 270) { c.width = h; c.height = w; }
+      else { c.width = w; c.height = h; }
+      var ctx = c.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.translate(c.width / 2, c.height / 2);
+      ctx.rotate(deg * Math.PI / 180);
+      ctx.drawImage(img, -w / 2, -h / 2);
+      return new Promise(function (resolve) {
+        c.toBlob(function (b) { resolve(b || blob); }, 'image/jpeg', 0.95);
+      });
+    }).catch(function () { return blob; });
+  }
+
   window.KugooScan = {
     enhance: enhance,
+    rotate: rotate,
     ocrPrepClassic: ocrPrepClassic,
     thumbnail: thumbnail,
     ocrPrep: ocrPrep,

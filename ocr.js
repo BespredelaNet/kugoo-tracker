@@ -138,127 +138,51 @@
 
   /* телефон */
   function findPhone(text) {
-    var re = /(?:\+7|8|7)?[\s\-\(]?(\d{3})[\s\-\)]{0,2}(\d{3})[\s\-]?(\d{2})[\s\-]?(\d{2})\b/g;
+    /* Телефон в накладной: «8-916-609-60-97», «+7 (999) 123-45-67»,
+       «8 964 635 88 97», «7-927-38-44-671», иногда с переносом строки.
+       Сначала ищем рядом с подписью «тел.», потом — строго 10 цифр
+       после префикса 7/8. Так номера домов и суммы не склеиваются
+       в «телефон». Неполный номер (8-916-609-60-) лучше не показывать,
+       чем показать чужой. */
+    function norm(d) {
+      d = String(d || '').replace(/\D/g, '');
+      if (d.length === 11 && /^[78]/.test(d)) return '+7' + d.slice(1);
+      if (d.length === 10) return '+7' + d;
+      return '';
+    }
+
+    /* 1. рядом с «тел./телефон/моб.» */
+    var lm = text.match(/(?:тел|телефон|моб|сот)\.?\s*[:.]?\s*([^\n]{0,45})/i);
+    if (lm) {
+      var seg = lm[1];
+      var m1 = seg.match(/(?:\+7|8|7)[\s\-\(]*((?:\d[\s\-\(\)]{0,2}){10})(?!\d)/);
+      if (m1) { var r1 = norm('7' + m1[1]); if (r1) return r1; }
+      var m1b = seg.match(/((?:\+7|8)\d{10})(?!\d)/);
+      if (m1b) { var r1b = norm(m1b[1]); if (r1b) return r1b; }
+      var m1c = seg.match(/((?:\+7|8)[\d\s\-\(\)]{9,18}\d)/);
+      if (m1c) { var r1c = norm(m1c[1]); if (r1c) return r1c; }
+    }
+
+    /* 2. по всему тексту: префикс 7/8 и ровно 10 цифр */
+    var re = /(?:^|[\s(])(?:\+7|8|7)[\s\-\(]*((?:\d[\s\-\(\)]{0,2}){10})(?!\d)/g;
     var m, best = '';
     while ((m = re.exec(text))) {
-      var d = m[1] + m[2] + m[3] + m[4];
-      if (d.length === 10) best = '+7' + d;
+      var r2 = norm('7' + m[1]);
+      if (r2) best = r2;
     }
     if (best) return best;
-    /* «7-927-38-44-671» — тройками и двойками, общий экстрактор знает */
-    if (window.KugooAddr && window.KugooAddr.extractPhone) {
-      var ph = window.KugooAddr.extractPhone(text);
-      if (ph && ph.phone) return ph.phone;
+
+    /* 3. слитный номер: 89163610039 / +79163610039 */
+    var solid = /(?:^|[\s(])((?:\+7|8)\d{10})(?!\d)/g;
+    while ((m = solid.exec(text))) {
+      var r3 = norm(m[1]);
+      if (r3) best = r3;
     }
-    var m2 = text.match(/(?:\+7|8)[\s\-]?\(?(\d{3})\)?[\s\-]?(\d{3})[\s\-]?(\d{2})[\s\-]?(\d{2})/);
-    if (m2) return '+7' + m2[1] + m2[2] + m2[3] + m2[4];
-    return '';
+    return best;
   }
 
-  /* сумма */
-  function parseAmountStr(s) {
-    var clean = String(s).replace(/[^\d.,]/g, '');
-    if (!clean) return 0;
-    /* 1 234,56 → 1234.56 ; 1234.56 → 1234.56 ; 1.234,56 (европ.) */
-    var lastComma = clean.lastIndexOf(',');
-    var lastDot = clean.lastIndexOf('.');
-    if (lastComma > lastDot) {
-      clean = clean.replace(/\./g, '').replace(',', '.');
-    } else if (lastDot > lastComma) {
-      clean = clean.replace(/,/g, '');
-    } else {
-      clean = clean.replace(/[.,]/g, '');
-    }
-    var v = parseFloat(clean);
-    return isFinite(v) ? v : 0;
-  }
-
-  function findAmount(text) {
-    var lines = text.split('\n');
-    var keys = [
-      /(?:итого|всего|к\s+оплате|сумма|стоимость|на\s+сумму)\s*[:.]?\s*([\d\s.,]{3,})/i
-    ];
-    var candidates = [];
-    for (var i = 0; i < lines.length; i++) {
-      for (var k = 0; k < keys.length; k++) {
-        var m = lines[i].match(keys[k]);
-        if (m) {
-          var v = parseAmountStr(m[1]);
-          if (v > 0) candidates.push(v);
-        }
-      }
-    }
-    if (candidates.length) return Math.round(Math.max.apply(null, candidates));
-
-    /* все «денежные» числа с ₽ или руб. */
-    var money = [];
-    var re = /([\d][\d\s.,]{2,})\s*(?:₽|руб\.?|р\.|rub)/gi;
-    var mm;
-    while ((mm = re.exec(text))) {
-      var val = parseAmountStr(mm[1]);
-      if (val >= 10) money.push(val);
-    }
-    if (money.length) return Math.round(Math.max.apply(null, money));
-    return 0;
-  }
-
-  /* адрес */
+  /* признаки адреса в строке: улица/дом/квартира/город */
   var ADDR_HINT = /(ул\.|улиц|просп|пр-т|пер\.|переул|шоссе|ш\.|наб\.|набереж|бульвар|б-р|проезд|пл\.|площад|мкр|микрорайон|д\.\s*\d|дом\s*\d|кв\.|квартир|офис|корп\.|корпус|стр\.|строен|г\.\s*[А-ЯЁ]|город|пос\.|посёлок|дер\.|деревн|обл\.|област|р-н|район)/i;
-
-  /* признаки того, что кусок текста — имя, а не адрес */
-  function looksLikeName(s) {
-    var t = String(s || '').trim();
-    if (!t || t.length < 2 || t.length > 60) return false;
-    if (/\d/.test(t)) return false;
-    if (ADDR_HINT.test(t)) return false;
-    if (/^(?:ип|ооо|ао|зао|пао|склад|основной)\b/i.test(t)) return false;
-    var words = t.split(/\s+/).filter(Boolean);
-    return words.length >= 1 && words.length <= 4;
-  }
-
-  /* начало адреса — с цифры дома или с улицы */
-  var STREET_START = /^(?:\d|ул\.|улица|просп|пр-т|проспект|пер\.|переулок|шоссе|ш\.|наб\.|набережн|бульвар|б-р|проезд|пл\.|площад|мкр|микрорайон|д\.|дом|кв\.|квартир|г\.|город)/i;
-
-  /* похоже ли на адрес: есть улица/дом или хотя бы номер дома */
-  function looksLikeAddress(s) {
-    var t = String(s || '').trim();
-    if (t.length < 5) return false;
-    if (ADDR_HINT.test(t)) return true;
-    /* без ключевых слов: «Москва, Арбат 12» — принимаем, если есть цифра и запятая */
-    return /\d/.test(t) && /,/.test(t);
-  }
-
-  /* чистим адрес от имени, телефона, этажа и прочего мусора */
-  function cleanAddrText(raw) {
-    var s = String(raw || '').trim();
-
-    /* «Покупатель: Сабина, 1 Красногвардейский проезд…» → отбрасываем имя.
-       Но «Москва, Тверская улица, 8» — оставляем: после запятой не адресный старт. */
-    var comma = s.indexOf(',');
-    if (comma > 0) {
-      var head = s.slice(0, comma).trim();
-      var tail = s.slice(comma + 1).trim();
-      if (looksLikeName(head) && STREET_START.test(tail)) s = tail;
-    }
-
-    /* убираем подписи в начале */
-    s = s.replace(/^(?:адрес(?:\s+доставки)?|доставка|куда|пункт\s+назначения|получатель|покупатель)\s*[:.\-]\s*/i, '');
-
-    /* убираем телефон в любом виде */
-    s = s.replace(/(?:^|[\s,;])(?:тел\.?|телефон|моб\.?|сот\.?)\s*[:.]?\s*\+?[\d\s()\-]{6,}/gi, ' ');
-    s = s.replace(/\+?\d[\d\s()\-]{9,}/g, ' ');
-
-    /* убираем этаж, домофон, подъезд */
-    s = s.replace(/(?:^|[\s,;])(?:этаж|эт\.|домофон|подъезд|под\.)\s*[\dА-Яа-я]+/gi, ' ');
-
-    /* убираем хвостовые точки и запятые, лишние пробелы */
-    s = s.replace(/[\s,;.]+$/g, '')
-         .replace(/\s*[,;]\s*/g, ', ')
-         .replace(/\s{2,}/g, ' ')
-         .trim();
-
-    return s;
-  }
 
   /* адрес: берём строку с подписью целиком и отдаём общему разборщику.
      Он оставляет ВЕСЬ адрес (город, улица, дом, корпус, строение,
@@ -271,25 +195,55 @@
       return cleanAddrText(raw);
     }
 
+    /* строка, на которой заканчивается блок покупателя */
+    function stopLine(L) {
+      if (/^(?:склад|поставщик|поку[пл]а|получател|№\s*п|наименование|итого|всего\s+наимен|отпустил|получил|прописью|расходная|сч[её]т|телефон\s*:)/i.test(L)) return true;
+      if (/(?:^|\s)(?:склад|поставщик|итого|всего\s+наимен|отпустил|получил|расходная)\s*[:.]/i.test(L)) return true;
+      if (/^[\d\s|.,;:()\-+]+$/.test(L) && L.length < 30) return true;
+      return false;
+    }
+
+    /* перенос адреса на следующую строку: «…Ориентир» / «для поиска…» */
+    function looksCont(raw, L) {
+      if (!L || L.length < 2) return false;
+      /* перенос телефона: «…тел. 8-916-609-60-\n97» */
+      var rt = raw.trim();
+      if (/^\d{2,4}$/.test(L) && /(?:[-–—]|(?:^|[\s])тел\.?)$/i.test(rt)) return true;
+      if (stopLine(L)) return false;
+      if (/(подъезд|пдзд|пдъзд|этаж|эт\.|квартир|кв(?![а-яёa-z])|домофон|корпус|корп|строен|ориентир|вход|калитк|здание|общежит|магазин|позвон|встрет|тел\.?|телефон|для поиска|лифт|код)/i.test(L)) return true;
+      if (/[(\-–—,]$/.test(raw.trim()) && L.length < 120) return true;
+      if (/^[а-яёa-z(«"]/i.test(L) && /(?:ориентир|для|как|или|вход|код|тел\.?|этаж|квартир|подъезд|домофон|лифт)$/i.test(raw.trim())) return true;
+      return false;
+    }
+
     var lines = text.split('\n');
     var found = [];
-    var addrKeys = /(?:адрес(?:\s+доставки)?|куда|пункт\s+назначения|покупатель|получатель|клиент)\s*[:.\-]?\s*(.+)$/i;
+    var addrKeys = /(?:адрес(?:\s+доставки)?|куда|пункт\s+назначения|поку[пл]а?т?е?л[а-яё]*|покулател[а-яё]*|пожупател[а-яё]*|погупател[а-яё]*|получател[а-яё]*|клиент[а-яё]*)\s*[:.\-]?\s*(.+)$/i;
 
     for (var i = 0; i < lines.length; i++) {
       var m = lines[i].match(addrKeys);
       if (m && m[1] && m[1].length > 6) {
-        var cleaned = viaShared(m[1]);
+        var raw = m[1];
+        /* адрес часто переносится на 2–3 строки — склеиваем продолжение */
+        for (var j = i + 1; j < lines.length && j <= i + 3; j++) {
+          var L = lines[j].trim().replace(/^[:;,.|\-–—]+\s*/, '');
+          if (!L) continue;
+          if (looksCont(raw, L)) { raw += ' ' + L; continue; }
+          if (stopLine(L)) break;
+          break;
+        }
+        var cleaned = viaShared(raw);
         if (cleaned && cleaned.length > 5) found.push(cleaned);
       }
     }
 
     if (!found.length) {
-      for (var j = 0; j < lines.length; j++) {
-        var L = lines[j];
-        if (L.length < 8) continue;
-        if (/накладн|заказ|итого|сумма|подпис|печат|поставщик|склад/i.test(L)) continue;
-        if (!ADDR_HINT.test(L) || !/\d/.test(L)) continue;
-        var c2 = viaShared(L);
+      for (var j2 = 0; j2 < lines.length; j2++) {
+        var L2 = lines[j2];
+        if (L2.length < 8) continue;
+        if (/накладн|заказ|итого|сумма|подпис|печат|поставщик|склад|поку[пл]а/i.test(L2)) continue;
+        if (!ADDR_HINT.test(L2) || !/\d/.test(L2)) continue;
+        var c2 = viaShared(L2);
         if (c2 && c2.length > 6) found.push(c2);
         if (found.length >= 2) break;
       }
@@ -319,11 +273,13 @@
       });
     });
 
-    return out.join(', ')
+    var res = out.join(', ')
       .replace(/\s*[,;]\s*/g, ', ')
       .replace(/\s{2,}/g, ' ')
-      .replace(/[\s,;.]+$/g, '')
-      .slice(0, 400);
+      .replace(/[\s,;.]+$/g, '');
+    /* единая чистка: OCR-путаницы, мусорные куски, повторы */
+    if (A && A.tidyAddress) res = A.tidyAddress(res);
+    return res.slice(0, 400);
   }
 
   /* имя получателя / заказчика */
@@ -331,8 +287,9 @@
     var lines = text.split('\n');
     var A = window.KugooAddr;
 
-    /* «Покупатель: Сабина, 1 Красногвардейский…» — берём только имя */
-    var keys = /(?:получател[а-яё]*|заказчик[а-яё]*|клиент[а-яё]*|покупател[а-яё]*|ф\.?\s*и\.?\s*о\.?)\s*[:.\-]?\s*(.+)$/i;
+    /* «Покупатель: Сабина, 1 Красногвардейский…» — берём только имя.
+       «Покулатель», «Пожупатель» — типичные ошибки OCR. */
+    var keys = /(?:получател[а-яё]*|заказчик[а-яё]*|клиент[а-яё]*|поку[пл]а?т?е?л[а-яё]*|покулател[а-яё]*|пожупател[а-яё]*|погупател[а-яё]*|ф\.?\s*и\.?\s*о\.?)\s*[:.\-]?\s*(.+)$/i;
 
     for (var i = 0; i < lines.length; i++) {
       var m = lines[i].match(keys);
@@ -341,8 +298,6 @@
       /* общий разбор: имя, адрес и телефон по отдельности */
       if (A && A.splitBuyer) {
         var sp = A.splitBuyer(m[1]);
-        /* «Веерная 22 корпус 2» иногда читается как имя «Веерная рпус» —
-           слово, похожее на улицу, именем не берём */
         if (sp.name && sp.name.length >= 2) {
           var w0 = sp.name.split(/\s+/)[0];
           if (!(A.looksLikeStreetWord && A.looksLikeStreetWord(w0))) return sp.name;
@@ -354,7 +309,7 @@
       /* имя заканчивается на первой запятой или на слове «тел» */
       val = val.split(',')[0];
       val = val.replace(/\s+(?:тел|телефон|моб)\.?.*$/i, '');
-      val = val.replace(/[|:;«»"'`]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+      val = val.replace(/[|:;«»"'\`]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
 
       /* «Покупатель: ИП Винокурова Е. С.» — это поставщик, не берём */
       if (/^(?:ип|ооо|ао|зао|пао)(?![а-яёa-z])/i.test(val)) continue;
@@ -384,15 +339,49 @@
   function findDelivery(text, rate) {
     rate = Math.round(rate) || 700;
 
-    /* 1. строка «Доставка 700,00 1 700,00» — берём цену сразу после слова.
-       В таблице порядок: Наименование | Цена | Кол-во | Сумма,
-       поэтому первое число после «Доставка» — это цена доставки. */
-    var mDel = text.match(/доставка[^\d\n]{0,24}([\d][\d\s]{0,8}(?:[.,]\d{1,2})?)/i);
-    var delivered = 0;
-    if (mDel) {
-      var dv = parseMoney(mDel[1]);
-      /* копейки сохраняем: в накладной бывает 700,00 или 1 834,09 */
-      if (dv > 0) delivered = round2(dv);
+    function moneyTokens(line) {
+      var out = [];
+      /* разбиваем по пробелам: «700,00 1 700,00» → [700, 700],
+         количество «1» без копеек не склеивается с суммой в «1 700,00» */
+      var parts = line.replace(/[^\d.,\s]/g, ' ').trim().split(/\s+/);
+      parts.forEach(function (t) {
+        if (!/[.,]\d{1,2}$/.test(t)) return;
+        var v = parseMoney(t);
+        if (v > 0) out.push(round2(v));
+      });
+      return out;
+    }
+
+    /* 1. Строка «Доставка … Цена Кол-во Сумма». Берём именно СУММУ
+       (последнее число в строке), а не цену и не «Итого».
+       Пример: «Доставка 800,00 1 800,00» → 800.00. */
+    var lines = text.split('\n');
+    var delivered = 0, deliveryFound = false;
+    var deliveryRe = /(?:доставк|доствв|доетавк|достав|дос\s*тав)/i;
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (!deliveryRe.test(line)) continue;
+
+      /* цена + количество + сумма на одной строке */
+      var m3 = line.match(/доставк[а-яё]*[^\d\n]{0,30}?(\d[\d\s]{0,9}[.,]\d{1,2})[^\d\n]{0,12}?(\d+(?:[.,]\d+)?)\s*(?:шт\.?)?\s+(\d[\d\s]{0,9}[.,]\d{1,2})/i);
+      if (m3) {
+        var v3 = round2(parseMoney(m3[3]));
+        if (v3 > 0) { delivered = v3; deliveryFound = true; break; }
+      }
+
+      /* на строке только одно число (сумма) */
+      var toks = moneyTokens(line);
+      if (toks.length) { delivered = toks[toks.length - 1]; deliveryFound = true; break; }
+
+      /* сумма уехала на следующую строку */
+      if (i + 1 < lines.length) {
+        var nxt = lines[i + 1];
+        if (!/итого|всего|наимен|склад|отпустил|получил|поставщик|покупател/i.test(nxt)) {
+          var tn = moneyTokens(nxt);
+          if (tn.length) { delivered = tn[tn.length - 1]; deliveryFound = true; break; }
+        }
+      }
     }
 
     /* 2. «Итого 6100,00» / «на сумму 6100,00» / «к оплате» */
@@ -413,17 +402,17 @@
 
     /* 3. суммы с «₽» или «руб.» — самый крупный как итог */
     if (!total) {
-      var money = [];
-      var re = /([\d][\d\s]{0,9}(?:[.,]\d{1,2})?)\s*(?:₽|руб\.?|р\.|rub)/gi;
+      var moneyVals = [];
+      var reM = /([\d][\d\s]{0,9}(?:[.,]\d{1,2})?)\s*(?:₽|руб\.?|р\.|rub)/gi;
       var mm;
-      while ((mm = re.exec(text))) {
-        var v = parseMoney(mm[1]);
-        if (v >= 10) money.push(round2(v));
+      while ((mm = reM.exec(text))) {
+        var vm = parseMoney(mm[1]);
+        if (vm >= 10) moneyVals.push(round2(vm));
       }
-      if (money.length) total = Math.max.apply(null, money);
+      if (moneyVals.length) total = Math.max.apply(null, moneyVals);
     }
 
-    /* доставка: из накладной, иначе ставка из настроек */
+    /* доставка: из строки накладной, иначе ставка из настроек */
     var amount = delivered || rate;
 
     /* сколько доставок и сколько чаевых */
@@ -432,7 +421,9 @@
 
     return {
       amount: amount,
-      total: total || amount,
+      total: total,
+      totalFound: !!total,
+      deliveryFound: deliveryFound,
       deliveries: deliveries,
       tips: tips,
       base: deliveries * rate,
@@ -478,15 +469,195 @@
       date: findDate(norm),
       phone: findPhone(norm),
       address: findAddress(norm),
-      /* total — «итого» из накладной (товары + доставка) */
+      /* total — «итого» из накладной (товары + доставка); 0, если не нашли */
       total: del.total,
+      totalFound: del.totalFound,
       amount: del.amount,
+      deliveryFound: del.deliveryFound,
       deliveries: del.deliveries,
       tips: del.tips,
       base: del.base,
       amountExact: del.exact,
       customer: findCustomer(norm),
       text: norm
+    };
+  }
+
+  /* ============================================================
+     Сводка нескольких проходов OCR.
+     Один проход лучше читает имя, другой — адрес, третий — таблицу.
+     Собираем поля по лучшим кандидатам, а не выбираем один текст целиком.
+     ============================================================ */
+  function mergeCandidates(cands, rate) {
+    rate = Math.round(rate) || 700;
+    var A = window.KugooAddr;
+    var arr = [];
+    (cands || []).forEach(function (c) {
+      if (!c) return;
+      var p = c.parsed || c;
+      if (!p || typeof p !== 'object') return;
+      arr.push({ p: p, text: String(c.text || p.text || '') });
+    });
+    if (!arr.length) return parse('', rate);
+
+    function addressQuality(a) {
+      if (!a) return -100;
+      var q = Math.min(a.length, 120) * 0.22;
+      if (/(?:ул\.|улиц|шоссе|проспект|пр-т|переулок|проезд|набереж|бульвар|аллея|тракт|площад|\d(?:-?й|ая|ое)\s+[А-Яа-яЁё])/i.test(a)) q += 10;
+      if (/\d/.test(a)) q += 4;
+      if (/(?:подъезд|пдзд|пдъзд)/i.test(a)) q += 2;
+      if (/(?:этаж|эт\.)/i.test(a)) q += 1;
+      if (/(?:квартир|кв\.?\s*\d)/i.test(a)) q += 1;
+      if (/(?:корпус|корп\.?\s*\d)/i.test(a)) q += 3;
+      if (/\dк\d/i.test(a)) q += 6;      // «40к2» — корпус, ценный признак
+      if (/(?:дом|д\.?\s*\d)/i.test(a)) q += 1;
+      if (/(?:домофон|ориентир|вход|калитк|общежит)/i.test(a)) q += 1;
+      q -= (a.match(/[|_`‘’!@#$%^&*~?=+\\]/g) || []).length * 5;
+      q -= (a.match(/\s{2,}/g) || []).length * 2;
+      /* мусор от OCR: «о о И Е и», «пеших» после скобки, одинокие буквы */
+      var singles = (a.match(/(?:^|[\s,.])([А-Яа-яЁёA-Za-z])(?=[\s,.]|$)/g) || []).length;
+      q -= Math.max(0, singles - 1) * 2.5;
+      if (/\)\s*,\s*[а-яёa-z]{2,}\s*$/i.test(a)) q -= 6;
+      if (/^[а-яёa-z]/.test(a)) q -= 5;
+      if (/^(?:поку|покупа|покула|пожупа)/i.test(a)) q -= 10;
+      if (/(?:склад|итого|всего|наимен|отпустил|получил|расходная)/i.test(a)) q -= 10;
+      if (/[А-Яа-я]{22,}/.test(a)) q -= 2;
+      return q;
+    }
+
+    function nameQuality(n) {
+      if (!n) return -100;
+      if (/\d/.test(n)) return -100;
+      if (/(?:ул\.|улиц|шоссе|проспект|переулок|проезд|дом|квартир|подъезд|этаж)/i.test(n)) return -100;
+      var q = 0;
+      var words = n.split(/\s+/).filter(Boolean);
+      if (words.length < 1 || words.length > 4) return -100;
+      if (/^[А-ЯЁ]/.test(n)) q += 4; else q -= 2;
+      if (words.length >= 2 && words.length <= 3) q += 3;
+      if (n.length >= 2 && n.length <= 45) q += 2;
+      if (words.some(function (w) { return /(?:поку|ян|ь|ъ)$/i.test(w) && w.length < 2; })) q -= 5;
+      return q;
+    }
+
+    function baseScore(p) {
+      var sc = 0;
+      if (p.number && /^\d{5,8}$/.test(p.number)) sc += 4;
+      else if (p.number && /^\d{4}$/.test(p.number)) sc += 2;
+      else if (p.number) sc += 1;
+      if (p.date) sc += 2;
+      if (p.total > 0) sc += 3;
+      if (p.deliveryFound && p.amount > 0) sc += 3;
+      if (p.phone) sc += 2;
+      if (p.customer && nameQuality(p.customer) > 0) sc += 3;
+      if (p.address) sc += Math.max(0, addressQuality(p.address) / 3);
+      return sc;
+    }
+
+    arr.forEach(function (x) { x.score = baseScore(x.p); });
+    arr.sort(function (a, b) { return b.score - a.score; });
+
+    /* --- итого: самое частое значение среди проходов --- */
+    var tFreq = {}, tBest = 0, tBestCount = 0;
+    arr.forEach(function (x) {
+      if (!(x.p.total > 0)) return;
+      var k = Math.round(x.p.total * 100);
+      tFreq[k] = (tFreq[k] || 0) + 1;
+    });
+    Object.keys(tFreq).forEach(function (k) {
+      if (tFreq[k] > tBestCount || (tFreq[k] === tBestCount && +k > tBest)) {
+        tBestCount = tFreq[k]; tBest = +k;
+      }
+    });
+    var total = tBest / 100;
+
+    /* --- доставка: только из строки «Доставка», разумные значения --- */
+    var dCand = [];
+    arr.forEach(function (x) {
+      var p = x.p;
+      if (!p.deliveryFound || !(p.amount > 0)) return;
+      if (p.amount < rate * 0.4) return;              // 70 вместо 700 — обрыв OCR
+      /* одна доставка обычно 0.4–2.5 ставки; 2600/15 562 — это позиции/итог */
+      if (p.amount > rate * 2.5) return;
+      if (total > rate * 1.5 && p.amount >= total - 0.01) return; // доставка = итог при товарах — ошибка OCR
+      if (total > 0 && p.amount > total + 0.01) return;
+      dCand.push({ v: round2(p.amount), score: x.score });
+    });
+    var amount = 0;
+    if (dCand.length) {
+      var dFreq = {};
+      dCand.forEach(function (d) { var k = Math.round(d.v * 100); dFreq[k] = (dFreq[k] || 0) + 1; });
+      var dB = 0, dBC = 0, dBS = -1;
+      Object.keys(dFreq).forEach(function (k) {
+        var sc = dFreq[k] * 10 + (dCand.filter(function (d) { return Math.round(d.v * 100) === +k; }).reduce(function (a, d) { return Math.max(a, d.score); }, 0));
+        if (dFreq[k] > dBC || (dFreq[k] === dBC && sc > dBS)) { dBC = dFreq[k]; dBS = sc; dB = +k; }
+      });
+      amount = dB / 100;
+    }
+    var deliveryFound = amount > 0;
+    if (!amount) amount = rate;
+
+    /* --- номер: 5–8 цифр надёжнее короткого огрызка --- */
+    var nums = arr.map(function (x) { return x.p.number; }).filter(Boolean);
+    var number = '';
+    var five = nums.filter(function (x) { return /^\d{5,8}$/.test(x); });
+    if (five.length) number = five[0];
+    if (!number) {
+      var four = nums.filter(function (x) { return /^\d{4}$/.test(x); });
+      if (four.length) number = four[0];
+    }
+    if (!number) number = nums[0] || '';
+
+    /* --- дата --- */
+    var dates = arr.map(function (x) { return x.p.date; }).filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d || ''); });
+    var date = dates[0] || '';
+
+    /* --- телефон --- */
+    var phones = arr.map(function (x) { return x.p.phone; }).filter(function (p) { return p && p.replace(/\D/g, '').length >= 10; });
+    var phone = phones[0] || '';
+
+    /* --- заказчик --- */
+    var bestName = '', bestNameQ = -1e9;
+    arr.forEach(function (x) {
+      if (!x.p.customer) return;
+      var nm = A && A.cleanPersonName ? A.cleanPersonName(x.p.customer) : String(x.p.customer);
+      var q = nameQuality(nm);
+      if (q > bestNameQ || (q === bestNameQ && nm.length > bestName.length)) { bestNameQ = q; bestName = nm; }
+    });
+    if (bestName && /^[а-яё]/.test(bestName)) bestName = bestName.charAt(0).toUpperCase() + bestName.slice(1);
+    /* имя «ян» строчными — всё равно имя; отбрасываем только явный мусор */
+    if (bestNameQ < -50) bestName = '';
+
+    /* --- адрес: самый полный и чистый --- */
+    var bestAddr = '', bestAddrQ = -1e9, bestAddrLen = 0;
+    arr.forEach(function (x) {
+      if (!x.p.address) return;
+      var ad = A && A.cleanAddress ? A.cleanAddress(x.p.address) : String(x.p.address);
+      if (!ad || ad.length < 5) return;
+      var q = addressQuality(ad) + x.score * 1.5;
+      if (q > bestAddrQ || (q === bestAddrQ && ad.length > bestAddrLen)) {
+        bestAddrQ = q; bestAddr = ad; bestAddrLen = ad.length;
+      }
+    });
+
+    var deliveries = Math.max(1, Math.round(amount / rate));
+    var tips = Math.max(0, amount - deliveries * rate);
+
+    return {
+      number: number,
+      date: date,
+      phone: phone,
+      address: bestAddr,
+      customer: bestName,
+      total: total,
+      totalFound: total > 0,
+      amount: amount,
+      deliveryFound: deliveryFound,
+      deliveries: deliveries,
+      tips: tips,
+      base: deliveries * rate,
+      amountExact: tips === 0,
+      merged: true,
+      text: arr[0].text || ''
     };
   }
 
@@ -500,6 +671,7 @@
   window.KugooOcr = {
     recognize: recognize,
     parse: parse,
+    merge: mergeCandidates,
     terminate: terminate,
     get loaded() { return !!workerPromise; }
   };

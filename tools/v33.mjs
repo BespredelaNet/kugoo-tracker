@@ -99,7 +99,7 @@ check('в ссылке на карту нет квартиры',
   !/\d+\s*кв|кв\.?\s*\d|366/.test(decodeURIComponent(links.map)),
   decodeURIComponent(links.map).slice(0, 80));
 check('в ссылке на карту есть дом', /22с1/.test(decodeURIComponent(links.map)));
-check('маршрут на транспорте', /rtt=mt/.test(links.route), links.route.slice(0, 60));
+check('маршрут на машине', /rtt=auto/.test(links.route), links.route.slice(0, 60));
 check('в маршруте нет квартиры',
   !/\d+\s*кв|кв\.?\s*\d|366/.test(decodeURIComponent(links.route)),
   decodeURIComponent(links.route).slice(0, 90));

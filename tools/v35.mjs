@@ -154,7 +154,7 @@ const wp = decodeURIComponent(route.withPos);
 check('маршрут содержит мою точку', /rtext=55\.755800,37\.617300~/.test(wp), wp.slice(0, 90));
 check('маршрут содержит адрес назначения', /22с1/.test(wp), wp.slice(0, 110));
 check('две точки разделены ~', (wp.match(/~/g) || []).length === 1, wp.slice(0, 110));
-check('маршрут на транспорте', /rtt=mt/.test(route.withPos), route.withPos.slice(-20));
+check('маршрут на машине', /rtt=auto/.test(route.withPos), route.withPos.slice(-20));
 check('в маршруте нет квартиры', !/366/.test(wp), wp.slice(0, 110));
 check('другая точка подставляется', /rtext=55\.700000,37\.600000~/.test(decodeURIComponent(route.withPos2)));
 check('без координат — только адрес', /rtext=~/.test(decodeURIComponent(route.noPos)));

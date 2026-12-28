@@ -3594,3 +3594,67 @@ body.has-dock .toast.show{transform:translate(-50%,0)}
 .eo-amt{flex:none;font-weight:800;color:var(--green);white-space:nowrap;font-variant-numeric:tabular-nums}
 .ov-value.green{color:var(--green)}
 .ov-value.red{color:var(--red)}
+
+
+/* адрес в карточке заказа показываем полностью, без обрезки */
+.order-addr-line span{
+  display:block;
+  -webkit-line-clamp:unset;
+  -webkit-box-orient:initial;
+  overflow:visible;
+  text-overflow:clip;
+  white-space:normal;
+}
+
+/* ---------- маршрут дня: список остановок ---------- */
+.route-modal{max-width:560px}
+.route-mode{
+  display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap;
+}
+.route-mode button{
+  display:inline-flex;align-items:center;gap:6px;
+  height:36px;padding:0 12px;border-radius:10px;
+  border:1px solid var(--line);background:var(--panel-2);color:var(--mu);
+  font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;
+  transition:background .14s,border-color .14s,color .14s;
+}
+.route-mode button .ic{width:15px;height:15px}
+.route-mode button.on{
+  color:var(--accent);border-color:var(--accent-line);background:var(--accent-soft);
+}
+.route-stops{
+  display:flex;flex-direction:column;gap:7px;
+  max-height:min(52vh,420px);overflow:auto;margin:0 0 10px;
+  padding-right:2px;
+}
+.route-stop{
+  border:1px solid var(--line);border-radius:12px;background:var(--panel-2);
+  padding:9px 10px;min-width:0;
+}
+.rs-top{display:flex;align-items:flex-start;gap:9px;min-width:0}
+.rs-num{
+  flex:none;width:26px;height:26px;border-radius:9px;
+  display:grid;place-items:center;font-size:12px;font-weight:800;
+  background:var(--accent-soft);color:var(--accent);
+}
+.rs-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.rs-main b{font-size:12.5px;color:var(--tx);line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-main span{font-size:11px;color:var(--fa);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-move{display:flex;flex-direction:column;gap:4px;flex:none}
+.rs-move button{
+  width:28px;height:26px;border-radius:8px;border:1px solid var(--line);
+  background:var(--panel);color:var(--mu);display:grid;place-items:center;cursor:pointer;
+}
+.rs-move button .ic{width:13px;height:13px}
+.rs-move button:active{transform:scale(.95)}
+.rs-addr{
+  display:flex;align-items:flex-start;gap:6px;margin-top:7px;
+  font-size:12px;line-height:1.4;color:var(--tx-2);word-break:break-word;
+}
+.rs-addr .ic{width:13px;height:13px;flex:none;margin-top:2px;color:var(--fa)}
+.rs-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.route-modal .modal-actions{flex-wrap:wrap}
+@media (max-width:420px){
+  .route-modal .modal-actions .btn{flex:1 1 auto}
+  .route-stops{max-height:48vh}
+}

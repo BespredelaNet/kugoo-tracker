@@ -53,7 +53,13 @@ await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 980, dev
 await send('Page.navigate', { url: URL_BASE });
 await sleep(1400);
 await ev(`localStorage.clear(); return 1;`);
-await send('Page.reload'); await sleep(1300);
+await send('Page.reload');
+/* ждём, пока приложение реально отрисует дашборд (под нагрузкой бывает >1.3 c) */
+for (let i = 0; i < 60; i++) {
+  const ready = await ev(`return !!(window.__kugoo && window.__kugoo.state && document.querySelector('.week-top'));`);
+  if (ready) break;
+  await sleep(250);
+}
 
 /* ---------- 1. карточка недели в пустом состоянии ---------- */
 const weekEmpty = await ev(`
@@ -129,7 +135,11 @@ await ev(`
   localStorage.setItem('kugoo.v2', JSON.stringify(s));
   location.reload(); return 1;
 `);
-await sleep(1500);
+for (let i = 0; i < 60; i++) {
+  const ready = await ev(`return !!(window.__kugoo && window.__kugoo.state && window.__kugoo.stats && window.__kugoo.state.entries.some(e => e.id === 'zero'));`);
+  if (ready) break;
+  await sleep(250);
+}
 const streakZero = await ev(`return window.__kugoo.stats().streak;`);
 check('серия обрывается на нулевой смене', streakZero === 0, String(streakZero));
 
@@ -139,7 +149,11 @@ await ev(`
   localStorage.setItem('kugoo.v2', JSON.stringify(s));
   location.reload(); return 1;
 `);
-await sleep(1500);
+for (let i = 0; i < 60; i++) {
+  const ready = await ev(`return !!(window.__kugoo && window.__kugoo.state && window.__kugoo.state.entries.length && !window.__kugoo.state.entries.some(e => e.id === 'zero'));`);
+  if (ready) break;
+  await sleep(250);
+}
 
 /* ---------- 4. журнал: фильтры ---------- */
 await ev(`document.querySelector('[data-view="journal"]').click(); return 1;`);

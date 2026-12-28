@@ -121,6 +121,8 @@
     autoClose: true,
     /* только локально: не ходим в интернет за метро и т.п. */
     localOnly: true,
+    /* вид маршрута в Яндекс.Картах: auto / pedestrian / bicycle */
+    routeMode: 'auto',
     entries: [],
     orders: [],
     /* снятия из копилки: { id, date, amount, note } — с label «Снято» */
@@ -254,6 +256,7 @@
         s.autoClose = s.autoClose !== false;
         /* локальный режим включён по умолчанию: из сети ничего не тянем */
         s.localOnly = s.localOnly !== false;
+        s.routeMode = ['auto', 'pedestrian', 'bicycle'].indexOf(s.routeMode) > -1 ? s.routeMode : 'auto';
 
         /* Миграция: раньше дедлайн по умолчанию был 20.10.2027.
            Если пользователь его не менял руками — переносим на 25.02.2027. */
@@ -1296,13 +1299,127 @@
   function batchScoreParsed(p) {
     if (!p) return 0;
     var sc = 0;
-    if (p.number) sc += 1;
+    if (p.number) sc += 2;
     if (p.date) sc += 1;
     if (num(p.total) > 0) sc += 2;
+    if (p.deliveryFound && num(p.amount) > 0) sc += 1;
     if (p.phone) sc += 1;
     if (p.customer) sc += 2;
     if (p.address && p.address.length > 5) sc += 3;
     return sc;
+  }
+
+  /* Оценка одного прохода OCR: чем больше полей и чем они надёжнее,
+     тем выше. Нужна только для ранней остановки и выбора текста. */
+  function invoiceOcrScore(p) {
+    if (!p) return 0;
+    var sc = 0;
+    if (p.number) sc += /^\d{4,8}$/.test(p.number) ? 2 : 1;
+    if (p.date) sc += 1;
+    if (num(p.total) > 0) sc += 3;
+    if (p.deliveryFound && num(p.amount) > 0) sc += 3;
+    if (p.phone) sc += 2;
+    var A = window.KugooAddr;
+    var nm = p.customer ? (A && A.cleanPersonName ? A.cleanPersonName(p.customer) : p.customer) : '';
+    if (nm) sc += 2;
+    if (p.address && p.address.length > 5 && /\d/.test(p.address) && /[А-Яа-яЁё]{3,}/.test(p.address)) sc += 3;
+    return sc;
+  }
+
+  /* ============================================================
+     РАСПОЗНАВАНИЕ НАКЛАДНОЙ В НЕСКОЛЬКО ПРОХОДОВ
+     Разные фото по-разному читаются после разной подготовки:
+       • классика (серое + контраст) — ровные сканы;
+       • адаптивный порог — фото с экрана/бликами;
+       • без подготовки — бледные и мятые листы;
+       • поворот 90/180/270 — снимки «боком» и вверх ногами.
+     Все результаты собираются в один: номер/адрес/имя/сумма берутся
+     из того прохода, где поле прочитано лучше всего.
+     ============================================================ */
+  function runInvoiceOcr(file, scanBlob, rate, onProgress) {
+    rate = Math.round(rate) || 700;
+    var prepC = (window.KugooScan && window.KugooScan.ocrPrepClassic) || null;
+    var prepA = (window.KugooScan && window.KugooScan.ocrPrep) || null;
+    var initial = [];
+    if (prepC && prepA) {
+      initial.push({ src: file, prep: prepC });       // ровный скан
+      initial.push({ src: file, prep: prepA });       // фото с экрана
+      initial.push({ src: scanBlob, prep: prepC });   // после «сканирования»
+      initial.push({ src: scanBlob, prep: null });    // бледный/мятый лист
+      initial.push({ src: file, prep: null });        // оригинал
+    } else {
+      initial.push({ src: file, prep: null });
+    }
+
+    var cands = [];
+    var stopped = false;
+
+    function notify(m, passIdx) {
+      if (!onProgress || !m) return;
+      if (m.status === 'loading tesseract core') onProgress('Загружаю OCR (один раз)…', 25);
+      else if (m.status === 'initializing tesseract') onProgress('Готовлю распознавание…', 30);
+      else if (m.status === 'loading language traineddata') onProgress('Загружаю русский язык…', 35);
+      else if (m.status === 'recognizing text') {
+        var pct = 40 + Math.round((m.progress || 0) * 45);
+        onProgress((passIdx ? 'Уточняю распознавание… ' : 'Распознаю текст… ') + pct + '%', pct);
+      }
+    }
+
+    function runList(list) {
+      var chain = Promise.resolve();
+      list.forEach(function (pass, idx) {
+        chain = chain.then(function () {
+          if (stopped) return;
+          var ready;
+          if (pass.rotate && window.KugooScan && window.KugooScan.rotate) {
+            ready = window.KugooScan.rotate(pass.src, pass.rotate).then(function (b) {
+              return pass.prep ? pass.prep(b, 1400).catch(function () { return b; }) : b;
+            });
+          } else {
+            ready = pass.prep
+              ? pass.prep(pass.src, 1400).catch(function () { return pass.src; })
+              : Promise.resolve(pass.src);
+          }
+          return ready.then(function (img) {
+            return window.KugooOcr.recognize(img, function (m) { notify(m, idx); });
+          }).then(function (res) {
+            var parsed = window.KugooOcr.parse(res.text, rate);
+            var sc = invoiceOcrScore(parsed);
+            cands.push({ parsed: parsed, text: res.text, score: sc });
+            /* Останавливаемся, только когда прочитано всё важное:
+               если в накладной есть доставка, нужен проход, где найдена
+               её сумма; иначе легко получить 700 вместо 800/1000. */
+            var bigTotal = num(parsed.total) > rate * 1.5;
+            var goodAddr = parsed.address && parsed.address.length > 15 &&
+              /[А-Яа-яЁё]{3,}/.test(parsed.address) && /\d/.test(parsed.address);
+            var goodName = !!(parsed.customer && window.KugooAddr && window.KugooAddr.cleanPersonName && window.KugooAddr.cleanPersonName(parsed.customer));
+            if (sc >= 14 && goodAddr && goodName && (parsed.deliveryFound || !bigTotal)) stopped = true;
+          }).catch(function () { /* один проход не удался — пробуем следующий */ });
+        });
+      });
+      return chain;
+    }
+
+    return runList(initial).then(function () {
+      var bestScore = 0;
+      cands.forEach(function (c) { if (c.score > bestScore) bestScore = c.score; });
+      /* поворот: только если обычные проходы почти ничего не прочитали */
+      if (!stopped && bestScore < 8 && window.KugooScan && window.KugooScan.rotate) {
+        return runList([
+          { src: file, prep: null, rotate: 270 },
+          { src: file, prep: null, rotate: 90 },
+          { src: file, prep: null, rotate: 180 }
+        ]);
+      }
+    }).then(function () {
+      if (!cands.length) {
+        return { parsed: window.KugooOcr.parse('', rate), text: '', score: 0, passes: 0 };
+      }
+      var sorted = cands.slice().sort(function (a, b) { return b.score - a.score; });
+      var top = sorted[0];
+      var merged = window.KugooOcr.merge ? window.KugooOcr.merge(cands, rate) : top.parsed;
+      return { parsed: merged, text: merged.text || top.text, score: top.score, passes: cands.length };
+    });
   }
 
   /* номер из накладной: без хвостов вроде «, ДО 10:05» */
@@ -1340,42 +1457,6 @@
     return near ? near.metro : '';
   }
 
-  /* несколько проходов OCR: классический и адаптивный, берём лучший */
-  function batchRunOcr(file, blob, rate, onProgress) {
-    var prepC = (window.KugooScan && window.KugooScan.ocrPrepClassic) || null;
-    var prepA = (window.KugooScan && window.KugooScan.ocrPrep) || null;
-    var passes = [];
-    if (prepC && prepA) {
-      passes.push({ src: file, prep: prepC });
-      passes.push({ src: file, prep: prepA });
-      passes.push({ src: blob, prep: prepC });
-    } else {
-      passes.push({ src: file, prep: null });
-    }
-
-    function runPass(i, best) {
-      if (i >= passes.length) return Promise.resolve(best);
-      var pass = passes[i];
-      var ready = pass.prep
-        ? pass.prep(pass.src, 1400).catch(function () { return pass.src; })
-        : Promise.resolve(pass.src);
-      return ready.then(function (img) {
-        return window.KugooOcr.recognize(img, function (m) {
-          if (onProgress && m) onProgress(m);
-        });
-      }).then(function (res) {
-        var parsed = window.KugooOcr.parse(res.text, rate);
-        var sc = batchScoreParsed(parsed);
-        var next = (!best || sc > best.score)
-          ? { parsed: parsed, text: res.text, score: sc }
-          : best;
-        if (next.score >= 7) return next;
-        return runPass(i + 1, next);
-      });
-    }
-    return runPass(0, null);
-  }
-
   function batchReadInvoice(file, onProgress) {
     var useScan = state.scanPhotos !== false;
     var useOcr = state.autoOcr !== false;
@@ -1387,8 +1468,8 @@
       if (!useOcr || !window.KugooOcr) {
         return { blob: blob, scan: scan, text: '', parsed: null };
       }
-      return batchRunOcr(file, blob, num(state.rate) || 700, onProgress).then(function (best) {
-        return { blob: blob, scan: scan, text: best ? best.text : '', parsed: best ? best.parsed : null };
+      return runInvoiceOcr(file, blob, num(state.rate) || 700, onProgress).then(function (r) {
+        return { blob: blob, scan: scan, text: r.text || '', parsed: r.parsed || null };
       });
     });
   }
@@ -1481,12 +1562,8 @@
 
   function batchProcessOne(file, idx, total) {
     batchSetProgress(idx, total, file.name || ('фото ' + (idx + 1)), 0);
-    return batchReadInvoice(file, function (m) {
-      if (m && m.status === 'recognizing text') {
-        batchSetProgress(idx, total, 'Распознаю: ' + (file.name || 'фото'), Math.round((m.progress || 0) * 100));
-      } else if (m && m.status === 'loading language traineddata') {
-        batchSetProgress(idx, total, 'Загружаю русский язык OCR…', 0);
-      }
+    return batchReadInvoice(file, function (label, pct) {
+      batchSetProgress(idx, total, label, pct || 0);
     }).then(function (r) {
       var parsed = r.parsed || {};
       var fromAddr = splitBuyer(parsed.address || '');
@@ -1495,7 +1572,13 @@
       var phoneVal = parsed.phone || fromAddr.phone;
       var invoiceTotal = num(parsed.total) || 0;
       var rate = Math.round(num(state.rate) || 700);
-      var deliveryAmount = num(parsed.amount) > 0 ? num(parsed.amount) : rate;
+      var deliveryRaw = num(parsed.amount);
+      /* доставка — только разумная сумма из строки «Доставка»;
+         70 вместо 700, огромная сумма или итог вместо доставки — ошибка OCR */
+      var deliveryAmount = (deliveryRaw > 0 && deliveryRaw >= rate * 0.4 &&
+        deliveryRaw <= rate * 2.5 &&
+        !(invoiceTotal > rate * 1.5 && deliveryRaw >= invoiceTotal - 0.01) &&
+        (!invoiceTotal || deliveryRaw <= invoiceTotal + 0.01)) ? deliveryRaw : rate;
       var number = batchCleanNumber(parsed.number);
       var date = parsed.date || iso(today());
 
@@ -2724,6 +2807,7 @@
       if (ui.orderFilter === 'active' && o.status === 'done') return false;
       if (ui.orderFilter === 'done' && o.status !== 'done') return false;
       if (ui.orderFilter === 'debt' && orderDebt(o) <= 0) return false;
+      if (ui.orderFilter === 'today' && shiftDayOf(o) !== iso(today())) return false;
       if (!q) return true;
       var hay = [o.customer, o.address, o.metro, o.phone, o.note, o.date, o.number].join(' ').toLowerCase();
       return hay.indexOf(q) > -1;
@@ -2735,49 +2819,71 @@
      Яндекс.Карты строят маршрут только когда точек ДВЕ и больше.
      Если своё местоположение неизвестно — стартом становится первый
      адрес, иначе ссылка «rtext=~адрес» открывает карту без маршрута. */
+  /* Активные заказы с адресом. Сегодняшние — первыми; порядок можно
+     поменять в окне «Маршрут дня» (ui.routeIds). */
   function dayRoutePoints() {
     var todayKey = iso(today());
     var active = state.orders.filter(function (o) {
       return o.status !== 'done' && o.address;
     });
 
-    /* сначала сегодняшние, потом остальные */
-    return active.sort(function (a, b) {
+    active.sort(function (a, b) {
       var at = shiftDayOf(a) === todayKey ? 0 : 1;
       var bt = shiftDayOf(b) === todayKey ? 0 : 1;
       if (at !== bt) return at - bt;
-      return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+      return (a.created || 0) - (b.created || 0) || (a.date < b.date ? -1 : 1);
     });
+
+    if (ui.routeIds && ui.routeIds.length) {
+      var ordered = [];
+      ui.routeIds.forEach(function (id) {
+        var o = active.filter(function (x) { return x.id === id; })[0];
+        if (o && ordered.indexOf(o) < 0) ordered.push(o);
+      });
+      active.forEach(function (o) { if (ordered.indexOf(o) < 0) ordered.push(o); });
+      return ordered;
+    }
+    return active;
   }
 
-  function dayRouteUrl(orders, pos) {
+  function routeStartPos() {
+    var p = readPos();
+    return p && isFinite(p.lat) && isFinite(p.lon) ? p : null;
+  }
+
+  /* Ссылка на маршрут в Яндекс.Картах.
+     rtt=auto — на машине/скутере (для курьера), pedestrian/bicycle — по выбору.
+     Без координат старт — первый адрес: Яндексу нужны минимум две точки,
+     поэтому для одного адреса открываем карточку места. */
+  function dayRouteUrl(orders, pos, mode) {
     var list = (orders || []).filter(function (o) { return o.address; });
     if (!list.length) return '';
 
-    var p = pos || readPos();
-    var from = p && isFinite(p.lat) && isFinite(p.lon)
-      ? p.lat.toFixed(6) + ',' + p.lon.toFixed(6)
-      : '';
+    var p = pos || routeStartPos();
+    var from = p ? p.lat.toFixed(6) + ',' + p.lon.toFixed(6) : '';
+    var m = mode || state.routeMode || 'auto';
+    if (['auto', 'pedestrian', 'bicycle'].indexOf(m) < 0) m = 'auto';
 
-    var addrs = list.map(function (o) { return encodeURIComponent(mapAddress(o.address)); });
+    /* Яндекс принимает до 10 точек; если старт — координаты, адресов 9 */
+    var maxAddr = from ? 9 : 10;
+    var slice = list.slice(0, maxAddr);
+    var addrs = slice.map(function (o) { return encodeURIComponent(mapAddress(o.address)); });
 
     var chain;
-    if (from) {
+    if (from && addrs.length) {
       chain = from + '~' + addrs.join('~');
     } else if (addrs.length >= 2) {
-      /* без геолокации стартуем с первого адреса — маршрут всё равно строится */
       chain = addrs.join('~');
     } else {
-      /* один адрес и нет геолокации: строить маршрут не из чего */
       return mapUrl(list[0].address);
     }
 
-    return 'https://yandex.ru/maps/?rtext=' + chain + '&rtt=mt&z=14';
+    return 'https://yandex.ru/maps/?rtext=' + chain + '&rtt=' + m + '&z=14';
   }
 
   function routeBarHTML() {
     var pts = dayRoutePoints();
-    if (pts.length < 2) return '';
+    if (!pts.length) return '';
 
     var sum = pts.reduce(function (a, o) { return a + num(o.amount); }, 0);
     return '<div class="route-bar">' +
@@ -2792,35 +2898,166 @@
     '</div>';
   }
 
-  /* строим маршрут дня. Важно: вкладку открываем синхронно по клику,
-     иначе Android/Chrome блокирует window.open после ответа геолокации.
-     Сразу показываем рабочую цепочку адресов; если GPS доступен — обновляем старт. */
+  function routeShortAddr(address) {
+    var A = window.KugooAddr;
+    return (A && A.addressForCopy) ? A.addressForCopy(address) : String(address || '').trim();
+  }
+
+  function openRouteInYandex() {
+    var pts = dayRoutePoints();
+    if (!pts.length) { toast('Нет активных заказов с адресом'); return; }
+    var url = dayRouteUrl(pts, null, state.routeMode || 'auto');
+    if (!url) { toast('Не получилось собрать маршрут'); return; }
+    closeModal();
+    var w = window.open(url, '_blank', 'noopener');
+    if (!w) window.location.href = url;
+  }
+
+  function moveRouteStop(id, dir) {
+    var ids = dayRoutePoints().map(function (o) { return o.id; });
+    var i = ids.indexOf(id);
+    var j = i + dir;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    var t = ids[i]; ids[i] = ids[j]; ids[j] = t;
+    ui.routeIds = ids;
+    renderRouteModal();
+  }
+
+  function renderRouteModal() {
+    var pts = dayRoutePoints();
+    if (!pts.length) { closeModal(); toast('Нет активных заказов с адресом'); return; }
+    var sum = pts.reduce(function (a, o) { return a + num(o.amount); }, 0);
+    var mode = ['auto', 'pedestrian', 'bicycle'].indexOf(state.routeMode) > -1 ? state.routeMode : 'auto';
+    var p = routeStartPos();
+    var limit = p ? 9 : 10;
+    var extra = pts.length - limit;
+
+    var stops = pts.map(function (o, i) {
+      var addr = String(o.address || '');
+      return '<div class="route-stop" data-rid="' + esc(o.id) + '">' +
+        '<div class="rs-top">' +
+          '<span class="rs-num">' + (i + 1) + '</span>' +
+          '<div class="rs-main">' +
+            '<b>' + (o.number ? '№ ' + esc(o.number) : 'без номера') + '</b>' +
+            '<span>' + esc(o.customer || 'Без имени') + ' · ' + money(o.amount) + '</span>' +
+          '</div>' +
+          '<div class="rs-move">' +
+            (i > 0 ? '<button type="button" data-route-up="' + esc(o.id) + '" aria-label="Выше" title="Выше">' + icon('chevron-up') + '</button>' : '') +
+            (i < pts.length - 1 ? '<button type="button" data-route-down="' + esc(o.id) + '" aria-label="Ниже" title="Ниже">' + icon('chevron-down') + '</button>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="rs-addr">' + icon('pin') + '<span>' + esc(addr) + '</span></div>' +
+        '<div class="rs-actions">' +
+          (o.phone ? '<a class="oa-btn call" href="tel:' + esc(telHref(o.phone)) + '">' + icon('phone') + 'Позвонить</a>' : '') +
+          '<a class="oa-btn" href="' + esc(mapUrl(o.address)) + '" target="_blank" rel="noopener">' + icon('pin') + 'Карта</a>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    modalRoot.innerHTML = '<div class="modal route-modal" role="dialog" aria-modal="true" aria-labelledby="rtTitle">' +
+      '<div class="modal-head">' +
+        '<div><h3 id="rtTitle">Маршрут дня</h3>' +
+        '<p>' + pts.length + ' ' + plural(pts.length, 'адрес', 'адреса', 'адресов') + ' · ' + money(sum) +
+          (p ? ' · старт от твоего местоположения' : ' · старт с первого адреса') + '</p></div>' +
+        '<button type="button" class="icon-btn" data-close aria-label="Закрыть">' + icon('x') + '</button>' +
+      '</div>' +
+
+      '<div class="route-mode">' +
+        '<button type="button" class="' + (mode === 'auto' ? 'on' : '') + '" data-rmode="auto">' + icon('car') + 'Авто</button>' +
+        '<button type="button" class="' + (mode === 'pedestrian' ? 'on' : '') + '" data-rmode="pedestrian">' + icon('walk') + 'Пешком</button>' +
+        '<button type="button" class="' + (mode === 'bicycle' ? 'on' : '') + '" data-rmode="bicycle">' + icon('bike') + 'Вело</button>' +
+      '</div>' +
+
+      '<div class="route-stops">' + stops + '</div>' +
+      (extra > 0
+        ? '<div class="set-note">' + icon('alert') + ' Яндекс.Карты принимают до ' + limit + ' точек. В маршрут попадут первые ' + limit + '; остальные ' + extra + ' можно отложить или убрать из списка.</div>'
+        : '') +
+      '<div class="modal-actions">' +
+        '<button type="button" class="btn primary" data-route-open>' + icon('map') +
+          (pts.length > 1 ? 'Открыть в Яндекс.Картах' : 'Открыть адрес на карте') + '</button>' +
+        '<button type="button" class="btn" data-route-copy>' + icon('copy') + 'Скопировать адреса</button>' +
+        '<button type="button" class="btn" data-route-share>' + icon('share') + 'Поделиться</button>' +
+        '<button type="button" class="btn ghost" data-close>Закрыть</button>' +
+      '</div>' +
+    '</div>';
+
+    modalRoot.classList.add('open');
+    document.body.style.overflow = 'hidden';
+
+    $$('[data-close]', modalRoot).forEach(function (b) { b.addEventListener('click', closeModal); });
+    $$('[data-route-up]', modalRoot).forEach(function (b) {
+      b.addEventListener('click', function () { moveRouteStop(b.getAttribute('data-route-up'), -1); });
+    });
+    $$('[data-route-down]', modalRoot).forEach(function (b) {
+      b.addEventListener('click', function () { moveRouteStop(b.getAttribute('data-route-down'), 1); });
+    });
+    $$('[data-rmode]', modalRoot).forEach(function (b) {
+      b.addEventListener('click', function () {
+        state.routeMode = b.getAttribute('data-rmode');
+        if (['auto', 'pedestrian', 'bicycle'].indexOf(state.routeMode) < 0) state.routeMode = 'auto';
+        save();
+        renderRouteModal();
+      });
+    });
+    var openBtn = $('[data-route-open]', modalRoot);
+    if (openBtn) openBtn.addEventListener('click', openRouteInYandex);
+    function routeText() {
+      var lines = ['Маршрут дня · ' + pts.length + ' ' + plural(pts.length, 'адрес', 'адреса', 'адресов')];
+      pts.forEach(function (o, i) {
+        lines.push((i + 1) + '. ' + (o.number ? '№ ' + o.number + ' · ' : '') +
+          routeShortAddr(o.address) + (o.phone ? ' · ' + formatPhone(o.phone) : ''));
+      });
+      return lines.join('\n');
+    }
+    var copyBtn = $('[data-route-copy]', modalRoot);
+    if (copyBtn) copyBtn.addEventListener('click', function () {
+      var text = pts.map(function (o) { return routeShortAddr(o.address); }).filter(Boolean).join('\n');
+      if (!text) { toast('Нет адресов для копирования'); return; }
+      copyText(text, function () {
+        toast('Адреса скопированы · ' + pts.length);
+      }, function () { toast('Не удалось скопировать'); });
+    });
+    var shareBtn = $('[data-route-share]', modalRoot);
+    if (shareBtn) shareBtn.addEventListener('click', function () {
+      var text = routeText();
+      if (window.OzonNative && window.OzonNative.shareText) {
+        try { window.OzonNative.shareText(text); return; } catch (e) {}
+      }
+      if (navigator.share) {
+        navigator.share({ title: 'Маршрут дня', text: text }).catch(function () {});
+        return;
+      }
+      copyText(text, function () { toast('Маршрут скопирован — вставь в чат'); }, function () {
+        toast('Не удалось поделиться');
+      });
+    });
+  }
+
+  /* «Маршрут дня»: сначала показываем список остановок и настройки,
+     потом открываем Яндекс.Карты. Так видно порядок и можно его поправить. */
   function openDayRoute() {
     var pts = dayRoutePoints();
-    if (pts.length < 2) { toast('Нужно хотя бы два адреса в работе'); return; }
-
-    var cached = readPos();
-    var initialUrl = dayRouteUrl(pts, cached);
-    if (!initialUrl) { toast('Не получилось собрать маршрут'); return; }
-
-    /* открыть окно строго в том же событии клика, чтобы не сработал popup blocker */
-    var win = window.open('about:blank', '_blank');
-    if (!win) {
-      /* браузер запрещает новую вкладку — маршрут всё равно открываем здесь */
-      window.location.href = initialUrl;
-      return;
+    if (!pts.length) { toast('Нет активных заказов с адресом'); return; }
+    /* сохраняем порядок, который пользователь уже настроил */
+    var ids = pts.map(function (o) { return o.id; });
+    if (!ui.routeIds || !ui.routeIds.length) {
+      ui.routeIds = ids;
+    } else {
+      ui.routeIds = ui.routeIds.filter(function (id) { return ids.indexOf(id) > -1; })
+        .concat(ids.filter(function (id) { return ui.routeIds.indexOf(id) < 0; }));
     }
+    renderRouteModal();
+  }
 
-    try { win.opener = null; win.location.href = initialUrl; }
-    catch (e) { window.location.href = initialUrl; return; }
-
-    /* Без координат адресная цепочка уже работает. GPS — улучшение, не условие. */
-    if (!cached && navigator.geolocation) {
-      getPos(function (pos) {
-        if (!pos) return;
-        try { win.location.href = dayRouteUrl(pts, pos); } catch (e) {}
-      });
-    }
+  function routeUrl(address, pos) {
+    var dest = mapAddress(address);
+    var p = pos || readPos();
+    var from = p && isFinite(p.lat) && isFinite(p.lon)
+      ? p.lat.toFixed(6) + ',' + p.lon.toFixed(6)
+      : '';
+    var m = ['auto', 'pedestrian', 'bicycle'].indexOf(state.routeMode) > -1 ? state.routeMode : 'auto';
+    return 'https://yandex.ru/maps/?rtext=' + from + '~' +
+      encodeURIComponent(dest) + '&rtt=' + m + '&z=16';
   }
 
   function viewOrders() {
@@ -2857,6 +3094,7 @@
     if (s.total > 0) {
       html += '<div class="filters">' +
         '<button class="chip' + (ui.orderFilter === 'all' ? ' on' : '') + '" data-ofilter="all">Все</button>' +
+        '<button class="chip' + (ui.orderFilter === 'today' ? ' on' : '') + '" data-ofilter="today">Сегодня</button>' +
         '<button class="chip' + (ui.orderFilter === 'active' ? ' on' : '') + '" data-ofilter="active">В работе</button>' +
         '<button class="chip' + (ui.orderFilter === 'done' ? ' on' : '') + '" data-ofilter="done">Выданные</button>' +
         (s.debt > 0
@@ -3190,18 +3428,8 @@
 
   /* ---------- ссылки на карты ----------
      «Карта» — поиск по адресу (улица, дом, корпус, строение).
-     «Маршрут» — от моего местоположения до адреса на общественном
-     транспорте (метро + наземный). */
-  function routeUrl(address, pos) {
-    var dest = mapAddress(address);
-    var p = pos || readPos();
-    var from = p && isFinite(p.lat) && isFinite(p.lon)
-      ? p.lat.toFixed(6) + ',' + p.lon.toFixed(6)
-      : '';
-    return 'https://yandex.ru/maps/?rtext=' + from + '~' +
-      encodeURIComponent(dest) + '&rtt=mt&z=16';
-  }
-
+     «Маршрут» — от моего местоположения до адреса; вид маршрута
+     (авто / пешком / вело) берётся из настроек маршрута. */
   function mapUrl(address) {
     return 'https://yandex.ru/maps/?text=' + encodeURIComponent(mapAddress(address)) + '&z=16';
   }
@@ -4129,7 +4357,7 @@
       '</div>' +
       (!window.OzonNative
         ? '<div class="set-actions" style="margin-top:12px">' +
-            '<a class="btn primary" href="ozon-smeny-v5.5.apk" download>' + icon('download') + 'Скачать APK для Android</a>' +
+            '<a class="btn primary" href="ozon-smeny-v5.6.apk" download>' + icon('download') + 'Скачать APK для Android</a>' +
           '</div>' +
           '<div class="set-note">' +
             '<b>APK работает полностью офлайн.</b> Это отдельное приложение: данные браузера и приложения не связаны. ' +
@@ -4973,15 +5201,19 @@
       var cleanAddr = cleanAddress(p.address);
       if (cleanAddr && setField('#oAddress', cleanAddr)) found.push('адрес');
 
-      /* «Итого» — это сумма по накладной (товары + доставка) */
-      var invoiceTotal = p.total || p.amount || 0;
+      /* «Итого» — это сумма по накладной (товары + доставка), а не заработок */
+      var invoiceTotal = num(p.total) > 0 ? num(p.total) : 0;
       if (invoiceTotal && setField('#oTotal', moneyInput(invoiceTotal))) {
         found.push('итого ' + money(invoiceTotal));
       }
 
-      /* доставка: из накладной, а если там нет — ставка из настроек */
+      /* заработок — сумма из строки «Доставка»; если её нет — ставка */
       var rate = Math.round(num(state.rate) || 700);
-      var deliveryAmount = p.amount && p.amount > 0 ? num(p.amount) : rate;
+      var deliveryRaw = num(p.amount);
+      var deliveryAmount = (deliveryRaw > 0 && deliveryRaw >= rate * 0.4 &&
+        deliveryRaw <= rate * 2.5 &&
+        !(invoiceTotal > rate * 1.5 && deliveryRaw >= invoiceTotal - 0.01) &&
+        (!invoiceTotal || deliveryRaw <= invoiceTotal + 0.01)) ? deliveryRaw : rate;
       var amountEl = $('#oAmount');
       if (amountEl) {
         amountEl.value = moneyInput(deliveryAmount);
@@ -5037,74 +5269,16 @@
           }
 
           setOcrProgress('Распознаю текст…', 22);
-
-          /* Одно и то же фото по-разному читается после разной подготовки:
-             ровный скан — «классикой», фото с экрана (муар, блики) —
-             адаптивным порогом. Поэтому пробуем по очереди и оставляем
-             результат, где распознано больше полей. Обычно хватает
-             первой попытки, остальные нужны только для плохих снимков. */
-          var rate = num(state.rate) || 700;
-          var prepC = (window.KugooScan && window.KugooScan.ocrPrepClassic) || null;
-          var prepA = (window.KugooScan && window.KugooScan.ocrPrep) || null;
-          var passes = [];
-          if (prepC && prepA) {
-            passes.push({ src: file, prep: prepC });
-            passes.push({ src: file, prep: prepA });
-            passes.push({ src: blob, prep: prepC });
-          } else {
-            passes.push({ src: file, prep: null });
-          }
-
-          function scoreParsed(p) {
-            if (!p) return 0;
-            var sc = 0;
-            if (p.number) sc += 1;
-            if (p.date) sc += 1;
-            if (num(p.total) > 0) sc += 2;
-            if (p.phone) sc += 1;
-            if (p.customer) sc += 2;
-            if (p.address && p.address.length > 5) sc += 3;
-            return sc;
-          }
-
-          function runPass(i, best) {
-            if (i >= passes.length) return Promise.resolve(best);
-            var pass = passes[i];
-            var ready = pass.prep
-              ? pass.prep(pass.src, 1400).catch(function () { return pass.src; })
-              : Promise.resolve(pass.src);
-
-            return ready.then(function (ocrImage) {
-              return window.KugooOcr.recognize(ocrImage, function (m) {
-                if (!m) return;
-                if (m.status === 'loading tesseract core') setOcrProgress('Загружаю OCR (один раз)…', 25);
-                else if (m.status === 'initializing tesseract') setOcrProgress('Готовлю распознавание…', 30);
-                else if (m.status === 'loading language traineddata') setOcrProgress('Загружаю русский язык…', 35);
-                else if (m.status === 'recognizing text') setOcrProgress(
-                  (i ? 'Уточняю распознавание… ' : 'Распознаю текст… ') + (40 + Math.round((m.progress || 0) * 55)) + '%',
-                  40 + Math.round((m.progress || 0) * 55));
-              });
-            }).then(function (res) {
-              var parsed = window.KugooOcr.parse(res.text, rate);
-              var sc = scoreParsed(parsed);
-              var better = !best || sc > best.score;
-              var next = better
-                ? { parsed: parsed, text: res.text, score: sc }
-                : best;
-              /* хватает уверенного результата — не мучаем Tesseract дальше */
-              if (next.score >= 7) return next;
-              return runPass(i + 1, next);
-            });
-          }
-
-          return runPass(0, null).then(function (best) {
-            ocrTextAll = (ocrTextAll ? ocrTextAll + '\n\n' : '') + (best ? best.text : '');
-            applyParsed(best ? best.parsed : {});
+          return runInvoiceOcr(file, blob, num(state.rate) || 700, function (label, pct) {
+            setOcrProgress(label, pct);
+          }).then(function (r) {
+            ocrTextAll = (ocrTextAll ? ocrTextAll + '\n\n' : '') + (r.text || '');
+            applyParsed(r.parsed || {});
             return rec;
           }).catch(function () {
-              var head = $('#ocrText');
-              if (head) head.textContent = 'Не удалось распознать — заполни вручную';
-              var spin = $('.ocr-spin');
+            var head = $('#ocrText');
+            if (head) head.textContent = 'Не удалось распознать — заполни вручную';
+            var spin = $('.ocr-spin');
             if (spin) spin.classList.add('done');
           });
         });
@@ -6178,10 +6352,14 @@
   function copyOrderField(id) {
     var o = state.orders.filter(function (x) { return x.id === id; })[0];
     if (!o) return;
-    var text = [o.customer, o.address, o.phone].filter(Boolean).join(', ');
-    if (!text) { toast('Нечего копировать'); return; }
+    /* копируем только адрес до корпуса: улица/шоссе/проезд/проспект,
+       дом и корпус; подъезд/этаж/квартира/ориентиры не нужны */
+    var text = (window.KugooAddr && window.KugooAddr.addressForCopy)
+      ? window.KugooAddr.addressForCopy(o.address)
+      : String(o.address || '').trim();
+    if (!text) { toast('В заказе нет адреса'); return; }
     copyText(text, function () {
-      toast('Скопировано: ' + text.slice(0, 40));
+      toast('Адрес скопирован: ' + text.slice(0, 60));
     }, function () { toast('Не удалось скопировать'); });
   }
 
@@ -7645,6 +7823,7 @@
         if (src.notifyOrders != null) state.notifyOrders = src.notifyOrders === true;
         if (src.autoClose != null) state.autoClose = src.autoClose !== false;
         if (src.localOnly != null) state.localOnly = src.localOnly !== false;
+        if (src.routeMode && ['auto', 'pedestrian', 'bicycle'].indexOf(src.routeMode) > -1) state.routeMode = src.routeMode;
 
         /* оформление: тема и свой цвет акцента */
         var look = o.appearance || {};
@@ -8187,7 +8366,8 @@
             autoOcr: state.autoOcr !== false,
             notifyOrders: state.notifyOrders === true,
             autoClose: state.autoClose !== false,
-            localOnly: state.localOnly !== false
+            localOnly: state.localOnly !== false,
+            routeMode: state.routeMode || 'auto'
           },
           /* оформление хранится отдельно от данных — тоже сохраняем */
           appearance: {
